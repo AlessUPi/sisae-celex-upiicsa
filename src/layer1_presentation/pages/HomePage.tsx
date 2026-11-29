@@ -328,11 +328,11 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           )}
 
-          {/* Banner de Pre-registro al final del catálogo */}
+          {/* Banner de Prerregistro Corregido (Lámina 3) */}
           <div style={{
-            marginTop: '3.5rem',
-            padding: '2.5rem',
-            borderRadius: 'var(--radius-md)',
+            marginTop: '3rem',
+            padding: '2.25rem 2.5rem',
+            borderRadius: '12px',
             backgroundColor: 'var(--ipn-guinda)',
             color: '#ffffff',
             display: 'flex',
@@ -340,27 +340,58 @@ export const HomePage: React.FC<HomePageProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '1.5rem',
-            border: '1px solid var(--ipn-guinda-dark)'
+            boxShadow: '0 4px 14px rgba(89, 21, 47, 0.25)'
           }}>
             <div>
-              <span className="badge badge-gold" style={{ marginBottom: '0.5rem', backgroundColor: 'rgba(255,255,255,0.15)', color: '#ffffff' }}>
-                Inscripciones Abiertas Semestre 2026-2
-              </span>
-              <h3 style={{ fontSize: '1.75rem', fontWeight: 800, marginTop: '0.25rem' }}>
-                Inicia tu proceso de pre-registro en CELEX UPIICSA
+              <div style={{
+                fontSize: '0.8rem',
+                fontWeight: 800,
+                letterSpacing: '0.08em',
+                color: 'var(--ipn-oro)',
+                textTransform: 'uppercase',
+                marginBottom: '0.35rem'
+              }}>
+                INSCRIPCIONES ABIERTAS
+              </div>
+              <h3 style={{
+                fontSize: '1.8rem',
+                fontWeight: 800,
+                color: '#ffffff',
+                margin: '0 0 0.35rem 0'
+              }}>
+                Inicia tu proceso de prerregistro
               </h3>
-              <p style={{ opacity: 0.9, fontSize: '0.98rem', maxWidth: '600px', marginTop: '0.4rem', lineHeight: 1.5 }}>
-                Realiza tu pre-registro digital, carga tu comprobante de depósito bancario BBVA y recibe tu confirmación oficial para entrega de constancia de titulación.
+              <p style={{
+                color: 'rgba(255, 255, 255, 0.9)',
+                fontSize: '0.95rem',
+                maxWidth: '580px',
+                margin: 0,
+                lineHeight: 1.5
+              }}>
+                Realiza tu solicitud en línea, adjunta tu comprobante de depósito y obtén tu asignación de grupo oficial.
               </p>
             </div>
 
             <button
               onClick={onOpenPreRegister}
-              className="btn btn-gold btn-lg"
-              style={{ fontWeight: 800, whiteSpace: 'nowrap' }}
+              style={{
+                backgroundColor: '#ffffff',
+                color: 'var(--ipn-guinda)',
+                border: 'none',
+                fontWeight: 700,
+                fontSize: '0.95rem',
+                padding: '0.85rem 1.6rem',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                whiteSpace: 'nowrap',
+                boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
+              }}
             >
-              <FileCheck2 size={20} />
-              <span>Comenzar Pre-Registro</span>
+              <FileCheck2 size={18} />
+              <span>Comenzar prerregistro</span>
             </button>
           </div>
         </div>

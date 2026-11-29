@@ -22,21 +22,13 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   onEnrollDirectly,
   isEnrolled = false
 }) => {
-  const isFull = activity.cupoOcupado >= activity.cupoMaximo;
   const availableSlots = Math.max(0, activity.cupoMaximo - activity.cupoOcupado);
-  const percentage = Math.min(100, Math.round((activity.cupoOcupado / activity.cupoMaximo) * 100));
+  const isNoSlots = availableSlots === 0;
+  const isLastSlots = availableSlots > 0 && availableSlots <= 5;
 
-  // Color de badge según idioma
-  const getLanguageBadge = (idioma: string) => {
-    switch (idioma) {
-      case 'Inglés': return 'badge-guinda';
-      case 'Francés': return 'badge-info';
-      case 'Alemán': return 'badge-warning';
-      case 'Italiano': return 'badge-success';
-      case 'Japonés': return 'badge-gold';
-      default: return 'badge-secondary';
-    }
-  };
+  const availabilityColor = isNoSlots ? '#b91c1c' : isLastSlots ? '#d97706' : '#18794E';
+  const availabilityBadgeBg = isNoSlots ? '#fef2f2' : isLastSlots ? '#fffbeb' : '#ecfdf5';
+  const availabilityText = isNoSlots ? 'Cupo agotado' : isLastSlots ? 'Últimos lugares' : 'Disponible';
 
   return (
     <div className="card" style={{
@@ -71,7 +63,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           background: 'linear-gradient(to top, rgba(15,23,42,0.85) 0%, rgba(15,23,42,0.15) 60%, transparent 100%)'
         }} />
 
-        {/* Badges superiores */}
+        {/* Badges superiores con fondo sólido para alto contraste (Lámina 3) */}
         <div style={{
           position: 'absolute',
           top: '12px',
@@ -81,11 +73,27 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           justifyContent: 'space-between',
           alignItems: 'center'
         }}>
-          <span className={`badge ${getLanguageBadge(activity.idioma)}`} style={{ fontWeight: 800 }}>
+          <span style={{
+            fontWeight: 800,
+            fontSize: '0.75rem',
+            backgroundColor: 'var(--ipn-guinda)',
+            color: '#ffffff',
+            padding: '3px 8px',
+            borderRadius: '4px',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.35)'
+          }}>
             {activity.idioma} • {activity.subnivel || activity.nivel}
           </span>
 
-          <span className="badge badge-gold" style={{ fontSize: '0.75rem' }}>
+          <span style={{
+            fontSize: '0.75rem',
+            fontWeight: 700,
+            backgroundColor: '#ffffff',
+            color: 'var(--ipn-oro-dark)',
+            padding: '3px 8px',
+            borderRadius: '4px',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.35)'
+          }}>
             {activity.modalidad}
           </span>
         </div>
@@ -151,7 +159,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           gap: '0.45rem',
           fontSize: '0.825rem',
           color: 'var(--text-secondary)',
-          marginBottom: '1.25rem'
+          marginBottom: '1rem'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Calendar size={15} color="var(--ipn-guinda)" style={{ flexShrink: 0 }} />
@@ -178,24 +186,38 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </div>
         </div>
 
-        {/* Barra de Progreso de Cupo */}
-        <div style={{ marginTop: 'auto', marginBottom: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '0.35rem' }}>
-            <span style={{ color: 'var(--text-muted)' }}>Disponibilidad de Cupo</span>
-            <span style={{ fontWeight: 700, color: isFull ? 'var(--color-danger)' : 'var(--text-main)' }}>
-              {isFull ? '¡Cupo Lleno!' : `${availableSlots} lugares disponibles`}
-            </span>
+        {/* Disponibilidad de Lugares y Estado (Lámina 4) */}
+        <div style={{
+          marginTop: 'auto',
+          marginBottom: '1rem',
+          padding: '0.75rem 1rem',
+          backgroundColor: 'var(--bg-alt)',
+          borderRadius: '8px',
+          border: '1px solid var(--border-color)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <div>
+            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: availabilityColor, lineHeight: 1 }}>
+              {availableSlots}
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+              Lugares disponibles
+            </div>
           </div>
 
-          <div className="progress-bar">
-            <div
-              className="progress-fill"
-              style={{
-                width: `${percentage}%`,
-                backgroundColor: isFull ? 'var(--color-danger)' : percentage > 80 ? 'var(--color-warning)' : 'var(--ipn-guinda)'
-              }}
-            />
-          </div>
+          <span style={{
+            fontSize: '0.75rem',
+            fontWeight: 700,
+            padding: '4px 10px',
+            borderRadius: '12px',
+            backgroundColor: availabilityBadgeBg,
+            color: availabilityColor,
+            border: `1px solid ${availabilityColor}33`
+          }}>
+            {availabilityText}
+          </span>
         </div>
 
         {/* Acciones del Card */}
@@ -216,12 +238,16 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           ) : (
             <button
               onClick={() => onEnrollDirectly ? onEnrollDirectly(activity) : onViewDetails(activity)}
-              disabled={isFull}
-              className={`btn btn-sm ${isFull ? 'btn-secondary' : 'btn-primary'}`}
-              style={{ flex: 1.2 }}
+              disabled={isNoSlots}
+              className={`btn btn-sm ${isNoSlots ? 'btn-secondary' : 'btn-primary'}`}
+              style={{
+                flex: 1.2,
+                cursor: isNoSlots ? 'not-allowed' : 'pointer',
+                opacity: isNoSlots ? 0.65 : 1
+              }}
             >
               <FileCheck2 size={14} />
-              <span>{isFull ? 'Sin Cupo' : 'Pre-Registro'}</span>
+              <span>{isNoSlots ? 'Sin disponibilidad' : 'Prerregistro'}</span>
             </button>
           )}
         </div>

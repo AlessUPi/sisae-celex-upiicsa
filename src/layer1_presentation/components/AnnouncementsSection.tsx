@@ -134,11 +134,22 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: '0.75rem',
                   fontSize: '0.75rem',
                   color: 'var(--text-muted)'
                 }}>
-                  <span>{ann.autor}</span>
-                  <span style={{ color: 'var(--ipn-guinda)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '65%' }}>
+                    {ann.autor}
+                  </span>
+                  <span style={{
+                    color: 'var(--ipn-guinda)',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap'
+                  }}>
                     Leer más <ChevronRight size={14} />
                   </span>
                 </div>

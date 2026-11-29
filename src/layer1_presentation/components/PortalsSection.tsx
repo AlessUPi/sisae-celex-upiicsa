@@ -18,119 +18,142 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
     {
       role: 'ALUMNO' as const,
       titulo: 'Portal del alumno',
-      subtitulo: 'Acceso autenticado',
+      subtitulo: 'Inscripciones, horarios y calificaciones.',
       icono: GraduationCap
     },
     {
       role: 'DOCENTE' as const,
       titulo: 'Portal docente',
-      subtitulo: 'Acceso autenticado',
+      subtitulo: 'Grupos, asistencias y evaluaciones.',
       icono: BookOpen
     },
     {
       role: 'ADMINISTRATIVO' as const,
       titulo: 'Portal administrativo',
-      subtitulo: 'Acceso autenticado',
+      subtitulo: 'Solicitudes, documentos y expedientes.',
       icono: ClipboardList
     },
     {
       role: 'COORDINADOR' as const,
       titulo: 'Portal de coordinación',
-      subtitulo: 'Acceso autenticado',
+      subtitulo: 'Planeación, supervisión y reportes.',
       icono: ShieldCheck
     }
   ];
 
   return (
     <section id="servicios-escolares" style={{
-      padding: '3.5rem 0 4rem',
-      backgroundColor: '#111827',
-      color: '#ffffff'
+      padding: '3rem 0 3.5rem',
+      backgroundColor: 'var(--bg-alt)',
+      borderBottom: '1px solid var(--border-color)'
     }}>
-      <div className="container" style={{ maxWidth: '820px', margin: '0 auto' }}>
-        <h2 style={{
-          fontSize: '1.25rem',
-          fontWeight: 700,
-          color: '#ffffff',
-          marginBottom: '1.5rem',
-          letterSpacing: '-0.01em'
-        }}>
-          Servicios escolares
-        </h2>
-
-        {/* Grid de 4 Tarjetas Idéntico al Diseño Propuesto en Image 4 */}
+      <div className="container" style={{ maxWidth: '1240px', margin: '0 auto' }}>
+        
+        {/* Tarjeta Contenedor con Fondo Claro y Borde Sutil (Lámina 2.2) */}
         <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-          gap: '1.25rem'
+          backgroundColor: 'var(--bg-card)',
+          borderRadius: '14px',
+          border: '1px solid var(--border-color)',
+          padding: '2.25rem',
+          boxShadow: 'var(--shadow-sm)'
         }}>
-          {portals.map((p) => {
-            const Icon = p.icono;
-            return (
-              <div
-                key={p.role}
-                style={{
-                  backgroundColor: '#1f2937',
-                  borderRadius: '10px',
-                  border: '1px solid #374151',
-                  padding: '1.75rem 1.5rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.25)'
-                }}
-              >
-                <div style={{
-                  color: '#9ca3af',
-                  marginBottom: '1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <Icon size={28} strokeWidth={1.75} />
-                </div>
+          {/* Encabezado en Guinda Institucional */}
+          <div style={{ marginBottom: '1.75rem' }}>
+            <h2 style={{
+              fontSize: '1.5rem',
+              fontWeight: 800,
+              color: 'var(--ipn-guinda)',
+              marginBottom: '0.35rem',
+              letterSpacing: '-0.01em'
+            }}>
+              Servicios escolares
+            </h2>
+            <p style={{
+              fontSize: '0.95rem',
+              color: 'var(--text-secondary)',
+              margin: 0
+            }}>
+              Accede a los servicios correspondientes a tu perfil.
+            </p>
+          </div>
 
-                <h3 style={{
-                  fontSize: '1.05rem',
-                  fontWeight: 700,
-                  color: '#ffffff',
-                  marginBottom: '0.25rem'
-                }}>
-                  {p.titulo}
-                </h3>
-
-                <p style={{
-                  fontSize: '0.8rem',
-                  color: '#9ca3af',
-                  marginBottom: '1.5rem'
-                }}>
-                  {p.subtitulo}
-                </p>
-
-                <button
-                  onClick={() => onSelectRolePortal(p.role)}
+          {/* Grid de 4 Tarjetas Blancas con Iconos Institucionales */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+            gap: '1.25rem'
+          }}>
+            {portals.map((p) => {
+              const Icon = p.icono;
+              return (
+                <div
+                  key={p.role}
                   style={{
-                    width: '100%',
-                    backgroundColor: 'var(--ipn-guinda)',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    padding: '0.6rem 1.25rem',
-                    fontSize: '0.9rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'background-color 0.15s ease'
+                    backgroundColor: 'var(--bg-main)',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border-color)',
+                    padding: '1.5rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                    transition: 'transform var(--transition-fast), box-shadow var(--transition-fast)'
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--ipn-guinda-secundario)'}
-                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--ipn-guinda)'}
                 >
-                  Ingresar
-                </button>
-              </div>
-            );
-          })}
+                  <div>
+                    <div style={{
+                      color: 'var(--ipn-guinda)',
+                      marginBottom: '0.85rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: 'rgba(89, 21, 47, 0.08)',
+                      padding: '0.65rem',
+                      borderRadius: '8px'
+                    }}>
+                      <Icon size={24} strokeWidth={2} />
+                    </div>
+
+                    <h3 style={{
+                      fontSize: '1.1rem',
+                      fontWeight: 700,
+                      color: 'var(--text-main)',
+                      marginBottom: '0.35rem'
+                    }}>
+                      {p.titulo}
+                    </h3>
+
+                    <p style={{
+                      fontSize: '0.85rem',
+                      color: 'var(--text-secondary)',
+                      lineHeight: 1.45,
+                      marginBottom: '1.5rem',
+                      minHeight: '2.5rem'
+                    }}>
+                      {p.subtitulo}
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => onSelectRolePortal(p.role)}
+                    className="btn btn-primary"
+                    style={{
+                      width: '100%',
+                      padding: '0.65rem 1rem',
+                      fontSize: '0.9rem',
+                      fontWeight: 700,
+                      borderRadius: '6px',
+                      backgroundColor: 'var(--ipn-guinda)'
+                    }}
+                  >
+                    Ingresar
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
+
       </div>
     </section>
   );

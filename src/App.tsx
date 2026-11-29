@@ -7,6 +7,7 @@ import { AdminDashboard } from './layer1_presentation/pages/AdminDashboard';
 import { TeacherDashboard } from './layer1_presentation/pages/TeacherDashboard';
 import { SaesPortalView } from './layer1_presentation/pages/SaesPortalView';
 import { UnifiedPortalsView } from './layer1_presentation/pages/UnifiedPortalsView';
+import { CalendarPage } from './layer1_presentation/pages/CalendarPage';
 import { AuthModal } from './layer1_presentation/components/AuthModal';
 import { ActivityDetailModal } from './layer1_presentation/components/ActivityDetailModal';
 import { PreRegistrationModal } from './layer1_presentation/components/PreRegistrationModal';
@@ -268,6 +269,13 @@ export default function App() {
               const act = activities.find(a => a.id === courseId);
               if (act) setSelectedActivity(act);
             }}
+          />
+        )}
+
+        {activeTab === 'calendario' && (
+          <CalendarPage
+            onBack={() => setActiveTab('inicio')}
+            onOpenPreRegister={() => handleStartPreRegister()}
           />
         )}
 

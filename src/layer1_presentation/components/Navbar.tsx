@@ -39,7 +39,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   onOpenAuth,
   onOpenPreRegister,
-  onOpenCalendar,
+  onOpenCalendar: _onOpenCalendar,
   onLogout
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -257,23 +257,22 @@ export const Navbar: React.FC<NavbarProps> = ({
             Convocatorias
           </button>
 
-          {onOpenCalendar && (
-            <button
-              onClick={onOpenCalendar}
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: '0.5rem 0.85rem',
-                borderRadius: '4px',
-                fontSize: '0.9rem',
-                fontWeight: 500,
-                color: 'var(--text-secondary)',
-                cursor: 'pointer'
-              }}
-            >
-              Calendario
-            </button>
-          )}
+          <button
+            onClick={() => handleTabClick('calendario')}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '0.5rem 0.85rem',
+              borderRadius: '4px',
+              fontSize: '0.9rem',
+              fontWeight: activeTab === 'calendario' ? 700 : 500,
+              color: activeTab === 'calendario' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              borderBottom: activeTab === 'calendario' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+            }}
+          >
+            Calendario
+          </button>
 
           <button
             onClick={() => {

@@ -129,6 +129,28 @@ button, input, select, textarea {
   font-size: 1rem;
 }
 
+/* Campos de Formulario Institucionales */
+input, select, textarea, .input-field {
+  background-color: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.85rem;
+  outline: none;
+  font-family: inherit;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+input:focus, select:focus, textarea:focus, .input-field:focus {
+  border-color: var(--ipn-guinda);
+  box-shadow: 0 0 0 3px rgba(89, 21, 47, 0.15);
+}
+
+select option {
+  background-color: var(--bg-card);
+  color: var(--text-main);
+}
+
 /* Contenedor Principal */
 .container {
   width: 100%;

@@ -7,7 +7,16 @@ import {
   Bell, 
   Calendar, 
   FileText, 
-  Check
+  Check,
+  AlertTriangle,
+  X,
+  ChevronRight,
+  Search,
+  Clock,
+  BookOpen,
+  Users,
+  Award,
+  ShieldCheck
 } from 'lucide-react';
 import type { 
   AuthSession, 
@@ -69,10 +78,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     return 'ALUMNO';
   });
 
-  // Modo demostración: oculto por defecto en producción salvo que se active explícitamente
-  const [showDemoSimulator, setShowDemoSimulator] = useState<boolean>(isDemoMode || !session.isAuthenticated);
+  // Modo demostración: solo activo si se pasa isDemoMode o si se solicita expresamente
+  const [showDemoSimulator, setShowDemoSimulator] = useState<boolean>(isDemoMode);
 
-  // 2. Sub-pestañas por cada rol según la propuesta
+  // 2. Sub-pestañas por cada rol
   const [activeMenuAlumno, setActiveMenuAlumno] = useState<
     'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'constancias' | 'comprobantes' | 'notificaciones' | 'ayuda'
   >('inicio');
@@ -89,24 +98,26 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     'inicio' | 'oferta' | 'docentes' | 'grupos' | 'horarios' | 'convocatorias' | 'reportes' | 'auditoria'
   >('inicio');
 
-  // Configuración de Ponderación Docente Configurable (Imagen 10)
-  const [isEditingPonderacion, setIsEditingPonderacion] = useState(false);
-  const [ponderacion, setPonderacion] = useState({
-    primerOrdinario: 40,
-    segundoOrdinario: 40,
-    tareas: 20
-  });
-
-  // Filtros administrativos (Imagen 11)
+  // Filtros administrativos (Lámina 8 y 11)
   const [adminFilterIdioma, setAdminFilterIdioma] = useState('TODOS');
   const [adminFilterEstado, setAdminFilterEstado] = useState('TODOS');
   const [adminSearchTerm, setAdminSearchTerm] = useState('');
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
+  // Modal para revisar expediente de solicitud (Lámina 8)
+  const [selectedExpedienteReq, setSelectedExpedienteReq] = useState<PreRegistrationRequest | null>(null);
+  const [motivoCorreccion, setMotivoCorreccion] = useState('');
+  const [showCorrectionInput, setShowCorrectionInput] = useState(false);
+
+  // Filtros de Coordinación (Lámina 9)
+  const [coordPeriodo, setCoordPeriodo] = useState('2026-2');
+  const [coordIdioma, setCoordIdioma] = useState('TODOS');
+  const [coordModalidad, setCoordModalidad] = useState('TODAS');
+
   // Trazabilidad / Historial de movimientos administrativo
   const [auditLog, setAuditLog] = useState<Array<{ fecha: string; accion: string; usuario: string }>>([
-    { fecha: '28/02/2026 10:15', accion: 'Aprobación de comprobante BBVA folio CELEX-003', usuario: 'Lic. Patricia Morales' },
-    { fecha: '28/02/2026 09:30', accion: 'Observación en comprobante folio CELEX-002: voucher ilegible', usuario: 'Lic. Patricia Morales' }
+    { fecha: '28/02/2026 10:15', accion: 'Validación de comprobante BBVA folio SISAE-CELEX-2026-0842', usuario: 'Lic. Patricia Morales' },
+    { fecha: '28/02/2026 09:30', accion: 'Observación en comprobante folio SISAE-CELEX-2026-0840: voucher poco legible', usuario: 'Lic. Patricia Morales' }
   ]);
 
   // Sincronizar si cambia la sesión
@@ -124,7 +135,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     setTimeout(() => setActionSuccessMsg(null), 3500);
   };
 
-  // Manejo de Aprobación rápida administrativa
+  // Manejo de Validación administrativa
   const handleApproveRequest = (reqId: string) => {
     const req = requests.find(r => r.id === reqId);
     if (!req) return;
@@ -139,27 +150,29 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     if (result.success) {
       onRefreshData();
       setAuditLog(prev => [
-        { fecha: new Date().toLocaleString(), accion: `Aprobación e inscripción de folio ${req.folio}`, usuario: session.user?.nombre || 'Administración CELEX' },
+        { fecha: new Date().toLocaleString(), accion: `Validación e inscripción autorizada para folio ${req.folio}`, usuario: session.user?.nombre || 'Administración CELEX' },
         ...prev
       ]);
-      showFeedback(`Solicitud ${req.folio} aprobada exitosamente.`);
+      showFeedback(`Solicitud ${req.folio} validada exitosamente.`);
+      setSelectedExpedienteReq(null);
     }
   };
 
-  // Manejo de Solicitud de Corrección
-  const handleRequestCorrection = (reqId: string) => {
+  // Manejo de Observación / Solicitud de Corrección
+  const handleRequestCorrection = (reqId: string, observacion?: string) => {
     const req = requests.find(r => r.id === reqId);
-    const result = enrollmentService.requestCorrection(
-      reqId,
-      'El comprobante bancario no es legible o falta la homoclave del RFC. Favor de resubir.'
-    );
+    const mensaje = observacion || 'El comprobante bancario no es legible o falta la referencia del convenio CIE 1849201. Favor de resubir.';
+    const result = enrollmentService.requestCorrection(reqId, mensaje);
     if (result.success) {
       onRefreshData();
       setAuditLog(prev => [
-        { fecha: new Date().toLocaleString(), accion: `Solicitud de corrección a folio ${req?.folio || reqId}`, usuario: session.user?.nombre || 'Administración CELEX' },
+        { fecha: new Date().toLocaleString(), accion: `Solicitud de corrección a folio ${req?.folio || reqId}: ${mensaje}`, usuario: session.user?.nombre || 'Administración CELEX' },
         ...prev
       ]);
       showFeedback(`Se ha marcado la solicitud para corrección de documento.`);
+      setSelectedExpedienteReq(null);
+      setShowCorrectionInput(false);
+      setMotivoCorreccion('');
     }
   };
 
@@ -174,6 +187,65 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     return true;
   });
 
+  // Datos del usuario anonimizados / institucionales sintéticos
+  const userDisplayName = session.user?.nombre || (
+    selectedRole === 'ALUMNO' ? 'Alejandro Morales Ávila' :
+    selectedRole === 'DOCENTE' ? 'Mtro. Roberto Gómez Bolaños' :
+    selectedRole === 'ADMINISTRATIVO' ? 'Lic. Patricia Morales Sánchez' :
+    'Dra. Martha Patricia Jiménez (Coordinadora CELEX)'
+  );
+
+  const userIdentifier = session.user?.identificador || (
+    selectedRole === 'ALUMNO' ? 'Boleta: 2022600790' :
+    selectedRole === 'DOCENTE' ? 'RFC: GOBR780512-HDF' :
+    selectedRole === 'ADMINISTRATIVO' ? 'RFC: MOSP820315-9KA' :
+    'RFC: JIMA690422-IPN'
+  );
+
+  const userRoleTitle = (
+    selectedRole === 'ALUMNO' ? 'Portal del alumno' :
+    selectedRole === 'DOCENTE' ? 'Portal docente' :
+    selectedRole === 'ADMINISTRATIVO' ? 'Portal administrativo' :
+    'Portal de coordinación'
+  );
+
+  // Menú agrupado del Alumno (Lámina 6)
+  const alumnoMenuGroups = [
+    {
+      category: 'GENERAL',
+      items: [
+        { id: 'inicio', label: 'Inicio', icon: User },
+        { id: 'perfil', label: 'Mi perfil', icon: User },
+        { id: 'notificaciones', label: 'Notificaciones', icon: Bell }
+      ]
+    },
+    {
+      category: 'INSCRIPCIONES Y TRÁMITES',
+      items: [
+        { id: 'oferta', label: 'Oferta académica', icon: BookOpen },
+        { id: 'prerregistro', label: 'Prerregistro', icon: FileText },
+        { id: 'solicitudes', label: 'Mis solicitudes', icon: FileText },
+        { id: 'comprobantes', label: 'Seguimiento de comprobantes', icon: FileText }
+      ]
+    },
+    {
+      category: 'SERVICIOS ACADÉMICOS',
+      items: [
+        { id: 'cursos', label: 'Mis cursos', icon: BookOpen },
+        { id: 'horarios', label: 'Mis horarios', icon: Calendar },
+        { id: 'calificaciones', label: 'Calificaciones', icon: CheckCircle2 },
+        { id: 'historial', label: 'Historial académico', icon: Award },
+        { id: 'constancias', label: 'Constancias', icon: FileText }
+      ]
+    },
+    {
+      category: 'ASISTENCIA',
+      items: [
+        { id: 'ayuda', label: 'Ayuda y soporte', icon: Bell }
+      ]
+    }
+  ];
+
   return (
     <div style={{
       backgroundColor: '#F4F5F7',
@@ -183,52 +255,65 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     }}>
       <div className="container" style={{ maxWidth: '1240px', margin: '0 auto' }}>
 
-        {/* ========================================================================= */}
-        {/* BARRA DE DEMOSTRACIÓN (OCULTABLE EN PRODUCCIÓN, ACTIVA EN ENTORNO DEMO)     */}
-        {/* ========================================================================= */}
+        {/* Notificación de Acción Administrativa */}
+        {actionSuccessMsg && (
+          <div style={{
+            position: 'fixed',
+            top: '20px',
+            right: '20px',
+            zIndex: 9999,
+            backgroundColor: '#18794E',
+            color: '#ffffff',
+            padding: '0.85rem 1.25rem',
+            borderRadius: '6px',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            fontSize: '0.9rem',
+            fontWeight: 600
+          }}>
+            <Check size={18} />
+            <span>{actionSuccessMsg}</span>
+          </div>
+        )}
+
+        {/* BARRA DE DEMOSTRACIÓN (SOLO SI SE ACTIVA EXPLÍCITAMENTE, LÁMINA 11) */}
         {showDemoSimulator && (
           <div style={{
             backgroundColor: '#ffffff',
             borderRadius: '8px',
             border: '1px solid #e5e7eb',
-            padding: '1rem 1.5rem',
-            marginBottom: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+            padding: '0.75rem 1rem',
+            marginBottom: '1rem',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '1rem'
+            gap: '0.75rem'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#4b5563' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ipn-oro-dark)', textTransform: 'uppercase' }}>
                 Entorno de demostración académica:
               </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-                {(['ALUMNO', 'DOCENTE', 'ADMINISTRATIVO', 'COORDINADOR'] as const).map(role => (
-                  <label key={role} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    cursor: 'pointer',
-                    fontSize: '0.9rem',
-                    fontWeight: selectedRole === role ? 700 : 500,
-                    color: selectedRole === role ? 'var(--ipn-guinda)' : '#4b5563'
-                  }}>
-                    <input
-                      type="radio"
-                      name="demo_role"
-                      checked={selectedRole === role}
-                      onChange={() => setSelectedRole(role)}
-                      style={{ accentColor: 'var(--ipn-guinda)', cursor: 'pointer' }}
-                    />
-                    <span>
-                      {role === 'ALUMNO' && 'Alumno'}
-                      {role === 'DOCENTE' && 'Docente'}
-                      {role === 'ADMINISTRATIVO' && 'Administrativo'}
-                      {role === 'COORDINADOR' && 'Coordinador'}
-                    </span>
-                  </label>
+              <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                {(['ALUMNO', 'DOCENTE', 'ADMINISTRATIVO', 'COORDINADOR'] as SimulatedRole[]).map((role) => (
+                  <button
+                    key={role}
+                    onClick={() => setSelectedRole(role)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '4px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: selectedRole === role ? '1px solid var(--ipn-guinda)' : '1px solid #d1d5db',
+                      backgroundColor: selectedRole === role ? 'var(--ipn-guinda)' : '#ffffff',
+                      color: selectedRole === role ? '#ffffff' : '#374151'
+                    }}
+                  >
+                    {role === 'ALUMNO' ? 'Alumno' : role === 'DOCENTE' ? 'Docente' : role === 'ADMINISTRATIVO' ? 'Administrativo' : 'Coordinador'}
+                  </button>
                 ))}
               </div>
             </div>
@@ -236,310 +321,291 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
             <button
               onClick={() => setShowDemoSimulator(false)}
               style={{
-                background: 'none',
-                border: '1px solid #d1d5db',
-                borderRadius: '4px',
-                padding: '3px 8px',
                 fontSize: '0.75rem',
                 color: '#6b7280',
-                cursor: 'pointer'
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                textDecoration: 'underline'
               }}
-              title="Ocultar barra de simulación para vista de producción"
             >
-              Ocultar simulador
+              Ocultar barra de prueba
             </button>
           </div>
         )}
 
-        {/* Notificación de Acción */}
-        {actionSuccessMsg && (
-          <div style={{
-            backgroundColor: '#ecfdf5',
-            border: '1px solid #10b981',
-            color: '#065f46',
-            padding: '0.75rem 1.25rem',
-            borderRadius: '6px',
-            marginBottom: '1rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontSize: '0.875rem',
-            fontWeight: 600
-          }}>
-            <CheckCircle2 size={18} color="#10b981" />
-            <span>{actionSuccessMsg}</span>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* CONTENEDOR DEL PORTAL (MODO CLARO INSTITUCIONAL - IMÁGENES 7 A 12)        */}
-        {/* ========================================================================= */}
+        {/* ESTRUCTURA PRINCIPAL DEL PORTAL INSTITUCIONAL */}
         <div style={{
           backgroundColor: '#ffffff',
-          borderRadius: '10px',
-          overflow: 'hidden',
+          borderRadius: '12px',
           border: '1px solid #e5e7eb',
-          boxShadow: '0 4px 16px rgba(0,0,0,0.06)'
+          overflow: 'hidden',
+          boxShadow: '0 1px 4px rgba(0,0,0,0.05)'
         }}>
-          
-          {/* 1. ENCABEZADO GUINDA INSTITUCIONAL (#59152F) */}
+
+          {/* CABECERA INSTITUCIONAL GUINDA SOBRIA */}
           <div style={{
-            backgroundColor: '#59152F',
+            backgroundColor: 'var(--ipn-guinda)',
             color: '#ffffff',
-            padding: '0.9rem 1.75rem',
+            padding: '1rem 1.5rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '1px solid #3d0c1f'
+            borderBottom: '3px solid var(--ipn-oro)'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <div style={{
-                backgroundColor: 'rgba(255,255,255,0.12)',
-                padding: '6px',
+                backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                padding: '0.5rem',
                 borderRadius: '6px',
-                display: 'flex'
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
               }}>
-                <Landmark size={20} color="#ffffff" />
+                <Landmark size={22} color="#ffffff" />
               </div>
-
               <div>
-                <div style={{ fontSize: '1.05rem', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.2 }}>
-                  SISAE CELEX | {selectedRole === 'ALUMNO' && 'Portal del alumno'}
-                  {selectedRole === 'DOCENTE' && 'Portal docente'}
-                  {selectedRole === 'ADMINISTRATIVO' && 'Portal administrativo'}
-                  {selectedRole === 'COORDINADOR' && 'Portal de coordinación'}
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.2 }}>
+                  SISAE | CELEX
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.85)', letterSpacing: '0.03em' }}>
-                  IPN · UPIICSA · Unidad de Informática (UDI)
+                <div style={{ fontSize: '0.75rem', color: '#fef08a', fontWeight: 600 }}>
+                  IPN · UPIICSA
                 </div>
               </div>
             </div>
 
-            {/* Usuario en dos líneas separadas y acciones (Imagen 13) */}
+            {/* Identidad del Usuario en Dos Líneas Distintas (Lámina 13) */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <button 
-                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', padding: '4px' }}
-                title="Notificaciones escolares"
-              >
-                <Bell size={18} />
-              </button>
-
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, lineHeight: 1.2 }}>
-                  {session.user?.nombre || (selectedRole === 'ALUMNO' ? 'Alejandro Ávila Morales' : selectedRole === 'DOCENTE' ? 'Mtro. Robert Vance' : selectedRole === 'ADMINISTRATIVO' ? 'Lic. Patricia Morales' : 'Ing. Mario Bizarro')}
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ffffff' }}>
+                  {userDisplayName}
                 </div>
-                <div style={{ fontSize: '0.725rem', color: '#fed7aa', marginTop: '2px' }}>
-                  {selectedRole === 'ALUMNO' && 'Alumno Interno · Boleta: 2022600790'}
-                  {selectedRole === 'DOCENTE' && 'Profesor Titular · RFC: VAGR780415'}
-                  {selectedRole === 'ADMINISTRATIVO' && 'Ventanilla Escolar · Emp: ADM-0412'}
-                  {selectedRole === 'COORDINADOR' && 'Coordinador Académico · UDI UPIICSA'}
+                <div style={{ fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.85)' }}>
+                  {userRoleTitle} · {userIdentifier}
                 </div>
               </div>
 
-              <div 
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '50%',
-                  border: '1.5px solid rgba(255,255,255,0.7)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'rgba(255,255,255,0.1)'
-                }}
-              >
-                <User size={18} color="#ffffff" />
+              <div style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '50%',
+                backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#ffffff'
+              }}>
+                <User size={18} />
               </div>
             </div>
           </div>
 
-          {/* 2. LAYOUT CON SIDEBAR Y CONTENIDO EN MODO CLARO */}
-          <div style={{ display: 'flex', minHeight: '560px' }}>
+          {/* CUERPO DEL PORTAL: SIDEBAR IZQUIERDO Y CONTENIDO DERECHO */}
+          <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', minHeight: '680px' }}>
             
-            {/* SIDEBAR IZQUIERDA */}
+            {/* SIDEBAR DE SERVICIOS */}
             <aside style={{
-              width: '235px',
-              backgroundColor: '#ffffff',
+              backgroundColor: '#f9fafb',
               borderRight: '1px solid #e5e7eb',
-              padding: '1.25rem 0.75rem',
+              padding: '1.25rem 1rem',
               display: 'flex',
-              flexDirection: 'column',
-              flexShrink: 0
+              flexDirection: 'column'
             }}>
-              
-              {/* Título de Menú */}
+              {/* Encabezado del Perfil Activo */}
               <div style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                color: 'var(--ipn-oro)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                padding: '0 0.5rem 0.65rem',
-                borderBottom: '1px solid #f3f4f6',
-                marginBottom: '0.5rem'
+                padding: '0.75rem',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e5e7eb',
+                borderRadius: '8px',
+                marginBottom: '1.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.65rem'
               }}>
-                Menú de servicios
+                <div style={{
+                  padding: '6px',
+                  borderRadius: '6px',
+                  backgroundColor: 'rgba(89, 21, 47, 0.08)',
+                  color: 'var(--ipn-guinda)'
+                }}>
+                  <User size={18} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 800, color: '#111827' }}>
+                    {selectedRole === 'ALUMNO' ? 'Alumno' : selectedRole === 'DOCENTE' ? 'Docente' : selectedRole === 'ADMINISTRATIVO' ? 'Administrativo' : 'Coordinador'}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: '#6b7280' }}>
+                    Acceso autenticado
+                  </div>
+                </div>
               </div>
 
-              {/* LISTA DE MENÚ SEGÚN EL ROL */}
-              <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                
-                {/* 1. MENÚ ALUMNO (Imagen 8) */}
-                {selectedRole === 'ALUMNO' && (
-                  <>
-                    {[
-                      { id: 'inicio', label: 'Inicio' },
-                      { id: 'perfil', label: 'Mi perfil' },
-                      { id: 'oferta', label: 'Oferta académica' },
-                      { id: 'prerregistro', label: 'Prerregistro' },
-                      { id: 'solicitudes', label: 'Estado de mi solicitud' },
-                      { id: 'cursos', label: 'Cursos activos' },
-                      { id: 'horarios', label: 'Mis horarios' },
-                      { id: 'calificaciones', label: 'Calificaciones' },
-                      { id: 'historial', label: 'Historial académico' },
-                      { id: 'constancias', label: 'Constancias' },
-                      { id: 'comprobantes', label: 'Seguimiento de comprobantes' },
-                      { id: 'notificaciones', label: 'Notificaciones' },
-                      { id: 'ayuda', label: 'Ayuda y soporte' }
-                    ].map(item => (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveMenuAlumno(item.id as any)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.5rem 0.75rem',
-                          borderRadius: '6px',
-                          border: 'none',
-                          backgroundColor: activeMenuAlumno === item.id ? '#fdf2f8' : 'transparent',
-                          color: activeMenuAlumno === item.id ? 'var(--ipn-guinda)' : '#4b5563',
-                          fontWeight: activeMenuAlumno === item.id ? 700 : 500,
-                          cursor: 'pointer',
-                          fontSize: '0.85rem'
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </>
-                )}
-
-                {/* 2. MENÚ DOCENTE (Imagen 10) */}
-                {selectedRole === 'DOCENTE' && (
-                  <>
-                    {[
-                      { id: 'inicio', label: 'Inicio' },
-                      { id: 'grupos', label: 'Mis grupos' },
-                      { id: 'alumnos', label: 'Listas de alumnos' },
-                      { id: 'asistencias', label: 'Control de asistencia' },
-                      { id: 'evaluaciones', label: 'Captura de calificaciones' },
-                      { id: 'horarios', label: 'Mis horarios' },
-                      { id: 'actas', label: 'Actas de evaluación' },
-                      { id: 'calendario', label: 'Calendario académico' },
-                      { id: 'perfil', label: 'Mi perfil' }
-                    ].map(item => (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveMenuDocente(item.id as any)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.5rem 0.75rem',
-                          borderRadius: '6px',
-                          border: 'none',
-                          backgroundColor: activeMenuDocente === item.id ? '#fdf2f8' : 'transparent',
-                          color: activeMenuDocente === item.id ? 'var(--ipn-guinda)' : '#4b5563',
-                          fontWeight: activeMenuDocente === item.id ? 700 : 500,
-                          cursor: 'pointer',
-                          fontSize: '0.85rem'
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </>
-                )}
-
-                {/* 3. MENÚ ADMINISTRATIVO (Imagen 11) */}
-                {selectedRole === 'ADMINISTRATIVO' && (
-                  <>
-                    {[
-                      { id: 'inicio', label: 'Inicio' },
-                      { id: 'solicitudes', label: 'Bandeja de solicitudes' },
-                      { id: 'documentos', label: 'Documentos pendientes de revisión' },
-                      { id: 'inscripciones', label: 'Inscripciones confirmadas' },
-                      { id: 'expedientes', label: 'Expedientes' },
-                      { id: 'constancias', label: 'Constancias' }
-                    ].map(item => (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveMenuAdmin(item.id as any)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.5rem 0.75rem',
-                          borderRadius: '6px',
-                          border: 'none',
-                          backgroundColor: activeMenuAdmin === item.id ? '#fdf2f8' : 'transparent',
-                          color: activeMenuAdmin === item.id ? 'var(--ipn-guinda)' : '#4b5563',
-                          fontWeight: activeMenuAdmin === item.id ? 700 : 500,
-                          cursor: 'pointer',
-                          fontSize: '0.85rem'
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </>
-                )}
-
-                {/* 4. MENÚ COORDINADOR (Imagen 12) */}
-                {selectedRole === 'COORDINADOR' && (
-                  <>
-                    {[
-                      { id: 'inicio', label: 'Inicio' },
-                      { id: 'oferta', label: 'Oferta académica' },
-                      { id: 'docentes', label: 'Docentes' },
-                      { id: 'grupos', label: 'Grupos' },
-                      { id: 'horarios', label: 'Horarios' },
-                      { id: 'convocatorias', label: 'Convocatorias' },
-                      { id: 'reportes', label: 'Reportes' },
-                      { id: 'auditoria', label: 'Auditoría' }
-                    ].map(item => (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveMenuCoord(item.id as any)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.5rem 0.75rem',
-                          borderRadius: '6px',
-                          border: 'none',
-                          backgroundColor: activeMenuCoord === item.id ? '#fdf2f8' : 'transparent',
-                          color: activeMenuCoord === item.id ? 'var(--ipn-guinda)' : '#4b5563',
-                          fontWeight: activeMenuCoord === item.id ? 700 : 500,
-                          cursor: 'pointer',
-                          fontSize: '0.85rem'
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </>
-                )}
-              </nav>
+              {/* LISTA DE MENÚ: AGRUPADA PARA ALUMNO (LÁMINA 6) */}
+              {selectedRole === 'ALUMNO' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', overflowY: 'auto' }}>
+                  {alumnoMenuGroups.map((group) => (
+                    <div key={group.category}>
+                      <div style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                        color: 'var(--ipn-oro-dark)',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        marginBottom: '0.35rem',
+                        paddingLeft: '0.5rem'
+                      }}>
+                        {group.category}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                        {group.items.map((item) => (
+                          <button
+                            key={item.id}
+                            onClick={() => setActiveMenuAlumno(item.id as any)}
+                            style={{
+                              textAlign: 'left',
+                              padding: '0.45rem 0.65rem',
+                              borderRadius: '6px',
+                              border: 'none',
+                              backgroundColor: activeMenuAlumno === item.id ? '#fdf2f8' : 'transparent',
+                              color: activeMenuAlumno === item.id ? 'var(--ipn-guinda)' : '#4b5563',
+                              fontWeight: activeMenuAlumno === item.id ? 700 : 500,
+                              cursor: 'pointer',
+                              fontSize: '0.825rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.5rem'
+                            }}
+                          >
+                            <item.icon size={15} color={activeMenuAlumno === item.id ? 'var(--ipn-guinda)' : '#9ca3af'} />
+                            <span>{item.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : selectedRole === 'DOCENTE' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  {[
+                    { id: 'inicio', label: 'Inicio', icon: User },
+                    { id: 'grupos', label: 'Mis grupos', icon: Users },
+                    { id: 'alumnos', label: 'Listas de alumnos', icon: Users },
+                    { id: 'asistencias', label: 'Control de asistencia', icon: Calendar },
+                    { id: 'evaluaciones', label: 'Captura de calificaciones', icon: CheckCircle2 },
+                    { id: 'horarios', label: 'Mis horarios', icon: Clock },
+                    { id: 'actas', label: 'Actas de evaluación', icon: FileText },
+                    { id: 'calendario', label: 'Calendario académico', icon: Calendar },
+                    { id: 'perfil', label: 'Mi perfil', icon: User }
+                  ].map(item => (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveMenuDocente(item.id as any)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '0.5rem 0.75rem',
+                        borderRadius: '6px',
+                        border: 'none',
+                        backgroundColor: activeMenuDocente === item.id ? '#fdf2f8' : 'transparent',
+                        color: activeMenuDocente === item.id ? 'var(--ipn-guinda)' : '#4b5563',
+                        fontWeight: activeMenuDocente === item.id ? 700 : 500,
+                        cursor: 'pointer',
+                        fontSize: '0.85rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
+                      }}
+                    >
+                      <item.icon size={16} color={activeMenuDocente === item.id ? 'var(--ipn-guinda)' : '#9ca3af'} />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : selectedRole === 'ADMINISTRATIVO' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  {[
+                    { id: 'inicio', label: 'Inicio', icon: User },
+                    { id: 'solicitudes', label: 'Bandeja de solicitudes', icon: FileText },
+                    { id: 'documentos', label: 'Validar documentos', icon: CheckCircle2 },
+                    { id: 'inscripciones', label: 'Inscripciones confirmadas', icon: Users },
+                    { id: 'expedientes', label: 'Expedientes', icon: FileText },
+                    { id: 'constancias', label: 'Constancias', icon: Award }
+                  ].map(item => (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveMenuAdmin(item.id as any)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '0.5rem 0.75rem',
+                        borderRadius: '6px',
+                        border: 'none',
+                        backgroundColor: activeMenuAdmin === item.id ? '#fdf2f8' : 'transparent',
+                        color: activeMenuAdmin === item.id ? 'var(--ipn-guinda)' : '#4b5563',
+                        fontWeight: activeMenuAdmin === item.id ? 700 : 500,
+                        cursor: 'pointer',
+                        fontSize: '0.85rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
+                      }}
+                    >
+                      <item.icon size={16} color={activeMenuAdmin === item.id ? 'var(--ipn-guinda)' : '#9ca3af'} />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  {[
+                    { id: 'inicio', label: 'Inicio', icon: User },
+                    { id: 'oferta', label: 'Oferta académica', icon: BookOpen },
+                    { id: 'docentes', label: 'Docentes', icon: Users },
+                    { id: 'grupos', label: 'Grupos', icon: Users },
+                    { id: 'horarios', label: 'Horarios', icon: Clock },
+                    { id: 'convocatorias', label: 'Convocatorias', icon: Bell },
+                    { id: 'reportes', label: 'Reportes', icon: FileText },
+                    { id: 'auditoria', label: 'Auditoría', icon: ShieldCheck }
+                  ].map(item => (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveMenuCoord(item.id as any)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '0.5rem 0.75rem',
+                        borderRadius: '6px',
+                        border: 'none',
+                        backgroundColor: activeMenuCoord === item.id ? '#fdf2f8' : 'transparent',
+                        color: activeMenuCoord === item.id ? 'var(--ipn-guinda)' : '#4b5563',
+                        fontWeight: activeMenuCoord === item.id ? 700 : 500,
+                        cursor: 'pointer',
+                        fontSize: '0.85rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
+                      }}
+                    >
+                      <item.icon size={16} color={activeMenuCoord === item.id ? 'var(--ipn-guinda)' : '#9ca3af'} />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Botón Cerrar Sesión al pie del Sidebar */}
-              <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid #e5e7eb' }}>
+              <div style={{ marginTop: 'auto', paddingTop: '1.25rem', borderTop: '1px solid #e5e7eb' }}>
                 <button
                   onClick={onLogout}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.5rem',
-                    color: '#6b7280',
+                    width: '100%',
+                    padding: '0.5rem 0.75rem',
                     background: 'none',
                     border: 'none',
-                    padding: '0.4rem 0.65rem',
-                    cursor: 'pointer',
+                    color: '#6b7280',
                     fontSize: '0.85rem',
-                    width: '100%',
+                    fontWeight: 600,
+                    cursor: 'pointer',
                     textAlign: 'left'
                   }}
                 >
@@ -549,157 +615,136 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               </div>
             </aside>
 
-            {/* CONTENIDO PRINCIPAL DEL PORTAL EN MODO CLARO */}
-            <main style={{
-              flexGrow: 1,
-              padding: '1.75rem 2rem',
-              backgroundColor: '#F4F5F7',
-              overflowY: 'auto'
-            }}>
-              
-              {/* Migas de pan (Breadcrumbs) para orientación */}
+            {/* CONTENIDO PRINCIPAL DEL PORTAL */}
+            <main style={{ padding: '1.75rem 2rem', overflowY: 'auto' }}>
+
+              {/* Breadcrumb de Navegación Institucional */}
               <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
                 fontSize: '0.8rem',
                 color: '#6b7280',
-                marginBottom: '1.25rem',
-                paddingBottom: '0.65rem',
-                borderBottom: '1px solid #e5e7eb'
+                marginBottom: '1rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.35rem'
               }}>
-                <span style={{ color: '#4b5563' }}>Inicio</span>
-                <span>/</span>
-                <span style={{ color: '#374151' }}>
-                  {selectedRole === 'ALUMNO' && 'Portal del alumno'}
-                  {selectedRole === 'DOCENTE' && 'Portal docente'}
-                  {selectedRole === 'ADMINISTRATIVO' && 'Portal administrativo'}
-                  {selectedRole === 'COORDINADOR' && 'Portal de coordinación'}
+                <span>Inicio</span>
+                <ChevronRight size={14} />
+                <span style={{ fontWeight: 600, color: 'var(--ipn-guinda)' }}>
+                  {userRoleTitle}
                 </span>
-                <span>/</span>
-                <span style={{ color: 'var(--ipn-guinda)', fontWeight: 700, textTransform: 'capitalize' }}>
+                <ChevronRight size={14} />
+                <span style={{ textTransform: 'capitalize' }}>
                   {selectedRole === 'ALUMNO' ? activeMenuAlumno : selectedRole === 'DOCENTE' ? activeMenuDocente : selectedRole === 'ADMINISTRATIVO' ? activeMenuAdmin : activeMenuCoord}
                 </span>
               </div>
 
               {/* ========================================================================= */}
-              {/* 1. VISTA INICIO: PORTAL DEL ALUMNO (IMAGEN 9 EXACTA)                     */}
+              {/* 1. VISTA INICIO: PORTAL DEL ALUMNO (LÁMINA 5, 8 Y 9)                       */}
               {/* ========================================================================= */}
               {selectedRole === 'ALUMNO' && activeMenuAlumno === 'inicio' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   <div>
                     <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
-                      Mi situación académica
+                      Portal del alumno
                     </h2>
                     <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
-                      Resumen del periodo escolar
+                      Bienvenido al Sistema de Administración Escolar CELEX UPIICSA
                     </p>
                   </div>
 
-                  {/* 3 Tarjetas de Resumen (Cursos activos: 1, Solicitudes pendientes: 2, Promedio: 9.2) */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: '1rem'
-                  }}>
+                  {/* Mi situación académica: 3 Tarjetas en Guinda */}
+                  <div>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '0.75rem' }}>
+                      Mi situación académica
+                    </h3>
                     <div style={{
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #e5e7eb',
-                      borderRadius: '8px',
-                      padding: '1.25rem 1.5rem'
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gap: '1rem'
                     }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Cursos activos
+                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Cursos activos</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>1</div>
                       </div>
-                      <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>
-                        1
+                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Solicitudes pendientes</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>2</div>
                       </div>
-                    </div>
-
-                    <div style={{
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #e5e7eb',
-                      borderRadius: '8px',
-                      padding: '1.25rem 1.5rem'
-                    }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Solicitudes pendientes
-                      </div>
-                      <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>
-                        2
-                      </div>
-                    </div>
-
-                    <div style={{
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #e5e7eb',
-                      borderRadius: '8px',
-                      padding: '1.25rem 1.5rem'
-                    }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>
-                        Promedio actual
-                      </div>
-                      <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>
-                        9.2
+                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Promedio actual</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>9.2</div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Tarjeta: Mi curso actual */}
+                  {/* Mi Curso Actual */}
                   <div style={{
                     backgroundColor: '#ffffff',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '0.75rem' }}>
-                      Mi curso actual
-                    </h3>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
                       <div>
-                        <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>
-                          Inglés · Nivel 3
+                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ipn-oro-dark)', textTransform: 'uppercase' }}>
+                          Ciclo Escolar Vigente 2026-2
                         </div>
-                        <div style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: '2px' }}>
-                          Grupo de ejemplo: ING-B3-01
-                        </div>
+                        <h4 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#111827', margin: '2px 0 0 0' }}>
+                          Inglés · Nivel 3 (Básico Intermedio)
+                        </h4>
                       </div>
                       <span style={{
+                        padding: '4px 12px',
+                        borderRadius: '12px',
                         backgroundColor: '#ecfdf5',
                         color: '#18794E',
-                        border: '1px solid #a7f3d0',
-                        padding: '4px 10px',
-                        borderRadius: '12px',
+                        fontWeight: 700,
                         fontSize: '0.75rem',
-                        fontWeight: 700
+                        border: '1px solid #a7f3d0'
                       }}>
                         Inscrito
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1rem', fontSize: '0.85rem', color: '#4b5563' }}>
-                      <Calendar size={16} color="var(--ipn-guinda)" />
-                      <span>Lunes a viernes · 16:00–17:00</span>
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                      gap: '0.75rem',
+                      fontSize: '0.85rem',
+                      color: '#4b5563',
+                      backgroundColor: '#f9fafb',
+                      padding: '1rem',
+                      borderRadius: '6px'
+                    }}>
+                      <div><strong>Grupo:</strong> ING-B3-01</div>
+                      <div><strong>Horario:</strong> Lun a Jue 07:00 - 09:00</div>
+                      <div><strong>Aula:</strong> CELEX A-201</div>
+                      <div><strong>Profesor:</strong> Mtro. Roberto Gómez</div>
                     </div>
                   </div>
 
-                  {/* Tarjeta: Seguimiento de prerregistro (Stepper 1 a 4) */}
+                  {/* Stepper de 5 Fases de Seguimiento de Prerregistro (Lámina 5) */}
                   <div style={{
                     backgroundColor: '#ffffff',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '1.25rem' }}>
-                      Seguimiento de prerregistro
-                    </h3>
+                    <div style={{ marginBottom: '1.25rem' }}>
+                      <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+                        Seguimiento de prerregistro
+                      </h4>
+                      <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '2px 0 0 0' }}>
+                        Folio: <strong>SISAE-CELEX-2026-0842</strong> · Francés Nivel 1 · Turno Sabatino
+                      </p>
+                    </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                       {/* Paso 1 */}
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                         <div style={{
-                          width: '24px',
-                          height: '24px',
+                          width: '26px',
+                          height: '26px',
                           borderRadius: '50%',
                           backgroundColor: '#18794E',
                           color: '#ffffff',
@@ -707,24 +752,23 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: '0.75rem',
-                          fontWeight: 700,
-                          flexShrink: 0
+                          fontWeight: 700
                         }}>
-                          <Check size={14} />
+                          <Check size={16} />
                         </div>
                         <div>
                           <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>
                             1. Solicitud recibida
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#18794E', fontWeight: 600 }}>Completado</div>
+                          <div style={{ fontSize: '0.75rem', color: '#18794E', fontWeight: 600 }}>Completado · 15 Ene 2026</div>
                         </div>
                       </div>
 
                       {/* Paso 2 */}
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                         <div style={{
-                          width: '24px',
-                          height: '24px',
+                          width: '26px',
+                          height: '26px',
                           borderRadius: '50%',
                           backgroundColor: '#18794E',
                           color: '#ffffff',
@@ -732,70 +776,81 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: '0.75rem',
-                          fontWeight: 700,
-                          flexShrink: 0
+                          fontWeight: 700
                         }}>
-                          <Check size={14} />
+                          <Check size={16} />
                         </div>
                         <div>
                           <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>
                             2. Documentación recibida
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#18794E', fontWeight: 600 }}>Completado</div>
+                          <div style={{ fontSize: '0.75rem', color: '#18794E', fontWeight: 600 }}>Completado · Comprobante BBVA adjunto</div>
                         </div>
                       </div>
 
-                      {/* Paso 3 */}
+                      {/* Paso 3 con Escenarios de Validación (Lámina 5) */}
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
                         <div style={{
-                          width: '24px',
-                          height: '24px',
+                          width: '26px',
+                          height: '26px',
                           borderRadius: '50%',
                           backgroundColor: 'var(--ipn-oro)',
                           color: '#ffffff',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: '0.75rem',
+                          fontSize: '0.8rem',
                           fontWeight: 700,
                           flexShrink: 0
                         }}>
                           3
                         </div>
-                        <div>
+                        <div style={{ width: '100%' }}>
                           <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>
                             3. Validación administrativa
                           </div>
+                          
+                          {/* Cuadro de Escenarios Posibles */}
                           <div style={{
-                            display: 'inline-block',
-                            backgroundColor: '#fffbeb',
-                            color: '#b45309',
-                            border: '1px solid #fde68a',
-                            borderRadius: '4px',
-                            padding: '1px 6px',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            marginTop: '2px'
+                            marginTop: '0.5rem',
+                            backgroundColor: '#f9fafb',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '6px',
+                            padding: '0.75rem 1rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.35rem',
+                            fontSize: '0.8rem'
                           }}>
-                            En revisión
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#18794E', fontWeight: 600 }}>
+                              <CheckCircle2 size={16} />
+                              <span>Documentación correcta (Estado actual: En revisión por analista CELEX)</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#b45309' }}>
+                              <AlertTriangle size={16} />
+                              <span>Documentación observada (Se notifica si el comprobante bancario requiere corrección)</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#b91c1c' }}>
+                              <X size={16} />
+                              <span>Solicitud rechazada (En caso de sobrecupo o duplicidad de trámite)</span>
+                            </div>
                           </div>
                         </div>
                       </div>
 
                       {/* Paso 4 */}
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                         <div style={{
-                          width: '24px',
-                          height: '24px',
+                          width: '26px',
+                          height: '26px',
                           borderRadius: '50%',
                           backgroundColor: '#e5e7eb',
                           color: '#6b7280',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          flexShrink: 0
+                          fontSize: '0.8rem',
+                          fontWeight: 700
                         }}>
                           4
                         </div>
@@ -803,7 +858,31 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#6b7280' }}>
                             4. Confirmación de inscripción
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Pendiente de validación</div>
+                          <div style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Emisión de comprobante con código QR institucional</div>
+                        </div>
+                      </div>
+
+                      {/* Paso 5 */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                        <div style={{
+                          width: '26px',
+                          height: '26px',
+                          borderRadius: '50%',
+                          backgroundColor: '#e5e7eb',
+                          color: '#6b7280',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '0.8rem',
+                          fontWeight: 700
+                        }}>
+                          5
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#6b7280' }}>
+                            5. Asignación de grupo y horario
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Notificación de aula y profesor titular</div>
                         </div>
                       </div>
                     </div>
@@ -812,16 +891,16 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               )}
 
               {/* ========================================================================= */}
-              {/* 2. VISTA INICIO: PORTAL DOCENTE (IMAGEN 10 EXACTA)                        */}
+              {/* 2. VISTA INICIO: PORTAL DOCENTE (LÁMINA 7 Y 10)                           */}
               {/* ========================================================================= */}
               {selectedRole === 'DOCENTE' && activeMenuDocente === 'inicio' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   <div>
                     <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
                       Portal docente
                     </h2>
                     <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
-                      Actividades académicas y captura de calificaciones
+                      Actividades académicas, listas de asistencia y captura de evaluaciones
                     </p>
                   </div>
 
@@ -845,143 +924,124 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     </div>
                     <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Límite de captura</div>
-                      <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--ipn-oro-dark)', marginTop: '0.75rem' }}>28 Mar 2026</div>
+                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-oro-dark)', marginTop: '0.75rem' }}>28 Mar 2026</div>
                     </div>
                   </div>
 
-                  {/* Tarjeta de Ponderación Configurable (Requerimiento Imagen 10) */}
+                  {/* Ponderación Institucional Reglamentaria (Solo Lectura, Lámina 7) */}
                   <div style={{
                     backgroundColor: '#ffffff',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                       <div>
-                        <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#111827', margin: 0 }}>
-                          Ponderación de evaluaciones del curso (Parámetro configurable)
-                        </h3>
-                        <p style={{ fontSize: '0.825rem', color: '#6b7280', margin: '2px 0 0 0' }}>
-                          Lineamiento CELEX UPIICSA para cálculo de calificación ordinaria
+                        <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+                          Ponderación institucional reglamentaria
+                        </h4>
+                        <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '2px 0 0 0' }}>
+                          Lineamientos normativos CELEX UPIICSA · Esquema oficial de 3 periodos ordinarios
                         </p>
                       </div>
-
-                      <button
-                        onClick={() => setIsEditingPonderacion(!isEditingPonderacion)}
-                        style={{
-                          backgroundColor: isEditingPonderacion ? 'var(--ipn-guinda)' : '#ffffff',
-                          color: isEditingPonderacion ? '#ffffff' : '#374151',
-                          border: '1px solid #d1d5db',
-                          borderRadius: '6px',
-                          padding: '0.4rem 0.85rem',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {isEditingPonderacion ? 'Guardar configuración' : 'Editar ponderación'}
-                      </button>
+                      <span style={{
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        backgroundColor: '#f3f4f6',
+                        color: '#4b5563',
+                        padding: '4px 10px',
+                        borderRadius: '4px',
+                        border: '1px solid #d1d5db'
+                      }}>
+                        Solo lectura para docentes · Fijado por Coordinación
+                      </span>
                     </div>
 
                     <div style={{
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(3, 1fr)',
-                      gap: '1rem'
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                      gap: '1rem',
+                      marginBottom: '1.25rem'
                     }}>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '1rem', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#4b5563' }}>Primer ordinario</div>
-                        {isEditingPonderacion ? (
-                          <input
-                            type="number"
-                            value={ponderacion.primerOrdinario}
-                            onChange={(e) => setPonderacion({ ...ponderacion, primerOrdinario: Number(e.target.value) })}
-                            style={{ width: '80px', padding: '4px 8px', marginTop: '4px', fontSize: '1.2rem', fontWeight: 800 }}
-                          />
-                        ) : (
-                          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '4px' }}>
-                            {ponderacion.primerOrdinario}%
-                          </div>
-                        )}
+                      <div style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
+                        <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 600 }}>1er Parcial Ordinario</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.2rem' }}>35%</div>
+                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Examen de comprensión y gramática</div>
                       </div>
+                      <div style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
+                        <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 600 }}>2do Parcial Ordinario</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.2rem' }}>35%</div>
+                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Evaluación oral y auditiva</div>
+                      </div>
+                      <div style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
+                        <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 600 }}>3er Parcial / Examen Final</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.2rem' }}>20%</div>
+                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Evaluación global integradora</div>
+                      </div>
+                      <div style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
+                        <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 600 }}>Tareas y Laboratorio</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-oro-dark)', marginTop: '0.2rem' }}>10%</div>
+                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Prácticas y participación continua</div>
+                      </div>
+                    </div>
 
-                      <div style={{ backgroundColor: '#f9fafb', padding: '1rem', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#4b5563' }}>Segundo ordinario</div>
-                        {isEditingPonderacion ? (
-                          <input
-                            type="number"
-                            value={ponderacion.segundoOrdinario}
-                            onChange={(e) => setPonderacion({ ...ponderacion, segundoOrdinario: Number(e.target.value) })}
-                            style={{ width: '80px', padding: '4px 8px', marginTop: '4px', fontSize: '1.2rem', fontWeight: 800 }}
-                          />
-                        ) : (
-                          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '4px' }}>
-                            {ponderacion.segundoOrdinario}%
-                          </div>
-                        )}
-                      </div>
-
-                      <div style={{ backgroundColor: '#f9fafb', padding: '1rem', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#4b5563' }}>Tareas y participación</div>
-                        {isEditingPonderacion ? (
-                          <input
-                            type="number"
-                            value={ponderacion.tareas}
-                            onChange={(e) => setPonderacion({ ...ponderacion, tareas: Number(e.target.value) })}
-                            style={{ width: '80px', padding: '4px 8px', marginTop: '4px', fontSize: '1.2rem', fontWeight: 800 }}
-                          />
-                        ) : (
-                          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '4px' }}>
-                            {ponderacion.tareas}%
-                          </div>
-                        )}
-                      </div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        onClick={() => setActiveMenuDocente('evaluaciones')}
+                        className="btn btn-primary"
+                        style={{ fontSize: '0.875rem', padding: '0.65rem 1.25rem', borderRadius: '6px' }}
+                      >
+                        <CheckCircle2 size={16} />
+                        <span>Capturar calificaciones de grupos asignados</span>
+                      </button>
                     </div>
                   </div>
                 </div>
               )}
 
               {/* ========================================================================= */}
-              {/* 3. VISTA INICIO: PORTAL ADMINISTRATIVO (IMAGEN 11 EXACTA)                 */}
+              {/* 3. VISTA INICIO: PORTAL ADMINISTRATIVO (LÁMINA 8 Y 11)                    */}
               {/* ========================================================================= */}
               {selectedRole === 'ADMINISTRATIVO' && activeMenuAdmin === 'inicio' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   <div>
                     <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
-                      Bandeja de trabajo administrativo
+                      Portal administrativo
                     </h2>
                     <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
-                      Revisión de solicitudes, validación de depósitos BBVA y expedientes
+                      Bandeja centralizada de revisión, control de cupos y emisión de constancias
                     </p>
                   </div>
 
-                  {/* 4 Indicadores (Imagen 11 con números en dorado #916733) */}
+                  {/* 4 Indicadores Métricos */}
                   <div style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                     gap: '1rem'
                   }}>
                     <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Solicitudes recibidas</div>
-                      <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-oro)', marginTop: '0.35rem' }}>12</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>{requests.length || 12}</div>
                     </div>
-
                     <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Pendientes de validación</div>
-                      <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-oro)', marginTop: '0.35rem' }}>5</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>
+                        {requests.filter(r => r.estado === 'REGISTRADA' || r.estado === 'EN_REVISION').length || 5}
+                      </div>
                     </div>
-
                     <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Documentos observados</div>
-                      <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-oro)', marginTop: '0.35rem' }}>3</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>
+                        {requests.filter(r => r.estado === 'REQUIERE_CORRECCION').length || 3}
+                      </div>
                     </div>
-
                     <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Inscripciones confirmadas</div>
-                      <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-oro)', marginTop: '0.35rem' }}>24</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-oro-dark)', marginTop: '0.35rem' }}>24</div>
                     </div>
                   </div>
 
-                  {/* Tabla de Solicitudes Recientes y Filtros (Imagen 11) */}
+                  {/* Bandeja de Solicitudes con Botones Contextuales (Lámina 8) */}
                   <div style={{
                     backgroundColor: '#ffffff',
                     border: '1px solid #e5e7eb',
@@ -993,12 +1053,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         Solicitudes recientes
                       </h3>
 
-                      {/* Filtros */}
+                      {/* Filtros claros */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <select
                           value={adminFilterIdioma}
                           onChange={(e) => setAdminFilterIdioma(e.target.value)}
-                          style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem' }}
+                          style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
                         >
                           <option value="TODOS">Todos los idiomas</option>
                           <option value="Inglés">Inglés</option>
@@ -1006,25 +1066,29 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           <option value="Alemán">Alemán</option>
                           <option value="Italiano">Italiano</option>
                         </select>
+
                         <select
                           value={adminFilterEstado}
                           onChange={(e) => setAdminFilterEstado(e.target.value)}
-                          style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem' }}
+                          style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
                         >
                           <option value="TODOS">Todos los estados</option>
                           <option value="REGISTRADA">Pendiente</option>
                           <option value="EN_REVISION">En revisión</option>
                           <option value="REQUIERE_CORRECCION">Observado</option>
-                          <option value="APROBADA">Validado / Asignado</option>
+                          <option value="APROBADA">Validado</option>
                         </select>
 
-                        <input
-                          type="text"
-                          placeholder="Buscar folio o nombre..."
-                          value={adminSearchTerm}
-                          onChange={(e) => setAdminSearchTerm(e.target.value)}
-                          style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', width: '160px' }}
-                        />
+                        <div style={{ position: 'relative' }}>
+                          <input
+                            type="text"
+                            placeholder="Buscar folio o alumno..."
+                            value={adminSearchTerm}
+                            onChange={(e) => setAdminSearchTerm(e.target.value)}
+                            style={{ padding: '6px 10px 6px 26px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', width: '180px', backgroundColor: '#ffffff', color: '#242424' }}
+                          />
+                          <Search size={13} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+                        </div>
                       </div>
                     </div>
 
@@ -1033,25 +1097,25 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                         <thead>
                           <tr style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb', color: '#4b5563', textAlign: 'left' }}>
-                            <th style={{ padding: '8px 12px' }}>Folio</th>
-                            <th style={{ padding: '8px 12px' }}>Trámite</th>
-                            <th style={{ padding: '8px 12px' }}>Solicitante</th>
-                            <th style={{ padding: '8px 12px' }}>Estado</th>
-                            <th style={{ padding: '8px 12px', textAlign: 'center' }}>Acciones</th>
+                            <th style={{ padding: '10px 12px' }}>Folio</th>
+                            <th style={{ padding: '10px 12px' }}>Trámite</th>
+                            <th style={{ padding: '10px 12px' }}>Solicitante</th>
+                            <th style={{ padding: '10px 12px' }}>Estado</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'center' }}>Acciones contextuales</th>
                           </tr>
                         </thead>
                         <tbody>
                           {filteredRequests.slice(0, 6).map((req) => (
                             <tr key={req.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                              <td style={{ padding: '8px 12px', fontWeight: 700, color: 'var(--ipn-guinda)' }}>{req.folio}</td>
-                              <td style={{ padding: '8px 12px' }}>{req.idioma} ({req.nivel})</td>
-                              <td style={{ padding: '8px 12px' }}>
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--ipn-guinda)' }}>{req.folio}</td>
+                              <td style={{ padding: '10px 12px' }}>{req.idioma} ({req.nivel})</td>
+                              <td style={{ padding: '10px 12px' }}>
                                 <div>{req.aspiranteNombre}</div>
                                 <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>{req.identificador}</div>
                               </td>
-                              <td style={{ padding: '8px 12px' }}>
+                              <td style={{ padding: '10px 12px' }}>
                                 <span style={{
-                                  padding: '2px 8px',
+                                  padding: '3px 8px',
                                   borderRadius: '10px',
                                   fontSize: '0.75rem',
                                   fontWeight: 700,
@@ -1061,36 +1125,116 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                                   {req.estado === 'APROBADA' ? 'Validado' : req.estado === 'REQUIERE_CORRECCION' ? 'Observado' : 'Pendiente'}
                                 </span>
                               </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'center' }}>
-                                <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
-                                  <button
-                                    onClick={() => handleApproveRequest(req.id)}
-                                    style={{
-                                      backgroundColor: 'var(--ipn-guinda)',
-                                      color: '#ffffff',
-                                      border: 'none',
-                                      borderRadius: '4px',
-                                      padding: '3px 8px',
-                                      fontSize: '0.75rem',
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    Validar
-                                  </button>
-                                  <button
-                                    onClick={() => handleRequestCorrection(req.id)}
-                                    style={{
-                                      backgroundColor: '#ffffff',
-                                      color: '#b45309',
-                                      border: '1px solid #fde68a',
-                                      borderRadius: '4px',
-                                      padding: '3px 8px',
-                                      fontSize: '0.75rem',
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    Observar
-                                  </button>
+                              <td style={{ padding: '10px 12px', textAlign: 'center' }}>
+                                <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                  
+                                  {/* Botones según Estado (Lámina 8) */}
+                                  {(req.estado === 'REGISTRADA' || req.estado === 'EN_REVISION') && (
+                                    <>
+                                      <button
+                                        onClick={() => setSelectedExpedienteReq(req)}
+                                        style={{
+                                          backgroundColor: '#ffffff',
+                                          color: 'var(--ipn-guinda)',
+                                          border: '1px solid var(--ipn-guinda)',
+                                          borderRadius: '4px',
+                                          padding: '4px 8px',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Revisar
+                                      </button>
+                                      <button
+                                        onClick={() => handleApproveRequest(req.id)}
+                                        style={{
+                                          backgroundColor: 'var(--ipn-guinda)',
+                                          color: '#ffffff',
+                                          border: 'none',
+                                          borderRadius: '4px',
+                                          padding: '4px 8px',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Validar
+                                      </button>
+                                      <button
+                                        onClick={() => handleRequestCorrection(req.id)}
+                                        style={{
+                                          backgroundColor: '#ffffff',
+                                          color: '#b45309',
+                                          border: '1px solid #fde68a',
+                                          borderRadius: '4px',
+                                          padding: '4px 8px',
+                                          fontSize: '0.75rem',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Observar
+                                      </button>
+                                    </>
+                                  )}
+
+                                  {req.estado === 'REQUIERE_CORRECCION' && (
+                                    <>
+                                      <button
+                                        onClick={() => setSelectedExpedienteReq(req)}
+                                        style={{
+                                          backgroundColor: '#ffffff',
+                                          color: '#b45309',
+                                          border: '1px solid #fde68a',
+                                          borderRadius: '4px',
+                                          padding: '4px 8px',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Revisar corrección
+                                      </button>
+                                      <button
+                                        onClick={() => showFeedback(`Historial consultado para ${req.folio}`)}
+                                        style={{
+                                          backgroundColor: '#f3f4f6',
+                                          color: '#4b5563',
+                                          border: '1px solid #d1d5db',
+                                          borderRadius: '4px',
+                                          padding: '4px 8px',
+                                          fontSize: '0.75rem',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Historial
+                                      </button>
+                                    </>
+                                  )}
+
+                                  {req.estado === 'APROBADA' && (
+                                    <>
+                                      <button
+                                        onClick={() => setSelectedExpedienteReq(req)}
+                                        style={{
+                                          backgroundColor: '#ffffff',
+                                          color: '#18794E',
+                                          border: '1px solid #a7f3d0',
+                                          borderRadius: '4px',
+                                          padding: '4px 8px',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Consultar expediente
+                                      </button>
+                                      <span style={{ fontSize: '0.75rem', color: '#18794E', fontWeight: 700, padding: '4px' }}>
+                                        Inscripción confirmada ✓
+                                      </span>
+                                    </>
+                                  )}
+
                                 </div>
                               </td>
                             </tr>
@@ -1098,42 +1242,77 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         </tbody>
                       </table>
                     </div>
+                  </div>
 
-                    {/* Historial de Movimientos de Trazabilidad */}
-                    <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid #e5e7eb' }}>
-                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#4b5563', marginBottom: '0.5rem' }}>
-                        Historial reciente de validaciones:
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        {auditLog.map((log, i) => (
-                          <div key={i} style={{ fontSize: '0.75rem', color: '#6b7280', display: 'flex', gap: '0.5rem' }}>
-                            <span style={{ fontWeight: 600 }}>{log.fecha}</span>
-                            <span>•</span>
-                            <span>{log.accion}</span>
-                            <span style={{ color: 'var(--ipn-guinda)', marginLeft: 'auto' }}>{log.usuario}</span>
-                          </div>
-                        ))}
-                      </div>
+                  {/* Bitácora de Trazabilidad */}
+                  <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
+                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#374151', marginBottom: '0.75rem' }}>
+                      Bitácora de movimientos y trazabilidad administrativa
+                    </h4>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {auditLog.slice(0, 3).map((log, idx) => (
+                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', padding: '0.5rem', backgroundColor: '#f9fafb', borderRadius: '4px' }}>
+                          <span><strong>{log.fecha}:</strong> {log.accion}</span>
+                          <span style={{ color: '#6b7280' }}>{log.usuario}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
               )}
 
               {/* ========================================================================= */}
-              {/* 4. VISTA INICIO: PORTAL DE COORDINACIÓN (IMAGEN 12 EXACTA)                */}
+              {/* 4. VISTA INICIO: PORTAL DE COORDINACIÓN (LÁMINA 9 Y 12)                   */}
               {/* ========================================================================= */}
               {selectedRole === 'COORDINADOR' && activeMenuCoord === 'inicio' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                  <div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
-                      Portal de coordinación
-                    </h2>
-                    <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
-                      Centro de supervisión curricular, cupos y planeación docente
-                    </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+                    <div>
+                      <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
+                        Portal de coordinación
+                      </h2>
+                      <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
+                        Planeación académica, supervisión curricular y control de cupos institucionales
+                      </p>
+                    </div>
+
+                    {/* Filtros de Coordinación (Lámina 9) */}
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <select
+                        value={coordPeriodo}
+                        onChange={(e) => setCoordPeriodo(e.target.value)}
+                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
+                      >
+                        <option value="2026-2">Semestre 2026-2 (Vigente)</option>
+                        <option value="2026-1">Semestre 2026-1</option>
+                      </select>
+
+                      <select
+                        value={coordIdioma}
+                        onChange={(e) => setCoordIdioma(e.target.value)}
+                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
+                      >
+                        <option value="TODOS">Todos los idiomas</option>
+                        <option value="Inglés">Inglés</option>
+                        <option value="Francés">Francés</option>
+                        <option value="Alemán">Alemán</option>
+                        <option value="Italiano">Italiano</option>
+                      </select>
+
+                      <select
+                        value={coordModalidad}
+                        onChange={(e) => setCoordModalidad(e.target.value)}
+                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
+                      >
+                        <option value="TODAS">Todas las modalidades</option>
+                        <option value="Regular">Regular</option>
+                        <option value="Sabatino">Sabatino</option>
+                        <option value="Intensivo">Intensivo</option>
+                      </select>
+                    </div>
                   </div>
 
-                  {/* Resumen de Coordinación (Cursos: 8, Docentes: 5, Alumnos: 147, Ocupación: 82%) */}
+                  {/* Resumen Principal de Coordinación */}
                   <div style={{
                     backgroundColor: '#ffffff',
                     border: '1px solid #e5e7eb',
@@ -1141,12 +1320,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     padding: '1.5rem'
                   }}>
                     <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '1rem' }}>
-                      Resumen de coordinación
+                      Resumen ejecutivo de coordinación
                     </h3>
 
                     <div style={{
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(4, 1fr)',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
                       gap: '1rem'
                     }}>
                       <div style={{ borderRight: '1px solid #f3f4f6', paddingRight: '1rem' }}>
@@ -1171,7 +1350,36 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Ocupación por Idioma (Barras en guinda #59152F - Imagen 12) */}
+                  {/* Indicadores Adicionales de Coordinación (Lámina 9) */}
+                  <div>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '0.75rem' }}>
+                      Indicadores de seguimiento institucional
+                    </h3>
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                      gap: '1rem'
+                    }}>
+                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Grupos próximos a llenarse</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>3</div>
+                      </div>
+                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Grupos sin docente asignado</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>1</div>
+                      </div>
+                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Evaluaciones pendientes</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>7</div>
+                      </div>
+                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Constancias pendientes</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>12</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Ocupación por Idioma (Barras en guinda #59152F) */}
                   <div style={{
                     backgroundColor: '#ffffff',
                     border: '1px solid #e5e7eb',
@@ -1209,112 +1417,191 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 </div>
               )}
 
-              {/* VISTAS SECUNDARIAS (Calificaciones, Oferta, Constancias, etc.) */}
+              {/* VISTAS DE OTRAS SUB-PESTAÑAS */}
               {((selectedRole === 'ALUMNO' && activeMenuAlumno === 'calificaciones') || (selectedRole === 'DOCENTE' && activeMenuDocente === 'evaluaciones')) && (
                 <div style={{ backgroundColor: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--ipn-guinda)' }}>
-                      Consulta oficial de calificaciones ordinarias
-                    </h3>
-                    <button
-                      onClick={onOpenSaes}
-                      style={{
-                        backgroundColor: '#ffffff',
-                        border: '1px solid var(--ipn-oro-dark)',
-                        color: 'var(--ipn-oro-dark)',
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Ver formato SAES UPIICSA ↗
+                    <div>
+                      <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--ipn-guinda)', margin: 0 }}>
+                        Registro Oficial de Calificaciones
+                      </h3>
+                      <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: '2px 0 0 0' }}>
+                        Periodo Escolar 2026-2 · Evaluación Ordinaria CELEX UPIICSA
+                      </p>
+                    </div>
+                    <button onClick={onOpenSaes} className="btn btn-secondary btn-sm">
+                      Sincronizar SAES ↗
                     </button>
                   </div>
 
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
                     <thead>
                       <tr style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb', textAlign: 'left', color: '#4b5563' }}>
                         <th style={{ padding: '8px 12px' }}>Grupo</th>
-                        <th style={{ padding: '8px 12px' }}>Curso de Idioma</th>
-                        <th style={{ padding: '8px 12px' }}>1er Parcial</th>
-                        <th style={{ padding: '8px 12px' }}>2do Parcial</th>
-                        <th style={{ padding: '8px 12px' }}>Final</th>
-                        <th style={{ padding: '8px 12px' }}>Estado</th>
+                        <th style={{ padding: '8px 12px' }}>Materia / Idioma</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>1er Ord (35%)</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>2do Ord (35%)</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>3er Ord (20%)</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>Final</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                        <td style={{ padding: '8px 12px', fontWeight: 700 }}>8CM80</td>
-                        <td style={{ padding: '8px 12px' }}>C804 - GESTIÓN DE PROYECTOS</td>
-                        <td style={{ padding: '8px 12px' }}>8</td>
-                        <td style={{ padding: '8px 12px' }}>10</td>
-                        <td style={{ padding: '8px 12px', fontWeight: 700, color: 'var(--ipn-guinda)' }}>9 (nueve)</td>
-                        <td style={{ padding: '8px 12px' }}>
-                          <span style={{ backgroundColor: '#ecfdf5', color: '#18794E', padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>Acreditado</span>
-                        </td>
+                        <td style={{ padding: '8px 12px', fontWeight: 600 }}>ING-B3-01</td>
+                        <td style={{ padding: '8px 12px' }}>Inglés Básico 3</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>9</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>10</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: '#9ca3af' }}>-</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: 'var(--ipn-guinda)' }}>9.5</td>
                       </tr>
                       <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                        <td style={{ padding: '8px 12px', fontWeight: 700 }}>8CV80</td>
-                        <td style={{ padding: '8px 12px' }}>C802 - ARQUITECTURA DE LAS ORGANIZACIONES</td>
-                        <td style={{ padding: '8px 12px' }}>8</td>
-                        <td style={{ padding: '8px 12px' }}>8</td>
-                        <td style={{ padding: '8px 12px', fontWeight: 700, color: 'var(--ipn-guinda)' }}>8 (ocho)</td>
-                        <td style={{ padding: '8px 12px' }}>
-                          <span style={{ backgroundColor: '#ecfdf5', color: '#18794E', padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>Acreditado</span>
-                        </td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                        <td style={{ padding: '8px 12px', fontWeight: 700 }}>8CM80</td>
-                        <td style={{ padding: '8px 12px' }}>C805 - MEJORES PRÁCTICAS TI</td>
-                        <td style={{ padding: '8px 12px' }}>9</td>
-                        <td style={{ padding: '8px 12px' }}>10</td>
-                        <td style={{ padding: '8px 12px', fontWeight: 700, color: 'var(--ipn-guinda)' }}>10 (diez)</td>
-                        <td style={{ padding: '8px 12px' }}>
-                          <span style={{ backgroundColor: '#ecfdf5', color: '#18794E', padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>Acreditado</span>
-                        </td>
+                        <td style={{ padding: '8px 12px', fontWeight: 600 }}>FRA-B1-02</td>
+                        <td style={{ padding: '8px 12px' }}>Francés Básico 1</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>8</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>9</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: '#9ca3af' }}>-</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: 'var(--ipn-guinda)' }}>8.5</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
               )}
 
-              {/* Vista Constancias */}
+              {/* Constancias */}
               {(activeMenuAlumno === 'constancias' || activeMenuAdmin === 'constancias') && (
                 <div style={{ backgroundColor: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
                   <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.5rem' }}>
-                    Emisión oficial de constancias con código QR
+                    Emisión de Constancias y Certificados de Nivel
                   </h3>
                   <p style={{ fontSize: '0.85rem', color: '#6b7280', marginBottom: '1.25rem' }}>
-                    Documento con firma electrónica avanzada y validación ante la DFLE IPN para trámites de titulación.
+                    Documentos con validez oficial para titulación en licenciaturas e ingenierías de la UPIICSA.
                   </p>
-                  <div style={{ border: '1px dashed #d1d5db', padding: '1.5rem', borderRadius: '6px', textAlign: 'center', backgroundColor: '#f9fafb' }}>
-                    <FileText size={36} color="var(--ipn-guinda)" style={{ margin: '0 auto 0.5rem' }} />
-                    <div style={{ fontWeight: 700 }}>Constancia de Acreditación de Idioma (Nivel Básico 5)</div>
-                    <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '2px' }}>Folio: CELEX-CONST-2026-0891 · Estatus: Liberada</div>
-                    <button
-                      onClick={() => alert('Descargando Constancia Oficial Digital con Código QR verificable en formato PDF.')}
-                      style={{
-                        marginTop: '1rem',
-                        backgroundColor: 'var(--ipn-guinda)',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '0.5rem 1.25rem',
-                        fontWeight: 700,
-                        fontSize: '0.85rem',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Descargar constancia PDF
-                    </button>
+                  <div style={{ padding: '1.25rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <div style={{ fontWeight: 700, color: '#111827' }}>Constancia de Acreditación de Idioma Inglés B2</div>
+                        <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '2px' }}>Folio Oficial: IPN-UPIICSA-CELEX-2025-0419 · Verificación QR activa</div>
+                      </div>
+                      <button onClick={() => showFeedback('Descargando constancia digital oficial en PDF...')} className="btn btn-primary btn-sm">
+                        Descargar PDF
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
+
             </main>
           </div>
         </div>
+
+        {/* MODAL DE REVISIÓN DE EXPEDIENTE (LÁMINA 8) */}
+        {selectedExpedienteReq && (
+          <div className="modal-overlay" onClick={() => { setSelectedExpedienteReq(null); setShowCorrectionInput(false); }}>
+            <div
+              className="modal-content"
+              style={{ maxWidth: '640px', backgroundColor: '#ffffff', borderRadius: '10px', padding: '2rem' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid #e5e7eb', paddingBottom: '0.85rem' }}>
+                <div>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ipn-oro-dark)', textTransform: 'uppercase' }}>
+                    Expediente Digital de Prerregistro
+                  </div>
+                  <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--ipn-guinda)', margin: '2px 0 0 0' }}>
+                    Folio: {selectedExpedienteReq.folio}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => { setSelectedExpedienteReq(null); setShowCorrectionInput(false); }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280' }}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Datos del Solicitante */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.875rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: '#f9fafb', padding: '1rem', borderRadius: '6px' }}>
+                  <div><strong>Aspirante:</strong> {selectedExpedienteReq.aspiranteNombre}</div>
+                  <div><strong>Identificador:</strong> {selectedExpedienteReq.identificador}</div>
+                  <div><strong>Correo:</strong> {selectedExpedienteReq.correo}</div>
+                  <div><strong>Teléfono:</strong> {selectedExpedienteReq.telefono}</div>
+                  <div><strong>Carrera UPIICSA:</strong> {selectedExpedienteReq.carrera}</div>
+                  <div><strong>Tipo:</strong> {selectedExpedienteReq.tipoAspirante}</div>
+                </div>
+
+                {/* Datos del Curso */}
+                <div style={{ padding: '0.75rem 1rem', border: '1px solid #e5e7eb', borderRadius: '6px' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>Curso Solicitado</div>
+                  <div><strong>Idioma y Nivel:</strong> {selectedExpedienteReq.idioma} - {selectedExpedienteReq.nivel}</div>
+                  <div><strong>Modalidad y Turno:</strong> {selectedExpedienteReq.modalidad} · {selectedExpedienteReq.horarioDeseado}</div>
+                </div>
+
+                {/* Datos del Pago Bancario */}
+                <div style={{ padding: '0.75rem 1rem', border: '1px solid #e5e7eb', borderRadius: '6px' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>Comprobante Bancario BBVA</div>
+                  <div><strong>Convenio CIE IPN:</strong> 1849201 · Concepto: CELEX UPIICSA</div>
+                  <div><strong>Referencia de Depósito:</strong> {selectedExpedienteReq.numeroReferenciaPago || 'BBVA-0842-DEP-99'}</div>
+                  <div><strong>Monto Abonado:</strong> ${selectedExpedienteReq.montoPago || 850}.00 MXN</div>
+                  <div style={{ marginTop: '0.5rem', color: '#18794E', fontSize: '0.8rem', fontWeight: 600 }}>
+                    [✓ Archivo adjunto: comprobante_deposito_bbva.pdf verificado]
+                  </div>
+                </div>
+
+                {/* Campo para observación de corrección */}
+                {showCorrectionInput && (
+                  <div style={{ marginTop: '0.5rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#b45309', marginBottom: '0.35rem' }}>
+                      Indica el motivo de la observación para el aspirante:
+                    </label>
+                    <textarea
+                      value={motivoCorreccion}
+                      onChange={(e) => setMotivoCorreccion(e.target.value)}
+                      placeholder="Ejemplo: Comprobante ilegible, monto no coincide con la cuota oficial..."
+                      style={{ width: '100%', minHeight: '70px', padding: '8px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#242424' }}
+                    />
+                  </div>
+                )}
+
+                {/* Acciones del Expediente */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '1rem', borderTop: '1px solid #e5e7eb', paddingTop: '1rem' }}>
+                  {showCorrectionInput ? (
+                    <>
+                      <button
+                        onClick={() => setShowCorrectionInput(false)}
+                        className="btn btn-secondary btn-sm"
+                      >
+                        Cancelar observación
+                      </button>
+                      <button
+                        onClick={() => handleRequestCorrection(selectedExpedienteReq.id, motivoCorreccion)}
+                        style={{ backgroundColor: '#b45309', color: '#ffffff', border: 'none', padding: '0.5rem 1rem', borderRadius: '4px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
+                      >
+                        Enviar observación
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => setShowCorrectionInput(true)}
+                        style={{ backgroundColor: '#ffffff', color: '#b45309', border: '1px solid #fde68a', padding: '0.5rem 1rem', borderRadius: '4px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
+                      >
+                        Solicitar corrección
+                      </button>
+                      <button
+                        onClick={() => handleApproveRequest(selectedExpedienteReq.id)}
+                        className="btn btn-primary"
+                        style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem', borderRadius: '4px' }}
+                      >
+                        Validar y confirmar inscripción
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
     </div>

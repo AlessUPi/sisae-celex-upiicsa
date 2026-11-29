@@ -27,184 +27,265 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     <div style={{
       backgroundColor: 'var(--bg-main)',
       borderBottom: '1px solid var(--border-color)',
-      paddingTop: '3rem',
-      paddingBottom: '3.5rem'
+      paddingTop: '2.5rem',
+      paddingBottom: '3rem'
     }}>
-      <div className="container" style={{ maxWidth: '820px', margin: '0 auto' }}>
+      <div className="container" style={{ maxWidth: '1240px', margin: '0 auto' }}>
         
-        {/* Cabecera y Títulos de Bienvenida */}
-        <div style={{ marginBottom: '2rem' }}>
-          <div style={{
-            fontSize: '0.825rem',
-            fontWeight: 800,
-            letterSpacing: '0.06em',
-            color: 'var(--ipn-oro)',
-            textTransform: 'uppercase',
-            marginBottom: '0.5rem'
-          }}>
-            Centro de Lenguas Extranjeras · UPIICSA
-          </div>
-
-          <h1 style={{
-            fontSize: '2.5rem',
-            fontWeight: 800,
-            lineHeight: 1.15,
-            color: 'var(--ipn-guinda)',
-            letterSpacing: '-0.02em',
-            marginBottom: '0.35rem'
-          }}>
-            Sistema de Administración Escolar
-          </h1>
-
-          <div style={{
-            fontSize: '1.25rem',
-            fontWeight: 700,
-            color: 'var(--ipn-oro-dark)',
-            marginBottom: '1rem'
-          }}>
-            SISAE – Módulo CELEX
-          </div>
-
-          <p style={{
-            fontSize: '1.05rem',
-            color: 'var(--text-secondary)',
-            lineHeight: 1.6,
-            marginBottom: '1.75rem'
-          }}>
-            Consulta la oferta académica, realiza tu prerregistro y da seguimiento a tus servicios escolares en línea.
-          </p>
-
-          {/* Acciones principales */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
-            <button
-              onClick={onOpenPreRegister}
-              className="btn btn-primary"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                fontWeight: 700,
-                padding: '0.75rem 1.4rem',
-                fontSize: '0.95rem',
-                borderRadius: '6px'
-              }}
-            >
-              <FileCheck2 size={18} />
-              <span>Realizar prerregistro</span>
-            </button>
-
-            <button
-              onClick={onExploreClick}
-              className="btn btn-secondary"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                fontWeight: 600,
-                padding: '0.75rem 1.4rem',
-                fontSize: '0.95rem',
-                borderRadius: '6px'
-              }}
-            >
-              <BookOpen size={18} />
-              <span>Consultar oferta académica</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Tarjeta Unificada: Oferta de Idiomas e Información para Aspirantes (Idéntica al Diseño Propuesto) */}
+        {/* Distribución a Dos Columnas en Escritorio (Lámina 2.1) */}
         <div style={{
-          backgroundColor: 'var(--bg-card)',
-          borderRadius: '12px',
-          border: '1px solid var(--border-color)',
-          padding: '1.75rem',
-          boxShadow: 'var(--shadow-sm)'
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+          gap: '2.5rem',
+          alignItems: 'start'
         }}>
-          {/* Oferta de idiomas */}
-          <div style={{ marginBottom: '1.75rem' }}>
-            <h3 style={{
-              fontSize: '0.95rem',
-              fontWeight: 700,
-              color: 'var(--text-main)',
-              marginBottom: '1rem'
+          
+          {/* Columna Izquierda: Identidad y Acciones de Bienvenida */}
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{
+              fontSize: '0.85rem',
+              fontWeight: 800,
+              letterSpacing: '0.06em',
+              color: 'var(--ipn-oro)',
+              textTransform: 'uppercase',
+              marginBottom: '0.5rem'
             }}>
-              Oferta de idiomas
-            </h3>
+              Centro de Lenguas Extranjeras · UPIICSA
+            </div>
+
+            <h1 style={{
+              fontSize: '2.6rem',
+              fontWeight: 800,
+              lineHeight: 1.15,
+              color: 'var(--ipn-guinda)',
+              letterSpacing: '-0.02em',
+              marginBottom: '0.35rem'
+            }}>
+              Sistema de Administración Escolar
+            </h1>
 
             <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
-              gap: '1rem',
-              textAlign: 'center'
+              fontSize: '1.35rem',
+              fontWeight: 700,
+              color: 'var(--ipn-oro-dark)',
+              marginBottom: '1rem'
             }}>
-              <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>GB</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Inglés</div>
-              </div>
+              SISAE – Módulo CELEX
+            </div>
 
-              <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>FR</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Francés</div>
-              </div>
+            <p style={{
+              fontSize: '1.05rem',
+              color: 'var(--text-secondary)',
+              lineHeight: 1.6,
+              marginBottom: '2rem',
+              maxWidth: '540px'
+            }}>
+              Consulta la oferta académica, realiza tu prerregistro y da seguimiento a tus servicios escolares en línea.
+            </p>
 
-              <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>DE</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Alemán</div>
-              </div>
+            {/* Acciones principales */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
+              <button
+                onClick={onOpenPreRegister}
+                className="btn btn-primary"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  fontWeight: 700,
+                  padding: '0.8rem 1.6rem',
+                  fontSize: '0.95rem',
+                  borderRadius: '6px'
+                }}
+              >
+                <FileCheck2 size={18} />
+                <span>Realizar prerregistro</span>
+              </button>
 
-              <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>IT</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Italiano</div>
-              </div>
+              <button
+                onClick={onExploreClick}
+                className="btn btn-secondary"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  fontWeight: 600,
+                  padding: '0.8rem 1.6rem',
+                  fontSize: '0.95rem',
+                  borderRadius: '6px'
+                }}
+              >
+                <BookOpen size={18} />
+                <span>Consultar oferta académica</span>
+              </button>
             </div>
           </div>
 
-          {/* Información para aspirantes */}
-          <div>
-            <h3 style={{
-              fontSize: '0.95rem',
-              fontWeight: 700,
-              color: 'var(--text-main)',
-              marginBottom: '0.75rem'
-            }}>
-              Información para aspirantes
-            </h3>
+          {/* Columna Derecha: Tarjeta Blanca Unificada de Idiomas e Información para Aspirantes */}
+          <div style={{
+            backgroundColor: 'var(--bg-card)',
+            borderRadius: '12px',
+            border: '1px solid var(--border-color)',
+            padding: '1.75rem',
+            boxShadow: 'var(--shadow-sm)'
+          }}>
+            {/* Oferta de idiomas: Abreviaturas EN, FR, DE, IT */}
+            <div style={{ marginBottom: '1.5rem' }}>
+              <h3 style={{
+                fontSize: '1rem',
+                fontWeight: 700,
+                color: 'var(--text-main)',
+                marginBottom: '0.85rem'
+              }}>
+                Oferta de idiomas
+              </h3>
 
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {/* 1. Requisitos de inscripción */}
-              <button
-                onClick={onOpenManual}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 0.5rem',
-                  background: 'none',
-                  border: 'none',
-                  borderBottom: '1px solid var(--border-color)',
-                  color: 'var(--text-main)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  fontSize: '0.9rem',
-                  fontWeight: 500
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <FileText size={17} color="var(--text-muted)" />
-                  <span>Requisitos de inscripción</span>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(4, 1fr)',
+                gap: '0.75rem',
+                textAlign: 'center'
+              }}>
+                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>EN</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Inglés</div>
                 </div>
-                <ChevronRight size={17} color="var(--text-muted)" />
-              </button>
 
-              {/* 2. Cuotas de recuperación */}
-              <div style={{ borderBottom: '1px solid var(--border-color)' }}>
+                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>FR</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Francés</div>
+                </div>
+
+                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>DE</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Alemán</div>
+                </div>
+
+                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>IT</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Italiano</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Información para aspirantes */}
+            <div>
+              <h3 style={{
+                fontSize: '1rem',
+                fontWeight: 700,
+                color: 'var(--text-main)',
+                marginBottom: '0.65rem'
+              }}>
+                Información para aspirantes
+              </h3>
+
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {/* 1. Requisitos de inscripción */}
                 <button
-                  onClick={() => setShowCuotas(!showCuotas)}
+                  onClick={onOpenManual}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    width: '100%',
+                    padding: '0.85rem 0.5rem',
+                    background: 'none',
+                    border: 'none',
+                    borderBottom: '1px solid var(--border-color)',
+                    color: 'var(--text-main)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontSize: '0.9rem',
+                    fontWeight: 500
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <FileText size={17} color="var(--text-muted)" />
+                    <span>Requisitos de inscripción</span>
+                  </div>
+                  <ChevronRight size={17} color="var(--text-muted)" />
+                </button>
+
+                {/* 2. Cuotas de recuperación */}
+                <div style={{ borderBottom: '1px solid var(--border-color)' }}>
+                  <button
+                    onClick={() => setShowCuotas(!showCuotas)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      padding: '0.85rem 0.5rem',
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-main)',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      fontSize: '0.9rem',
+                      fontWeight: 500
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                      <CreditCard size={17} color="var(--text-muted)" />
+                      <span>Cuotas de recuperación</span>
+                    </div>
+                    <ChevronRight size={17} color="var(--text-muted)" style={{ transform: showCuotas ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s' }} />
+                  </button>
+                  {showCuotas && (
+                    <div style={{
+                      padding: '0.75rem 1rem 1rem 2.25rem',
+                      backgroundColor: 'var(--bg-alt)',
+                      borderRadius: '6px',
+                      marginBottom: '0.5rem',
+                      fontSize: '0.85rem',
+                      lineHeight: 1.5
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+                        <span>Comunidad IPN (Alumnos y Egresados):</span>
+                        <strong style={{ color: 'var(--ipn-guinda)' }}>$850.00 MXN</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+                        <span>Público General y Externos:</span>
+                        <strong>$1,450.00 MXN</strong>
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                        Depósito bancario BBVA · Convenio CIE IPN: <strong>1849201</strong> · Concepto: CELEX UPIICSA
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Calendario escolar */}
+                <button
+                  onClick={onOpenCalendar}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.85rem 0.5rem',
+                    background: 'none',
+                    border: 'none',
+                    borderBottom: '1px solid var(--border-color)',
+                    color: 'var(--text-main)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontSize: '0.9rem',
+                    fontWeight: 500
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <Calendar size={17} color="var(--text-muted)" />
+                    <span>Calendario escolar</span>
+                  </div>
+                  <ChevronRight size={17} color="var(--text-muted)" />
+                </button>
+
+                {/* 4. Proceso de prerregistro */}
+                <button
+                  onClick={onOpenPreRegister}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
                     padding: '0.85rem 0.5rem',
                     background: 'none',
                     border: 'none',
@@ -216,85 +297,15 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <CreditCard size={17} color="var(--text-muted)" />
-                    <span>Cuotas de recuperación</span>
+                    <FileCheck2 size={17} color="var(--text-muted)" />
+                    <span>Proceso de prerregistro</span>
                   </div>
-                  <ChevronRight size={17} color="var(--text-muted)" style={{ transform: showCuotas ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s' }} />
+                  <ChevronRight size={17} color="var(--text-muted)" />
                 </button>
-                {showCuotas && (
-                  <div style={{
-                    padding: '0.75rem 1rem 1rem 2.25rem',
-                    backgroundColor: 'var(--bg-alt)',
-                    borderRadius: '6px',
-                    marginBottom: '0.5rem',
-                    fontSize: '0.85rem',
-                    lineHeight: 1.5
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                      <span>Comunidad IPN (Alumnos y Egresados):</span>
-                      <strong style={{ color: 'var(--ipn-guinda)' }}>$850.00 MXN</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                      <span>Público General y Externos:</span>
-                      <strong>$1,450.00 MXN</strong>
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                      Depósito bancario BBVA · Convenio CIE IPN: <strong>1849201</strong> · Concepto: CELEX UPIICSA
-                    </div>
-                  </div>
-                )}
               </div>
-
-              {/* 3. Calendario y convocatorias */}
-              <button
-                onClick={onOpenCalendar}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 0.5rem',
-                  background: 'none',
-                  border: 'none',
-                  borderBottom: '1px solid var(--border-color)',
-                  color: 'var(--text-main)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  fontSize: '0.9rem',
-                  fontWeight: 500
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <Calendar size={17} color="var(--text-muted)" />
-                  <span>Calendario y convocatorias</span>
-                </div>
-                <ChevronRight size={17} color="var(--text-muted)" />
-              </button>
-
-              {/* 4. Proceso de prerregistro */}
-              <button
-                onClick={onOpenPreRegister}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 0.5rem',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-main)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  fontSize: '0.9rem',
-                  fontWeight: 500
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <FileCheck2 size={17} color="var(--text-muted)" />
-                  <span>Proceso de prerregistro</span>
-                </div>
-                <ChevronRight size={17} color="var(--text-muted)" />
-              </button>
             </div>
           </div>
+
         </div>
 
       </div>

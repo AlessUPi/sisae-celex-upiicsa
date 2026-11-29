@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, Phone, Mail, ShieldCheck, FileText, BookOpen, Calendar, Layers } from 'lucide-react';
+import { MapPin, Phone, Mail, ShieldCheck, FileText, BookOpen, Calendar } from 'lucide-react';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
@@ -14,7 +14,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenPrivacy,
   onOpenManual,
   onOpenCalendar,
-  onOpenLayerInspector
+  onOpenLayerInspector: _onOpenLayerInspector
 }) => {
   return (
     <footer className="no-print" style={{
@@ -123,14 +123,6 @@ export const Footer: React.FC<FooterProps> = ({
                   </button>
                 </li>
               )}
-              {onOpenLayerInspector && (
-                <li>
-                  <button onClick={onOpenLayerInspector} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, fontSize: '0.8rem', textAlign: 'left', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <Layers size={13} />
-                    <span>Especificación Técnica UDI (3 Capas)</span>
-                  </button>
-                </li>
-              )}
             </ul>
           </div>
 
@@ -157,7 +149,7 @@ export const Footer: React.FC<FooterProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 <ShieldCheck size={18} color="#15803d" style={{ flexShrink: 0 }} />
-                <span>Unidad de Informática (UDI) · Seguridad de Datos TLS 1.3</span>
+                <span>Unidad de Informática (UDI) · Plataforma Institucional UPIICSA</span>
               </div>
             </div>
           </div>
@@ -179,7 +171,7 @@ export const Footer: React.FC<FooterProps> = ({
             © 2026 Instituto Politécnico Nacional · UPIICSA · Licenciatura en Ciencias de la Informática
           </div>
           <div>
-            Profesor Titular: <strong>Romero Hernández Antonio</strong> · Proyecto SISAE-CELEX
+            Asesor Académico: <strong>M. en C. Romero Hernández Antonio</strong> · Proyecto SISAE-CELEX
           </div>
         </div>
       </div>
