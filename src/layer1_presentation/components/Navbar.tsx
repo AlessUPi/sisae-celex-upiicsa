@@ -43,6 +43,45 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<'inicio' | 'oferta' | 'convocatorias' | 'servicios' | 'contacto'>('inicio');
+
+  // Detección automática de la sección visible (ScrollSpy - Lámina 3.1)
+  React.useEffect(() => {
+    if (activeTab !== 'inicio') return;
+
+    const handleScroll = () => {
+      const scrollPos = window.scrollY + 160;
+      const catalogoEl = document.getElementById('catalogo-cursos');
+      const convocatoriasEl = document.getElementById('convocatorias');
+      const serviciosEl = document.getElementById('servicios-escolares');
+      const footerEl = document.querySelector('footer');
+
+      if (footerEl && window.scrollY + window.innerHeight >= document.body.offsetHeight - 100) {
+        setActiveSection('contacto');
+      } else if (catalogoEl && scrollPos >= catalogoEl.offsetTop) {
+        setActiveSection('oferta');
+      } else if (convocatoriasEl && scrollPos >= convocatoriasEl.offsetTop) {
+        setActiveSection('convocatorias');
+      } else if (serviciosEl && scrollPos >= serviciosEl.offsetTop) {
+        setActiveSection('servicios');
+      } else {
+        setActiveSection('inicio');
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [activeTab]);
+
+  const handleToggleTheme = () => {
+    const nextMode = !darkMode;
+    setDarkMode(nextMode);
+    try {
+      localStorage.setItem('sisae_theme', nextMode ? 'dark' : 'light');
+    } catch {
+      // Ignorar en sandbox restringido
+    }
+  };
 
   const handleTabClick = (tab: string) => {
     setActiveTab(tab);
@@ -200,20 +239,23 @@ export const Navbar: React.FC<NavbarProps> = ({
         paddingBottom: '0.45rem',
         borderTop: '1px solid var(--border-color)'
       }}>
-        {/* Enlaces de Navegación de Escritorio - Sobrio y Horizontal */}
+        {/* Enlaces de Navegación de Escritorio - Sobrio y Horizontal con ScrollSpy */}
         <nav className="desktop-only" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
           <button
-            onClick={() => handleTabClick('inicio')}
+            onClick={() => {
+              if (activeTab !== 'inicio') handleTabClick('inicio');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             style={{
               background: 'none',
               border: 'none',
               padding: '0.5rem 0.85rem',
               borderRadius: '4px',
               fontSize: '0.9rem',
-              fontWeight: activeTab === 'inicio' ? 700 : 500,
-              color: activeTab === 'inicio' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              fontWeight: activeTab === 'inicio' && activeSection === 'inicio' ? 700 : 500,
+              color: activeTab === 'inicio' && activeSection === 'inicio' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'inicio' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+              borderBottom: activeTab === 'inicio' && activeSection === 'inicio' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
             }}
           >
             Inicio
@@ -232,26 +274,32 @@ export const Navbar: React.FC<NavbarProps> = ({
               padding: '0.5rem 0.85rem',
               borderRadius: '4px',
               fontSize: '0.9rem',
-              fontWeight: 500,
-              color: 'var(--text-secondary)',
-              cursor: 'pointer'
+              fontWeight: activeTab === 'inicio' && activeSection === 'oferta' ? 700 : 500,
+              color: activeTab === 'inicio' && activeSection === 'oferta' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              borderBottom: activeTab === 'inicio' && activeSection === 'oferta' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
             }}
           >
             Oferta académica
           </button>
 
           <button
-            onClick={() => handleTabClick('convocatorias')}
+            onClick={() => {
+              if (activeTab !== 'inicio') handleTabClick('inicio');
+              setTimeout(() => {
+                document.getElementById('convocatorias')?.scrollIntoView({ behavior: 'smooth' });
+              }, 100);
+            }}
             style={{
               background: 'none',
               border: 'none',
               padding: '0.5rem 0.85rem',
               borderRadius: '4px',
               fontSize: '0.9rem',
-              fontWeight: activeTab === 'convocatorias' ? 700 : 500,
-              color: activeTab === 'convocatorias' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              fontWeight: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? 700 : 500,
+              color: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'convocatorias' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+              borderBottom: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
             }}
           >
             Convocatorias
@@ -287,9 +335,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               padding: '0.5rem 0.85rem',
               borderRadius: '4px',
               fontSize: '0.9rem',
-              fontWeight: 500,
-              color: 'var(--text-secondary)',
-              cursor: 'pointer'
+              fontWeight: activeTab === 'inicio' && activeSection === 'servicios' ? 700 : 500,
+              color: activeTab === 'inicio' && activeSection === 'servicios' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              borderBottom: activeTab === 'inicio' && activeSection === 'servicios' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
             }}
           >
             Servicios
@@ -305,37 +354,42 @@ export const Navbar: React.FC<NavbarProps> = ({
               padding: '0.5rem 0.85rem',
               borderRadius: '4px',
               fontSize: '0.9rem',
-              fontWeight: 500,
-              color: 'var(--text-secondary)',
-              cursor: 'pointer'
+              fontWeight: activeTab === 'inicio' && activeSection === 'contacto' ? 700 : 500,
+              color: activeTab === 'inicio' && activeSection === 'contacto' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              borderBottom: activeTab === 'inicio' && activeSection === 'contacto' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
             }}
           >
             Contacto
           </button>
 
-          <button
-            onClick={() => handleTabClick('saes')}
+          <a
+            href="https://www.saes.upiicsa.ipn.mx"
+            target="_blank"
+            rel="noopener noreferrer"
             style={{
-              background: 'none',
-              border: 'none',
+              textDecoration: 'none',
               padding: '0.5rem 0.85rem',
               borderRadius: '4px',
               fontSize: '0.85rem',
               fontWeight: 600,
               color: 'var(--ipn-oro-dark)',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px'
             }}
-            title="Consulta de calificaciones en formato oficial SAES"
+            title="Abrir portal institucional oficial SAES UPIICSA en pestaña nueva"
           >
             Portal SAES ↗
-          </button>
+          </a>
         </nav>
 
         {/* Acciones de Usuario & Tema (Escritorio) */}
         <div className="desktop-only" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          {/* Switch Dark/Light Mode */}
+          {/* Switch Dark/Light Mode con persistencia en localStorage */}
           <button
-            onClick={() => setDarkMode(!darkMode)}
+            onClick={handleToggleTheme}
             style={{
               background: 'none',
               border: 'none',
@@ -467,7 +521,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
             <button
-              onClick={() => setDarkMode(!darkMode)}
+              onClick={handleToggleTheme}
               className="btn btn-secondary"
               style={{ flex: 1 }}
             >

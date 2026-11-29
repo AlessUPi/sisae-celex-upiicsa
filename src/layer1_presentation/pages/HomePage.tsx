@@ -5,7 +5,9 @@ import {
   Calendar,
   BookOpen,
   FileCheck2,
-  ArrowRight
+  ArrowRight,
+  Megaphone,
+  ClipboardCheck
 } from 'lucide-react';
 import { HeroBanner } from '../components/HeroBanner';
 import { ActivityCard } from '../components/ActivityCard';
@@ -57,6 +59,7 @@ const MODALITIES = [
 ];
 
 export const HomePage: React.FC<HomePageProps> = ({
+  session,
   activities,
   announcements,
   totalRequests: _totalRequests,
@@ -79,6 +82,82 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [selectedModality, setSelectedModality] = useState('TODAS');
   const [selectedTurno, setSelectedTurno] = useState('TODOS');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+
+  // Estados dinámicos del banner de prerregistro según periodo escolar (Lámina 3.6)
+  type BannerState = 'abierto' | 'proxima' | 'cerrado' | 'agotado' | 'validacion';
+  const [bannerState, setBannerState] = useState<BannerState>('abierto');
+
+  const BANNER_CONFIG: Record<BannerState, {
+    tag: string;
+    tagColor: string;
+    title: string;
+    desc: string;
+    buttonText: string;
+    icon: React.ReactNode;
+    action: () => void;
+  }> = {
+    abierto: {
+      tag: 'INSCRIPCIONES ABIERTAS',
+      tagColor: 'var(--ipn-oro)',
+      title: 'Inicia tu proceso de prerregistro',
+      desc: 'Realiza tu solicitud en línea, adjunta tu comprobante de depósito y obtén tu asignación de grupo oficial.',
+      buttonText: 'Comenzar prerregistro',
+      icon: <FileCheck2 size={18} />,
+      action: onOpenPreRegister
+    },
+    proxima: {
+      tag: 'PRÓXIMA APERTURA',
+      tagColor: '#6ee7b7',
+      title: 'Próxima apertura de prerregistro',
+      desc: 'Consulta las fechas del calendario oficial para conocer el inicio del periodo de registro del semestre 2026-2.',
+      buttonText: 'Consultar fechas',
+      icon: <Calendar size={18} />,
+      action: () => {
+        if (onOpenCalendar) onOpenCalendar();
+        else document.getElementById('calendario')?.scrollIntoView({ behavior: 'smooth' });
+      }
+    },
+    cerrado: {
+      tag: 'PERIODO CONCLUIDO',
+      tagColor: '#fca5a5',
+      title: 'Periodo de prerregistro ordinario cerrado',
+      desc: 'El registro ordinario ha concluido. Consulta las convocatorias vigentes para posibles bajas o cupos extraordinarios.',
+      buttonText: 'Consultar convocatoria',
+      icon: <Megaphone size={18} />,
+      action: () => {
+        document.getElementById('convocatorias')?.scrollIntoView({ behavior: 'smooth' });
+      }
+    },
+    agotado: {
+      tag: 'CUPO AGOTADO',
+      tagColor: '#fde047',
+      title: 'Cupo completo en grupos prioritarios',
+      desc: 'Se han cubierto los lugares previstos. Te invitamos a consultar horarios alternativos en otros idiomas o turnos.',
+      buttonText: 'Consultar otros grupos',
+      icon: <Languages size={18} />,
+      action: () => {
+        document.getElementById('catalogo-cursos')?.scrollIntoView({ behavior: 'smooth' });
+      }
+    },
+    validacion: {
+      tag: 'EXPEDIENTES EN REVISIÓN',
+      tagColor: '#93c5fd',
+      title: 'Validación documental y bancaria en proceso',
+      desc: 'Si ya enviaste tu comprobante, consulta el estado de tu folio de solicitud o el avance de tu expediente de inscripción.',
+      buttonText: 'Consultar solicitud',
+      icon: <ClipboardCheck size={18} />,
+      action: () => {
+        if (session?.isAuthenticated) {
+          if (onSelectRolePortal) onSelectRolePortal('ALUMNO');
+          else if (onOpenPortales) onOpenPortales();
+        } else if (onOpenAuth) {
+          onOpenAuth();
+        } else {
+          onOpenPreRegister();
+        }
+      }
+    }
+  };
 
   // Filtrado de cursos de idiomas
   const filteredActivities = activities.filter(act => {
@@ -328,71 +407,114 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           )}
 
-          {/* Banner de Prerregistro Corregido (Lámina 3) */}
-          <div style={{
-            marginTop: '3rem',
-            padding: '2.25rem 2.5rem',
-            borderRadius: '12px',
-            backgroundColor: 'var(--ipn-guinda)',
-            color: '#ffffff',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1.5rem',
-            boxShadow: '0 4px 14px rgba(89, 21, 47, 0.25)'
-          }}>
-            <div>
-              <div style={{
-                fontSize: '0.8rem',
-                fontWeight: 800,
-                letterSpacing: '0.08em',
-                color: 'var(--ipn-oro)',
-                textTransform: 'uppercase',
-                marginBottom: '0.35rem'
-              }}>
-                INSCRIPCIONES ABIERTAS
+          {/* Banner de Prerregistro Dinámico según Periodo Escolar (Lámina 3.6) */}
+          <div style={{ marginTop: '3rem' }}>
+            {/* Simulador de Estados del Periodo Escolar */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              marginBottom: '0.75rem',
+              padding: '0 0.25rem'
+            }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                Periodo escolar de prerregistro (Lámina 3.6):
+              </span>
+              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                {(['abierto', 'proxima', 'cerrado', 'agotado', 'validacion'] as BannerState[]).map((state) => (
+                  <button
+                    key={state}
+                    onClick={() => setBannerState(state)}
+                    style={{
+                      background: bannerState === state ? 'var(--ipn-guinda)' : 'var(--bg-card)',
+                      color: bannerState === state ? '#ffffff' : 'var(--text-secondary)',
+                      border: `1px solid ${bannerState === state ? 'var(--ipn-guinda)' : 'var(--border-color)'}`,
+                      padding: '3px 9px',
+                      borderRadius: '12px',
+                      fontSize: '0.72rem',
+                      fontWeight: bannerState === state ? 700 : 500,
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    {state === 'abierto' ? 'Abierto' : state === 'proxima' ? 'Próxima apertura' : state === 'cerrado' ? 'Cerrado' : state === 'agotado' ? 'Cupo agotado' : 'Validación'}
+                  </button>
+                ))}
               </div>
-              <h3 style={{
-                fontSize: '1.8rem',
-                fontWeight: 800,
-                color: '#ffffff',
-                margin: '0 0 0.35rem 0'
-              }}>
-                Inicia tu proceso de prerregistro
-              </h3>
-              <p style={{
-                color: 'rgba(255, 255, 255, 0.9)',
-                fontSize: '0.95rem',
-                maxWidth: '580px',
-                margin: 0,
-                lineHeight: 1.5
-              }}>
-                Realiza tu solicitud en línea, adjunta tu comprobante de depósito y obtén tu asignación de grupo oficial.
-              </p>
             </div>
 
-            <button
-              onClick={onOpenPreRegister}
-              style={{
-                backgroundColor: '#ffffff',
-                color: 'var(--ipn-guinda)',
-                border: 'none',
-                fontWeight: 700,
-                fontSize: '0.95rem',
-                padding: '0.85rem 1.6rem',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                whiteSpace: 'nowrap',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
-              }}
-            >
-              <FileCheck2 size={18} />
-              <span>Comenzar prerregistro</span>
-            </button>
+            {/* Banner Dinámico */}
+            <div style={{
+              padding: '2.25rem 2.5rem',
+              borderRadius: '12px',
+              backgroundColor: 'var(--ipn-guinda)',
+              color: '#ffffff',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '1.5rem',
+              boxShadow: '0 4px 14px rgba(89, 21, 47, 0.25)',
+              transition: 'all 0.25s ease'
+            }}>
+              <div>
+                <div style={{
+                  fontSize: '0.8rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                  color: BANNER_CONFIG[bannerState].tagColor,
+                  textTransform: 'uppercase',
+                  marginBottom: '0.35rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: BANNER_CONFIG[bannerState].tagColor, display: 'inline-block' }} />
+                  {BANNER_CONFIG[bannerState].tag}
+                </div>
+                <h3 style={{
+                  fontSize: '1.75rem',
+                  fontWeight: 800,
+                  color: '#ffffff',
+                  margin: '0 0 0.35rem 0'
+                }}>
+                  {BANNER_CONFIG[bannerState].title}
+                </h3>
+                <p style={{
+                  color: 'rgba(255, 255, 255, 0.9)',
+                  fontSize: '0.95rem',
+                  maxWidth: '580px',
+                  margin: 0,
+                  lineHeight: 1.5
+                }}>
+                  {BANNER_CONFIG[bannerState].desc}
+                </p>
+              </div>
+
+              <button
+                onClick={BANNER_CONFIG[bannerState].action}
+                style={{
+                  backgroundColor: '#ffffff',
+                  color: 'var(--ipn-guinda)',
+                  border: 'none',
+                  fontWeight: 700,
+                  fontSize: '0.95rem',
+                  padding: '0.85rem 1.6rem',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
+                }}
+              >
+                {BANNER_CONFIG[bannerState].icon}
+                <span>{BANNER_CONFIG[bannerState].buttonText}</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>

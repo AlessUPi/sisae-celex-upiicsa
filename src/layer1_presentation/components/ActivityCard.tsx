@@ -22,7 +22,20 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   onEnrollDirectly,
   isEnrolled = false
 }) => {
-  const availableSlots = Math.max(0, activity.cupoMaximo - activity.cupoOcupado);
+  // Nomenclatura institucional de grupos no confusa con MCER (Lámina 3.4)
+  const codigoGrupo = activity.codigoGrupo || activity.subnivel || 'BAS-01';
+
+  // Disponibilidad de lugares conforme a fórmula institucional (Lámina 3.5):
+  // Lugares disponibles = Capacidad máxima - Inscripciones confirmadas - Reservas activas
+  const capacidad = activity.cupoMaximo || 25;
+  const inscritos = activity.cupoOcupado;
+  const reservas = activity.reservasActivas ?? Math.min(2, Math.max(0, capacidad - inscritos));
+  const availableSlots = Math.max(0, capacidad - inscritos - reservas);
+
+  const inscritosPct = Math.min(100, (inscritos / capacidad) * 100);
+  const reservasPct = Math.min(100 - inscritosPct, (reservas / capacidad) * 100);
+  const disponiblesPct = Math.max(0, 100 - inscritosPct - reservasPct);
+
   const isNoSlots = availableSlots === 0;
   const isLastSlots = availableSlots > 0 && availableSlots <= 5;
 
@@ -82,7 +95,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             borderRadius: '4px',
             boxShadow: '0 2px 4px rgba(0,0,0,0.35)'
           }}>
-            {activity.idioma} • {activity.subnivel || activity.nivel}
+            {activity.idioma} • Grupo {codigoGrupo}
           </span>
 
           <span style={{
@@ -186,38 +199,105 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </div>
         </div>
 
-        {/* Disponibilidad de Lugares y Estado (Lámina 4) */}
+        {/* Disponibilidad de Lugares Tripartita Conforme a Fórmula Oficial (Lámina 3.5) */}
         <div style={{
           marginTop: 'auto',
           marginBottom: '1rem',
-          padding: '0.75rem 1rem',
+          padding: '0.85rem 1rem',
           backgroundColor: 'var(--bg-alt)',
           borderRadius: '8px',
-          border: '1px solid var(--border-color)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
+          border: '1px solid var(--border-color)'
         }}>
-          <div>
-            <div style={{ fontSize: '1.45rem', fontWeight: 800, color: availabilityColor, lineHeight: 1 }}>
-              {availableSlots}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '0.45rem'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+              <span style={{ fontSize: '1.35rem', fontWeight: 800, color: availabilityColor, lineHeight: 1 }}>
+                {availableSlots}
+              </span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                lugares disponibles
+              </span>
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '3px' }}>
-              Lugares disponibles
-            </div>
+
+            <span style={{
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              padding: '3px 8px',
+              borderRadius: '10px',
+              backgroundColor: availabilityBadgeBg,
+              color: availabilityColor,
+              border: `1px solid ${availabilityColor}33`
+            }}>
+              {availabilityText}
+            </span>
           </div>
 
-          <span style={{
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            padding: '4px 10px',
-            borderRadius: '12px',
-            backgroundColor: availabilityBadgeBg,
-            color: availabilityColor,
-            border: `1px solid ${availabilityColor}33`
+          {/* Barra Tripartita de Progreso (Inscritos: Guinda | Reservados: Dorado | Disponibles: Verde) */}
+          <div 
+            style={{
+              height: '8px',
+              borderRadius: '4px',
+              backgroundColor: '#e2e8f0',
+              overflow: 'hidden',
+              display: 'flex',
+              width: '100%',
+              marginBottom: '0.55rem'
+            }}
+            title={`Inscritos: ${inscritos} | En Reserva: ${reservas} | Disponibles: ${availableSlots}`}
+          >
+            <div
+              style={{
+                width: `${inscritosPct}%`,
+                backgroundColor: '#59152F',
+                transition: 'width 0.3s ease'
+              }}
+            />
+            <div
+              style={{
+                width: `${reservasPct}%`,
+                backgroundColor: '#916733',
+                transition: 'width 0.3s ease'
+              }}
+            />
+            <div
+              style={{
+                width: `${disponiblesPct}%`,
+                backgroundColor: '#18794E',
+                transition: 'width 0.3s ease'
+              }}
+            />
+          </div>
+
+          {/* Indicadores numéricos detallados */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '0.72rem',
+            color: 'var(--text-secondary)',
+            flexWrap: 'wrap',
+            gap: '4px'
           }}>
-            {availabilityText}
-          </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#59152F', display: 'inline-block' }} />
+              <span>{inscritos} inscritos</span>
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#916733', display: 'inline-block' }} />
+              <span>{reservas} reserva</span>
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#18794E', display: 'inline-block' }} />
+              <span>{availableSlots} libres</span>
+            </span>
+            <span style={{ fontWeight: 700, color: 'var(--text-muted)' }}>
+              Cap. {capacidad}
+            </span>
+          </div>
         </div>
 
         {/* Acciones del Card */}

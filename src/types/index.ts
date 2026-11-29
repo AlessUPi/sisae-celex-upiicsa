@@ -30,10 +30,14 @@ export type WorkshopCategory = LanguageCategory;
 export type CourseLevel = 'Básico' | 'Intermedio' | 'Avanzado' | 'Certificación';
 
 export type CourseSubLevel =
+  | 'BAS-01' | 'BAS-02' | 'BAS-03' | 'BAS-04' | 'BAS-05'
+  | 'INT-01' | 'INT-02' | 'INT-03' | 'INT-04' | 'INT-05'
+  | 'AVZ-01' | 'AVZ-02' | 'AVZ-03' | 'AVZ-04' | 'AVZ-05'
   | 'B1' | 'B2' | 'B3' | 'B4' | 'B5'
   | 'I1' | 'I2' | 'I3' | 'I4' | 'I5'
   | 'A1' | 'A2' | 'A3' | 'A4' | 'A5'
-  | 'TOEFL' | 'DELF' | 'Goethe' | 'CILS';
+  | 'TOEFL' | 'DELF' | 'Goethe' | 'CILS'
+  | string;
 
 export type CourseModality = 'Regular' | 'Intensivo' | 'Sabatino';
 
@@ -92,7 +96,9 @@ export interface CelexCourse {
   idioma: LanguageCategory;
   categoria: LanguageCategory;   // compatibilidad
   nivel: CourseLevel;
-  subnivel: string;              // B1, B2, I1, etc.
+  subnivel: string;              // BAS-01, BAS-02, INT-01, etc.
+  codigoGrupo?: string;          // Código de grupo no confuso con MCER
+  reservasActivas?: number;      // Reservas temporales en proceso de validación
   modalidad: CourseModality;
   profesorId: string;
   profesorNombre?: string;

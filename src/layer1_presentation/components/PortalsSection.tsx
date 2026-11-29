@@ -18,26 +18,26 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
     {
       role: 'ALUMNO' as const,
       titulo: 'Portal del alumno',
-      subtitulo: 'Inscripciones, horarios y calificaciones.',
+      subtitulo: 'Inscripciones, horarios, historial académico, calificaciones y constancias.',
       icono: GraduationCap
     },
     {
       role: 'DOCENTE' as const,
       titulo: 'Portal docente',
-      subtitulo: 'Grupos, asistencias y evaluaciones.',
+      subtitulo: 'Grupos asignados, asistencias, evaluaciones y seguimiento académico.',
       icono: BookOpen
-    },
-    {
-      role: 'ADMINISTRATIVO' as const,
-      titulo: 'Portal administrativo',
-      subtitulo: 'Solicitudes, documentos y expedientes.',
-      icono: ClipboardList
     },
     {
       role: 'COORDINADOR' as const,
       titulo: 'Portal de coordinación',
-      subtitulo: 'Planeación, supervisión y reportes.',
+      subtitulo: 'Planeación académica, docentes, grupos, horarios y supervisión.',
       icono: ShieldCheck
+    },
+    {
+      role: 'ADMINISTRATIVO' as const,
+      titulo: 'Portal administrativo',
+      subtitulo: 'Prerregistros, validación documental, pagos, inscripciones y expedientes.',
+      icono: ClipboardList
     }
   ];
 

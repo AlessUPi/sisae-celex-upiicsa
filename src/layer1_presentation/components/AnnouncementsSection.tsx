@@ -38,7 +38,7 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
   };
 
   return (
-    <section style={{ padding: '2.5rem 0' }}>
+    <section id="convocatorias" style={{ padding: '2.5rem 0' }}>
       <div className="container">
         {/* Encabezado y Filtros */}
         <div style={{

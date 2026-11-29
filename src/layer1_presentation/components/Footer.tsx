@@ -2,6 +2,7 @@ import React from 'react';
 import { MapPin, Phone, Mail, ShieldCheck, FileText, BookOpen, Calendar } from 'lucide-react';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
+import logoCelex from '../../assets/logo_celex.jpg';
 
 interface FooterProps {
   onOpenPrivacy?: () => void;
@@ -56,6 +57,13 @@ export const Footer: React.FC<FooterProps> = ({
                   src={logoUpiicsa} 
                   alt="UPIICSA" 
                   title="UPIICSA"
+                  style={{ height: '36px', width: 'auto', objectFit: 'contain' }} 
+                />
+                <div style={{ width: '1px', height: '22px', backgroundColor: '#e2e8f0' }} />
+                <img 
+                  src={logoCelex} 
+                  alt="CELEX UPIICSA" 
+                  title="Centro de Lenguas Extranjeras UPIICSA"
                   style={{ height: '36px', width: 'auto', objectFit: 'contain' }} 
                 />
               </div>
@@ -123,6 +131,17 @@ export const Footer: React.FC<FooterProps> = ({
                   </button>
                 </li>
               )}
+              <li>
+                <span style={{ color: '#cbd5e1', fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <ShieldCheck size={14} color="var(--ipn-oro)" />
+                  <span>Accesibilidad e Inclusión Web W3C</span>
+                </span>
+              </li>
+              <li>
+                <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>
+                  Versión del Sistema: <strong>v2.4.0 (Oficial CELEX)</strong>
+                </span>
+              </li>
             </ul>
           </div>
 

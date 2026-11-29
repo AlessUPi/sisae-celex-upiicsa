@@ -7,6 +7,7 @@ import {
   Calendar,
   FileText
 } from 'lucide-react';
+import logoCelex from '../../assets/logo_celex.jpg';
 
 interface HeroBannerProps {
   onExploreClick: () => void;
@@ -118,6 +119,34 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 <BookOpen size={18} />
                 <span>Consultar oferta académica</span>
               </button>
+            </div>
+
+            {/* Ubicación Oficial del Logotipo CELEX UPIICSA (Lámina 2 / Imagen 1) */}
+            <div style={{
+              marginTop: '2rem',
+              padding: '1rem 1.25rem',
+              backgroundColor: 'var(--bg-card)',
+              borderRadius: '10px',
+              border: '1px solid var(--border-color)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '1.25rem',
+              boxShadow: 'var(--shadow-sm)',
+              maxWidth: '480px'
+            }}>
+              <img 
+                src={logoCelex} 
+                alt="Logotipo Oficial CELEX UPIICSA" 
+                style={{ height: '62px', width: 'auto', objectFit: 'contain', flexShrink: 0 }}
+              />
+              <div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--ipn-guinda)', letterSpacing: '0.02em' }}>
+                  CELEX · UPIICSA
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '2px', lineHeight: 1.4 }}>
+                  Centro de Lenguas Extranjeras · Unidad Profesional Interdisciplinaria de Ingeniería y Ciencias Sociales y Administrativas
+                </div>
+              </div>
             </div>
           </div>
 
@@ -304,6 +333,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 </button>
               </div>
             </div>
+
           </div>
 
         </div>

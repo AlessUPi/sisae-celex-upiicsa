@@ -9,6 +9,7 @@ import { authService } from '../../layer2_business/authService';
 import type { CareerUPIICSA, TurnoType, TipoAspirante } from '../../types';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
+import logoCelex from '../../assets/logo_celex.jpg';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -129,6 +130,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <img src={logoIpn} alt="IPN" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
               <div style={{ width: '1px', height: '18px', backgroundColor: '#e2e8f0' }} />
               <img src={logoUpiicsa} alt="UPIICSA" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
+              <div style={{ width: '1px', height: '18px', backgroundColor: '#e2e8f0' }} />
+              <img src={logoCelex} alt="CELEX" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
             </div>
             <div>
               <span style={{ fontSize: '0.75rem', color: '#fed7aa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
