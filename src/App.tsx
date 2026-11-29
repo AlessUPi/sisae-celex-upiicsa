@@ -172,45 +172,28 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      {/* Franja Institucional de Portales Diferenciados */}
-      {activeTab !== 'portales' && activeTab !== 'administrativo' && activeTab !== 'coordinador' && (
-        <div style={{
+      {/* Franja Institucional de Avisos Académicos Vigentes (Conforme a Propuesta SISAE) */}
+      <div 
+        onClick={() => setActiveTab('convocatorias')}
+        style={{
           backgroundColor: 'var(--ipn-guinda)',
           color: '#ffffff',
           padding: '0.45rem 1.25rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          flexWrap: 'wrap',
-          gap: '0.85rem',
+          gap: '0.5rem',
           fontSize: '0.85rem',
+          cursor: 'pointer',
           borderBottom: '1px solid var(--ipn-guinda-dark)',
-          zIndex: 40
-        }}>
-          <span>
-            <strong>SISAE CELEX:</strong> Servicios escolares organizados en 4 portales (Alumno, Docente, Administrativo y Coordinación).
-          </span>
-          <button 
-            onClick={() => setActiveTab('portales')}
-            style={{
-              backgroundColor: '#ffffff',
-              color: 'var(--ipn-guinda)',
-              border: 'none',
-              borderRadius: '4px',
-              padding: '2px 10px',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}
-          >
-            <span>Ver Portales por Perfil</span>
-            <span>→</span>
-          </button>
-        </div>
-      )}
+          zIndex: 40,
+          textAlign: 'center'
+        }}
+        title="Consultar convocatorias oficiales y fechas del semestre 2026-2"
+      >
+        <span>Consulta las convocatorias y fechas del periodo escolar vigente.</span>
+        <span style={{ fontSize: '0.8rem', opacity: 0.85 }}>↓</span>
+      </div>
 
       {/* Contenido Principal según la pestaña activa */}
       <main style={{ flexGrow: 1 }}>

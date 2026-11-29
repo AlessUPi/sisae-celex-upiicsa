@@ -59,7 +59,7 @@ const MODALITIES = [
 export const HomePage: React.FC<HomePageProps> = ({
   activities,
   announcements,
-  totalRequests,
+  totalRequests: _totalRequests,
   onViewActivityDetails,
   onEnrollDirectly,
   onOpenPreRegister,
@@ -68,9 +68,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenAuth,
   onOpenCalendar,
   onOpenManual,
-  onQuickDemoStudent,
-  onQuickDemoExterno,
-  onQuickDemoAdmin,
+  onQuickDemoStudent: _onQuickDemoStudent,
+  onQuickDemoExterno: _onQuickDemoExterno,
+  onQuickDemoAdmin: _onQuickDemoAdmin,
   enrolledActivityIds
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,26 +104,18 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div>
-      {/* 1. Zona de Bienvenida (Hero) */}
+      {/* 1. Zona de Bienvenida (Hero Conforme a Propuesta SISAE) */}
       <HeroBanner
-        totalActivities={activities.length}
-        totalStudents={activities.reduce((acc, a) => acc + a.cupoOcupado, 0)}
-        totalRequests={totalRequests}
         onExploreClick={() => {
           const el = document.getElementById('catalogo-cursos');
           if (el) el.scrollIntoView({ behavior: 'smooth' });
         }}
         onOpenPreRegister={onOpenPreRegister}
-        onOpenPortales={onOpenPortales}
-        onQuickDemoStudent={onQuickDemoStudent}
-        onQuickDemoExterno={onQuickDemoExterno}
-        onQuickDemoAdmin={onQuickDemoAdmin}
+        onOpenCalendar={onOpenCalendar}
+        onOpenManual={onOpenManual}
       />
 
-      {/* 2. Zona de Avisos y Convocatorias Vigentes */}
-      <AnnouncementsSection announcements={announcements} />
-
-      {/* 3. Zona de Accesos: Los 4 Portales Institucionales Diferenciados */}
+      {/* 2. Servicios Escolares: 4 Portales Institucionales (Imagen 4) */}
       <PortalsSection
         onSelectRolePortal={(role) => {
           if (onSelectRolePortal) {
@@ -134,6 +126,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         }}
         onOpenAuth={onOpenAuth || (() => {})}
       />
+
+      {/* 3. Avisos y Convocatorias Vigentes */}
+      <AnnouncementsSection announcements={announcements} />
 
       {/* 4. Zona de Oferta Académica: Catálogo Oficial de Cursos */}
       <section id="catalogo-cursos" style={{ padding: '3.5rem 0', backgroundColor: 'var(--bg-main)' }}>

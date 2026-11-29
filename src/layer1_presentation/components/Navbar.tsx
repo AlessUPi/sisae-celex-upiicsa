@@ -191,153 +191,183 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Navegación y Pestañas Estilo SAES */}
+      {/* Navegación Sobria Horizontal Institucional (Estilo Propuesta SISAE) */}
       <div className="container" style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingTop: '0.55rem',
-        paddingBottom: '0.55rem'
+        paddingTop: '0.45rem',
+        paddingBottom: '0.45rem',
+        borderTop: '1px solid var(--border-color)'
       }}>
-        {/* Enlaces de Navegación de Escritorio */}
-        <nav className="desktop-only" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
+        {/* Enlaces de Navegación de Escritorio - Sobrio y Horizontal */}
+        <nav className="desktop-only" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
           <button
             onClick={() => handleTabClick('inicio')}
-            className={`btn btn-sm ${activeTab === 'inicio' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
-          >
-            <BookOpen size={16} />
-            <span>Oferta Académica</span>
-          </button>
-
-          {/* Botón a los 4 Portales Institucionales */}
-          <button
-            onClick={() => handleTabClick('portales')}
-            className={`btn btn-sm ${activeTab === 'portales' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ 
-              borderRadius: 'var(--radius-full)', 
-              whiteSpace: 'nowrap',
-              fontWeight: 700,
-              borderColor: activeTab === 'portales' ? undefined : 'var(--ipn-guinda)',
-              color: activeTab === 'portales' ? undefined : 'var(--ipn-guinda)'
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '0.5rem 0.85rem',
+              borderRadius: '4px',
+              fontSize: '0.9rem',
+              fontWeight: activeTab === 'inicio' ? 700 : 500,
+              color: activeTab === 'inicio' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              borderBottom: activeTab === 'inicio' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
             }}
-            title="Portales diferenciados con control por rol: Alumno, Docente, Administrativo y Coordinador"
           >
-            <ShieldCheck size={16} />
-            <span>Portales por Perfil</span>
+            Inicio
           </button>
 
           <button
-            onClick={onOpenPreRegister}
-            className="btn btn-sm btn-gold"
-            style={{ borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap', fontWeight: 700 }}
+            onClick={() => {
+              if (activeTab !== 'inicio') handleTabClick('inicio');
+              setTimeout(() => {
+                document.getElementById('catalogo-cursos')?.scrollIntoView({ behavior: 'smooth' });
+              }, 100);
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '0.5rem 0.85rem',
+              borderRadius: '4px',
+              fontSize: '0.9rem',
+              fontWeight: 500,
+              color: 'var(--text-secondary)',
+              cursor: 'pointer'
+            }}
           >
-            <FileCheck2 size={16} />
-            <span>Pre-Registro en Línea</span>
+            Oferta académica
           </button>
 
           <button
             onClick={() => handleTabClick('convocatorias')}
-            className={`btn btn-sm ${activeTab === 'convocatorias' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '0.5rem 0.85rem',
+              borderRadius: '4px',
+              fontSize: '0.9rem',
+              fontWeight: activeTab === 'convocatorias' ? 700 : 500,
+              color: activeTab === 'convocatorias' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              borderBottom: activeTab === 'convocatorias' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+            }}
           >
-            <BellRing size={16} />
-            <span>Convocatorias</span>
-          </button>
-
-          <button
-            onClick={() => handleTabClick('horarios')}
-            className={`btn btn-sm ${activeTab === 'horarios' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
-          >
-            <CalendarDays size={16} />
-            <span>Horarios</span>
+            Convocatorias
           </button>
 
           {onOpenCalendar && (
             <button
               onClick={onOpenCalendar}
-              className="btn btn-sm btn-secondary"
-              style={{ borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '0.5rem 0.85rem',
+                borderRadius: '4px',
+                fontSize: '0.9rem',
+                fontWeight: 500,
+                color: 'var(--text-secondary)',
+                cursor: 'pointer'
+              }}
             >
-              <CalendarDays size={16} />
-              <span>Calendario Escolar</span>
+              Calendario
             </button>
           )}
 
-          {/* Botón directo al Portal Oficial SAES UPIICSA (Calificaciones) */}
+          <button
+            onClick={() => {
+              if (activeTab !== 'inicio') handleTabClick('inicio');
+              setTimeout(() => {
+                document.getElementById('servicios-escolares')?.scrollIntoView({ behavior: 'smooth' });
+              }, 100);
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '0.5rem 0.85rem',
+              borderRadius: '4px',
+              fontSize: '0.9rem',
+              fontWeight: 500,
+              color: 'var(--text-secondary)',
+              cursor: 'pointer'
+            }}
+          >
+            Servicios
+          </button>
+
+          <button
+            onClick={() => {
+              document.querySelector('footer')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '0.5rem 0.85rem',
+              borderRadius: '4px',
+              fontSize: '0.9rem',
+              fontWeight: 500,
+              color: 'var(--text-secondary)',
+              cursor: 'pointer'
+            }}
+          >
+            Contacto
+          </button>
+
           <button
             onClick={() => handleTabClick('saes')}
-            className={`btn btn-sm ${activeTab === 'saes' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ 
-              borderRadius: 'var(--radius-full)', 
-              whiteSpace: 'nowrap',
-              fontWeight: 700
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '0.5rem 0.85rem',
+              borderRadius: '4px',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              color: 'var(--ipn-oro-dark)',
+              cursor: 'pointer'
             }}
-            title="Vista oficial con diseño idéntico al SAES UPIICSA para consulta de calificaciones"
+            title="Consulta de calificaciones en formato oficial SAES"
           >
-            <Award size={16} />
-            <span>Portal SAES</span>
+            Portal SAES ↗
           </button>
         </nav>
 
         {/* Acciones de Usuario & Tema (Escritorio) */}
-        <div className="desktop-only" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="desktop-only" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           {/* Switch Dark/Light Mode */}
           <button
             onClick={() => setDarkMode(!darkMode)}
-            className="btn btn-secondary btn-sm"
-            style={{ padding: '0.5rem', borderRadius: '50%' }}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '0.4rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              color: 'var(--text-secondary)'
+            }}
             title={darkMode ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
           >
-            {darkMode ? <Sun size={18} color="#f59e0b" /> : <Moon size={18} color="var(--ipn-guinda)" />}
+            {darkMode ? <Sun size={19} color="#b58849" /> : <Moon size={19} color="var(--ipn-guinda)" />}
           </button>
 
           {session.isAuthenticated && session.user ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              {(session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN') ? (
-                <button
-                  onClick={() => handleTabClick('coordinador')}
-                  className={`btn btn-sm ${activeTab === 'coordinador' || activeTab === 'admin' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ borderRadius: 'var(--radius-full)' }}
-                >
-                  <ShieldCheck size={16} />
-                  <span>Portal Coordinador</span>
-                </button>
-              ) : session.user.rol === 'ADMINISTRATIVO' ? (
-                <button
-                  onClick={() => handleTabClick('administrativo')}
-                  className={`btn btn-sm ${activeTab === 'administrativo' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ borderRadius: 'var(--radius-full)' }}
-                >
-                  <UserCheck size={16} />
-                  <span>Portal Administrativo</span>
-                </button>
-              ) : session.user.rol === 'DOCENTE' ? (
-                <button
-                  onClick={() => handleTabClick('docente')}
-                  className={`btn btn-sm ${activeTab === 'docente' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ borderRadius: 'var(--radius-full)' }}
-                >
-                  <Award size={16} />
-                  <span>Portal Docente</span>
-                </button>
-              ) : (
-                <button
-                  onClick={() => handleTabClick('alumno')}
-                  className={`btn btn-sm ${activeTab === 'alumno' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ borderRadius: 'var(--radius-full)' }}
-                >
-                  <UserCheck size={16} />
-                  <span>Portal del Alumno</span>
-                </button>
-              )}
+              <button
+                onClick={() => handleTabClick(session.user?.rol === 'ADMIN' || session.user?.rol === 'COORDINADOR' ? 'coordinador' : session.user?.rol === 'ADMINISTRATIVO' ? 'administrativo' : session.user?.rol === 'DOCENTE' ? 'docente' : 'alumno')}
+                className="btn btn-sm btn-primary"
+                style={{ borderRadius: '6px', fontWeight: 700, padding: '0.45rem 1rem' }}
+              >
+                <span>
+                  {session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN' ? 'Portal de coordinación' : session.user.rol === 'ADMINISTRATIVO' ? 'Portal administrativo' : session.user.rol === 'DOCENTE' ? 'Portal docente' : 'Portal del alumno'}
+                </span>
+              </button>
 
               <button
                 onClick={onLogout}
                 className="btn btn-secondary btn-sm"
-                style={{ padding: '0.45rem 0.75rem', borderRadius: 'var(--radius-md)' }}
-                title="Cerrar Sesión Segura"
+                style={{ padding: '0.45rem 0.75rem', borderRadius: '6px' }}
+                title="Cerrar sesión"
               >
                 <LogOut size={16} />
               </button>
@@ -345,11 +375,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           ) : (
             <button
               onClick={onOpenAuth}
-              className="btn btn-primary btn-sm"
-              style={{ borderRadius: 'var(--radius-full)', fontWeight: 700 }}
+              style={{
+                backgroundColor: 'var(--ipn-guinda)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '0.5rem 1.25rem',
+                fontSize: '0.9rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                transition: 'background-color 0.15s ease'
+              }}
             >
-              <LogIn size={16} />
-              <span>Iniciar Sesión</span>
+              Iniciar sesión
             </button>
           )}
         </div>
