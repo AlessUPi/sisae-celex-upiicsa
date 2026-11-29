@@ -166,6 +166,47 @@ export default function App() {
         onLogout={handleLogout}
       />
 
+      {/* Banner Superior Destacado del Prototipo 4 Portales (Visible en Todas las Vistas) */}
+      {activeTab !== 'portales' && (
+        <div style={{
+          background: 'linear-gradient(90deg, #581c87 0%, #7e22ce 50%, #c026d3 100%)',
+          color: '#ffffff',
+          padding: '0.55rem 1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexWrap: 'wrap',
+          gap: '0.85rem',
+          fontSize: '0.875rem',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
+          zIndex: 40
+        }}>
+          <span>
+            📱 <strong>Nuevo:</strong> Prototipo Interactivo de los <strong>4 Portales Diferenciados</strong> (Alumno, Docente, Administrativo y Coordinador).
+          </span>
+          <button 
+            onClick={() => setActiveTab('portales')}
+            style={{
+              backgroundColor: '#ffffff',
+              color: '#6b21a8',
+              border: 'none',
+              borderRadius: '20px',
+              padding: '3px 14px',
+              fontSize: '0.8rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.2)'
+            }}
+          >
+            <span>Abrir Simulador Aquí</span>
+            <span>→</span>
+          </button>
+        </div>
+      )}
+
       {/* Contenido Principal según la pestaña activa */}
       <main style={{ flexGrow: 1 }}>
         {activeTab === 'inicio' && (
@@ -177,6 +218,7 @@ export default function App() {
             onViewActivityDetails={(act) => setSelectedActivity(act)}
             onEnrollDirectly={(act) => handleStartPreRegister(act)}
             onOpenPreRegister={() => handleStartPreRegister()}
+            onOpenPortales={() => setActiveTab('portales')}
             onOpenAuth={() => setIsAuthModalOpen(true)}
             onQuickDemoStudent={handleQuickDemoStudent}
             onQuickDemoExterno={handleQuickDemoExterno}

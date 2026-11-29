@@ -333,6 +333,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           )}
 
           <button
+            onClick={() => {
+              window.location.hash = 'portales';
+              window.dispatchEvent(new Event('popstate'));
+            }}
+            className="btn btn-sm"
+            style={{
+              borderRadius: 'var(--radius-full)',
+              background: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)',
+              color: '#ffffff',
+              fontWeight: 800,
+              border: 'none',
+              boxShadow: '0 2px 8px rgba(192, 38, 211, 0.4)'
+            }}
+            title="Abrir el simulador interactivo de los 4 portales"
+          >
+            <span>📱 Simulador 4 Portales</span>
+          </button>
+
+          <button
             onClick={onOpenPreRegister}
             className="btn btn-sm btn-gold"
             style={{ borderRadius: 'var(--radius-full)', marginLeft: 'auto', fontWeight: 700 }}

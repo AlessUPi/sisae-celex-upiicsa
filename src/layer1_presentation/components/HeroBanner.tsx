@@ -17,6 +17,7 @@ interface HeroBannerProps {
   totalRequests: number;
   onExploreClick: () => void;
   onOpenPreRegister: () => void;
+  onOpenPortales?: () => void;
   onQuickDemoStudent: () => void;
   onQuickDemoExterno: () => void;
   onQuickDemoAdmin: () => void;
@@ -28,6 +29,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   totalRequests,
   onExploreClick,
   onOpenPreRegister,
+  onOpenPortales,
   onQuickDemoStudent,
   onQuickDemoExterno,
   onQuickDemoAdmin
@@ -107,6 +109,26 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 <FileCheck2 size={20} />
                 <span>Iniciar Pre-Registro en Línea</span>
               </button>
+
+              {onOpenPortales && (
+                <button 
+                  onClick={onOpenPortales} 
+                  className="btn btn-lg"
+                  style={{
+                    background: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)',
+                    color: '#ffffff',
+                    fontWeight: 800,
+                    border: 'none',
+                    boxShadow: '0 4px 15px rgba(192, 38, 211, 0.45)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem'
+                  }}
+                  title="Abrir prototipo interactivo con los 4 portales diferenciados"
+                >
+                  <span>📱 Prototipo 4 Portales (Simulador)</span>
+                </button>
+              )}
 
               <button onClick={onExploreClick} className="btn btn-secondary btn-lg">
                 <Compass size={20} />

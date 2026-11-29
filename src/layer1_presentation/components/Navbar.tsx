@@ -201,7 +201,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         paddingBottom: '0.55rem'
       }}>
         {/* Enlaces de Navegación de Escritorio */}
-        <nav className="desktop-only" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <nav className="desktop-only" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
           <button
             onClick={() => handleTabClick('inicio')}
             className={`btn btn-sm ${activeTab === 'inicio' ? 'btn-primary' : 'btn-secondary'}`}
@@ -209,6 +209,25 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <BookOpen size={16} />
             <span>Oferta de Idiomas</span>
+          </button>
+
+          {/* Botón a los 4 Portales con Simulador de Interfaces por Rol (Sólido Morado Vibrante) */}
+          <button
+            onClick={() => handleTabClick('portales')}
+            className="btn btn-sm"
+            style={{ 
+              borderRadius: 'var(--radius-full)', 
+              whiteSpace: 'nowrap',
+              background: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)',
+              color: '#ffffff',
+              fontWeight: 800,
+              border: 'none',
+              boxShadow: '0 2px 10px rgba(192, 38, 211, 0.45)',
+              padding: '0.45rem 1.1rem'
+            }}
+            title="Prototipo interactivo de los 4 portales diferenciados: Alumno, Docente, Administrativo y Coordinador"
+          >
+            <span>📱 4 Portales (Simulador)</span>
           </button>
 
           <button
@@ -253,23 +272,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="Vista oficial con diseño idéntico al SAES UPIICSA para consulta de calificaciones"
           >
             <span>🏛️ Portal SAES</span>
-          </button>
-
-          {/* Botón a los 4 Portales con Simulador de Interfaces por Rol */}
-          <button
-            onClick={() => handleTabClick('portales')}
-            className={`btn btn-sm ${activeTab === 'portales' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ 
-              borderRadius: 'var(--radius-full)', 
-              whiteSpace: 'nowrap',
-              background: activeTab === 'portales' ? 'linear-gradient(135deg, #6c1d45 0%, #c026d3 100%)' : undefined,
-              color: activeTab === 'portales' ? '#ffffff' : '#c026d3',
-              fontWeight: 700,
-              borderColor: '#c026d3'
-            }}
-            title="Prototipo interactivo de los 4 portales diferenciados: Alumno, Docente, Administrativo y Coordinador"
-          >
-            <span>📱 4 Portales (Simulador)</span>
           </button>
 
           {/* Botón especial del Visor de Arquitectura SISAE */}
@@ -432,7 +434,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => handleTabClick('portales')}
             className="btn btn-block"
-            style={{ background: 'linear-gradient(135deg, #6c1d45 0%, #c026d3 100%)', color: '#ffffff', fontWeight: 700 }}
+            style={{ 
+              background: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)', 
+              color: '#ffffff', 
+              fontWeight: 800,
+              border: 'none',
+              boxShadow: '0 4px 12px rgba(192, 38, 211, 0.4)'
+            }}
           >
             <span>📱 4 Portales (Simulador por Rol)</span>
           </button>

@@ -18,6 +18,7 @@ interface HomePageProps {
   onViewActivityDetails: (activity: CelexCourse) => void;
   onEnrollDirectly: (activity: CelexCourse) => void;
   onOpenPreRegister: () => void;
+  onOpenPortales?: () => void;
   onOpenAuth?: () => void;
   onQuickDemoStudent: () => void;
   onQuickDemoExterno: () => void;
@@ -55,6 +56,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onViewActivityDetails,
   onEnrollDirectly,
   onOpenPreRegister,
+  onOpenPortales,
   onQuickDemoStudent,
   onQuickDemoExterno,
   onQuickDemoAdmin,
@@ -101,6 +103,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           if (el) el.scrollIntoView({ behavior: 'smooth' });
         }}
         onOpenPreRegister={onOpenPreRegister}
+        onOpenPortales={onOpenPortales}
         onQuickDemoStudent={onQuickDemoStudent}
         onQuickDemoExterno={onQuickDemoExterno}
         onQuickDemoAdmin={onQuickDemoAdmin}
