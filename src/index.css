@@ -4,7 +4,7 @@
    ============================================================================ */
 
 :root {
-  /* Paleta Institucional Formal IPN & UPIICSA (Propuesta de Formalización 2026) */
+  /* Paleta Institucional Formal IPN & UPIICSA */
   --ipn-guinda: #59152F;
   --ipn-guinda-secundario: #791D42;
   --ipn-guinda-dark: #3d0c1f;
@@ -16,9 +16,23 @@
   --ipn-oro-dark: #6e4c22;
   --ipn-oro-glow: rgba(145, 103, 51, 0.18);
 
+  /* Tokens semánticos de identidad y jerarquía visual */
+  --header-title-color: #59152F;
+  --header-sub-guinda: #3d0c1f;
+  --header-sub-oro: #6e4c22;
+  --nav-active-color: #59152F;
+  --nav-saes-color: #916733;
+  --hero-title-color: #59152F;
+  --portal-icon-color: #59152F;
+  --portal-icon-bg: rgba(89, 21, 47, 0.08);
+  --lang-siglas-color: #59152F;
+  --lang-siglas-bg: var(--bg-alt);
+  --checkbox-accent: #59152F;
+  --focus-ring-color: rgba(89, 21, 47, 0.18);
+
   /* Tema Claro (Default) */
   --bg-main: #FFFFFF;
-  --bg-card: #ffffff;
+  --bg-card: #FFFFFF;
   --bg-card-glass: rgba(255, 255, 255, 0.95);
   --bg-alt: #F4F5F7;
   --bg-overlay: rgba(36, 36, 36, 0.65);
@@ -57,30 +71,68 @@
   --transition-normal: 0.22s ease;
 }
 
-/* Tema Oscuro */
-body.dark-theme {
-  --bg-main: #0b0f19;
-  --bg-card: #131b2e;
-  --bg-card-glass: rgba(19, 27, 46, 0.85);
-  --bg-alt: #1a233b;
-  --bg-overlay: rgba(0, 0, 0, 0.8);
+/* ============================================================================
+   PALETA OFICIAL PARA MODO OSCURO (WCAG 2.2 AA COMPLIANT)
+   ============================================================================ */
+body.dark-theme, html.dark-theme {
+  /* Fondos Estructurados */
+  --bg-main: #0D1117;
+  --bg-card: #131B2C;
+  --bg-card-glass: rgba(19, 27, 44, 0.92);
+  --bg-alt: #1A2337;
+  --bg-overlay: rgba(0, 0, 0, 0.85);
 
-  --text-main: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-inverse: #ffffff;
+  /* Identidad IPN / UPIICSA Adaptada a Fondo Oscuro */
+  --ipn-guinda: #59152E;
+  --ipn-guinda-secundario: #6f1c3b;
+  --ipn-guinda-dark: #3a0d1e;
+  --ipn-guinda-light: #E69AB5;
+  --ipn-guinda-glow: rgba(230, 154, 181, 0.2);
 
-  --border-color: #24324f;
-  --border-color-focus: #c59b27;
+  --ipn-oro: #D4AA65;
+  --ipn-oro-light: #e0be82;
+  --ipn-oro-dark: #D4AA65;
+  --ipn-oro-glow: rgba(212, 170, 101, 0.22);
 
-  --color-success-bg: rgba(16, 185, 129, 0.15);
-  --color-warning-bg: rgba(245, 158, 11, 0.15);
-  --color-danger-bg: rgba(239, 68, 68, 0.15);
-  --color-info-bg: rgba(2, 132, 199, 0.15);
+  /* Jerarquía de Texto con Contraste Elevado */
+  --text-main: #F1F5F9;
+  --text-secondary: #B8C4D6;
+  --text-muted: #8496af;
+  --text-inverse: #0D1117;
 
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.5);
-  --shadow-guinda: 0 10px 30px rgba(108, 29, 69, 0.5);
+  /* Bordes y Divisores de Alta Definición */
+  --border-color: #2D3B50;
+  --border-color-focus: #D4AA65;
+
+  /* Tokens Semánticos Específicos para Títulos, Menús e Iconos */
+  --header-title-color: #F8FAFC;
+  --header-sub-guinda: #E69AB5;
+  --header-sub-oro: #D4AA65;
+  --nav-active-color: #E69AB5;
+  --nav-saes-color: #D4AA65;
+  --hero-title-color: #F8FAFC;
+  --portal-icon-color: #E69AB5;
+  --portal-icon-bg: rgba(230, 154, 181, 0.12);
+  --lang-siglas-color: #E69AB5;
+  --lang-siglas-bg: rgba(230, 154, 181, 0.1);
+  --checkbox-accent: #E69AB5;
+  --focus-ring-color: rgba(212, 170, 101, 0.28);
+
+  /* Estados y Badges Optimizados */
+  --color-success: #34D399;
+  --color-success-bg: rgba(52, 211, 153, 0.15);
+  --color-warning: #FBBF24;
+  --color-warning-bg: rgba(251, 191, 36, 0.15);
+  --color-danger: #F87171;
+  --color-danger-bg: rgba(248, 113, 113, 0.15);
+  --color-info: #38BDF8;
+  --color-info-bg: rgba(56, 189, 248, 0.15);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 20px 30px rgba(0, 0, 0, 0.65);
+  --shadow-guinda: 0 10px 30px rgba(89, 21, 46, 0.5);
 }
 
 /* Reset y Base */
@@ -142,13 +194,23 @@ input, select, textarea, .input-field {
 }
 
 input:focus, select:focus, textarea:focus, .input-field:focus {
-  border-color: var(--ipn-guinda);
-  box-shadow: 0 0 0 3px rgba(89, 21, 47, 0.15);
+  border-color: var(--border-color-focus);
+  box-shadow: 0 0 0 3px var(--focus-ring-color);
 }
 
 select option {
   background-color: var(--bg-card);
   color: var(--text-main);
+}
+
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--checkbox-accent);
+  cursor: pointer;
+}
+
+input:disabled, select:disabled, textarea:disabled, button:disabled, .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed !important;
 }
 
 /* Contenedor Principal */
@@ -197,6 +259,19 @@ select option {
   box-shadow: 0 4px 8px rgba(89, 21, 47, 0.25);
 }
 
+body.dark-theme .btn-primary {
+  background-color: var(--ipn-guinda);
+  color: #ffffff;
+  border: 1px solid rgba(230, 154, 181, 0.25);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+body.dark-theme .btn-primary:hover {
+  background-color: #6f1c3b;
+  border-color: #E69AB5;
+  box-shadow: 0 4px 12px rgba(89, 21, 46, 0.4);
+}
+
 .btn-secondary {
   background-color: var(--bg-card);
   color: var(--text-main);
@@ -206,6 +281,17 @@ select option {
 .btn-secondary:hover {
   background-color: var(--bg-alt);
   border-color: var(--text-muted);
+}
+
+body.dark-theme .btn-secondary {
+  background-color: var(--bg-card);
+  color: var(--text-main);
+  border-color: var(--border-color);
+}
+
+body.dark-theme .btn-secondary:hover {
+  background-color: var(--bg-alt);
+  border-color: #415574;
 }
 
 .btn-gold {
@@ -219,6 +305,18 @@ select option {
   background-color: var(--ipn-oro-dark);
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(145, 103, 51, 0.25);
+}
+
+body.dark-theme .btn-gold {
+  background-color: var(--ipn-oro);
+  color: #0D1117;
+  font-weight: 700;
+  border: 1px solid rgba(212, 170, 101, 0.4);
+}
+
+body.dark-theme .btn-gold:hover {
+  background-color: #e0be82;
+  box-shadow: 0 4px 8px rgba(212, 170, 101, 0.35);
 }
 
 .btn-outline-guinda {
@@ -278,51 +376,57 @@ body.dark-theme .btn-outline-guinda {
 }
 
 body.dark-theme .badge-guinda {
-  background: rgba(108, 29, 69, 0.35);
-  color: #f3a8cb;
-  border-color: rgba(243, 168, 203, 0.3);
+  background: rgba(230, 154, 181, 0.15);
+  color: #E69AB5;
+  border-color: rgba(230, 154, 181, 0.35);
 }
 
 .badge-gold {
-  background: rgba(197, 155, 39, 0.15);
-  color: #8c6a0c;
-  border: 1px solid rgba(197, 155, 39, 0.3);
+  background: rgba(145, 103, 51, 0.12);
+  color: var(--ipn-oro-dark);
+  border: 1px solid rgba(145, 103, 51, 0.25);
 }
 
 body.dark-theme .badge-gold {
-  background: rgba(212, 175, 55, 0.2);
-  color: #f9d976;
-  border-color: rgba(212, 175, 55, 0.4);
+  background: rgba(212, 170, 101, 0.15);
+  color: #D4AA65;
+  border-color: rgba(212, 170, 101, 0.35);
 }
 
 .badge-success {
   background: var(--color-success-bg);
-  color: #065f46;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: var(--color-success);
+  border: 1px solid rgba(21, 128, 61, 0.3);
 }
 
 body.dark-theme .badge-success {
-  color: #34d399;
+  background: rgba(52, 211, 153, 0.15);
+  color: #34D399;
+  border-color: rgba(52, 211, 153, 0.35);
 }
 
 .badge-warning {
   background: var(--color-warning-bg);
-  color: #92400e;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: var(--color-warning);
+  border: 1px solid rgba(180, 83, 9, 0.3);
 }
 
 body.dark-theme .badge-warning {
-  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.15);
+  color: #FBBF24;
+  border-color: rgba(251, 191, 36, 0.35);
 }
 
 .badge-danger {
   background: var(--color-danger-bg);
-  color: #991b1b;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--color-danger);
+  border: 1px solid rgba(185, 28, 28, 0.3);
 }
 
 body.dark-theme .badge-danger {
-  color: #f87171;
+  background: rgba(248, 113, 113, 0.15);
+  color: #F87171;
+  border-color: rgba(248, 113, 113, 0.35);
 }
 
 /* Tarjetas y Contenedores */

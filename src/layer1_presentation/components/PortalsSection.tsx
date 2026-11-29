@@ -57,12 +57,12 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
           padding: '2.25rem',
           boxShadow: 'var(--shadow-sm)'
         }}>
-          {/* Encabezado en Guinda Institucional */}
+          {/* Encabezado en Guinda Institucional / Blanco Cálido en Dark */}
           <div style={{ marginBottom: '1.75rem' }}>
             <h2 style={{
               fontSize: '1.5rem',
               fontWeight: 800,
-              color: 'var(--ipn-guinda)',
+              color: 'var(--header-title-color)',
               marginBottom: '0.35rem',
               letterSpacing: '-0.01em'
             }}>
@@ -77,7 +77,7 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
             </p>
           </div>
 
-          {/* Grid de 4 Tarjetas Blancas con Iconos Institucionales */}
+          {/* Grid de 4 Tarjetas con Iconos Institucionales */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
@@ -89,25 +89,25 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
                 <div
                   key={p.role}
                   style={{
-                    backgroundColor: 'var(--bg-main)',
+                    backgroundColor: 'var(--bg-alt)',
                     borderRadius: '10px',
                     border: '1px solid var(--border-color)',
                     padding: '1.5rem',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                    boxShadow: 'var(--shadow-sm)',
                     transition: 'transform var(--transition-fast), box-shadow var(--transition-fast)'
                   }}
                 >
                   <div>
                     <div style={{
-                      color: 'var(--ipn-guinda)',
+                      color: 'var(--portal-icon-color)',
                       marginBottom: '0.85rem',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: 'rgba(89, 21, 47, 0.08)',
+                      backgroundColor: 'var(--portal-icon-bg)',
                       padding: '0.65rem',
                       borderRadius: '8px'
                     }}>

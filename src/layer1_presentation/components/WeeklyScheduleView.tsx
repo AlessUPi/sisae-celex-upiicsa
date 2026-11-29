@@ -71,7 +71,7 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
         marginBottom: '1.5rem'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Calendar size={20} color="var(--ipn-guinda)" />
+          <Calendar size={20} color="var(--portal-icon-color)" />
           <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}>
             {filterEnrolledOnly ? 'Mi Calendario Académico CELEX' : 'Matriz Semanal de Cursos CELEX UPIICSA'}
           </h3>
@@ -124,7 +124,7 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
         }}>
           <div>Hora</div>
           {DAYS.map(day => (
-            <div key={day} style={{ color: day === 'Sábado' ? 'var(--ipn-guinda)' : 'var(--text-main)' }}>
+            <div key={day} style={{ color: day === 'Sábado' ? 'var(--header-sub-guinda)' : 'var(--text-main)' }}>
               {day}
             </div>
           ))}

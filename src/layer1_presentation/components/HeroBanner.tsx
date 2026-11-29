@@ -47,7 +47,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               fontSize: '0.85rem',
               fontWeight: 800,
               letterSpacing: '0.06em',
-              color: 'var(--ipn-oro)',
+              color: 'var(--header-sub-oro)',
               textTransform: 'uppercase',
               marginBottom: '0.5rem'
             }}>
@@ -58,7 +58,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               fontSize: '2.6rem',
               fontWeight: 800,
               lineHeight: 1.15,
-              color: 'var(--ipn-guinda)',
+              color: 'var(--hero-title-color)',
               letterSpacing: '-0.02em',
               marginBottom: '0.35rem'
             }}>
@@ -68,7 +68,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <div style={{
               fontSize: '1.35rem',
               fontWeight: 700,
-              color: 'var(--ipn-oro-dark)',
+              color: 'var(--header-sub-oro)',
               marginBottom: '1rem'
             }}>
               SISAE – Módulo CELEX
@@ -134,13 +134,24 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               boxShadow: 'var(--shadow-sm)',
               maxWidth: '480px'
             }}>
-              <img 
-                src={logoCelex} 
-                alt="Logotipo Oficial CELEX UPIICSA" 
-                style={{ height: '62px', width: 'auto', objectFit: 'contain', flexShrink: 0 }}
-              />
+              <div style={{
+                backgroundColor: '#ffffff',
+                padding: '4px 8px',
+                borderRadius: '8px',
+                border: '1px solid var(--border-color)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <img 
+                  src={logoCelex} 
+                  alt="Logotipo Oficial CELEX UPIICSA" 
+                  style={{ height: '54px', width: 'auto', objectFit: 'contain' }}
+                />
+              </div>
               <div>
-                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--ipn-guinda)', letterSpacing: '0.02em' }}>
+                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--header-sub-guinda)', letterSpacing: '0.02em' }}>
                   CELEX · UPIICSA
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '2px', lineHeight: 1.4 }}>
@@ -175,23 +186,23 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 gap: '0.75rem',
                 textAlign: 'center'
               }}>
-                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>EN</div>
+                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>EN</div>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Inglés</div>
                 </div>
 
-                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>FR</div>
+                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>FR</div>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Francés</div>
                 </div>
 
-                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>DE</div>
+                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>DE</div>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Alemán</div>
                 </div>
 
-                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>IT</div>
+                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>IT</div>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Italiano</div>
                 </div>
               </div>

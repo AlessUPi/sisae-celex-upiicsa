@@ -19,9 +19,9 @@ export const Footer: React.FC<FooterProps> = ({
 }) => {
   return (
     <footer className="no-print" style={{
-      backgroundColor: '#181b22',
-      color: '#f4f5f7',
-      borderTop: '1px solid #2d3748',
+      backgroundColor: 'var(--bg-card)',
+      color: 'var(--text-main)',
+      borderTop: '1px solid var(--border-color)',
       paddingTop: '3.5rem',
       paddingBottom: '2rem',
       marginTop: 'auto'
@@ -167,7 +167,7 @@ export const Footer: React.FC<FooterProps> = ({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <ShieldCheck size={18} color="#15803d" style={{ flexShrink: 0 }} />
+                <ShieldCheck size={18} color="var(--color-success)" style={{ flexShrink: 0 }} />
                 <span>Unidad de Informática (UDI) · Plataforma Institucional UPIICSA</span>
               </div>
             </div>

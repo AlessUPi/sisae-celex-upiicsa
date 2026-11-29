@@ -50,10 +50,10 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
           marginBottom: '2rem'
         }}>
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--ipn-guinda)', fontWeight: 700, fontSize: '0.85rem' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--header-sub-guinda)', fontWeight: 700, fontSize: '0.85rem' }}>
               <Megaphone size={16} /> CONVOCATORIAS Y COMUNICADOS OFICIALES
             </div>
-            <h2 style={{ fontSize: '1.85rem', fontWeight: 800, marginTop: '0.2rem' }}>
+            <h2 style={{ fontSize: '1.85rem', fontWeight: 800, marginTop: '0.2rem', color: 'var(--header-title-color)' }}>
               Cartelera de Lenguas Extranjeras CELEX
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
@@ -142,7 +142,7 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
                     {ann.autor}
                   </span>
                   <span style={{
-                    color: 'var(--ipn-guinda)',
+                    color: 'var(--nav-active-color)',
                     fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -192,7 +192,7 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
                     style={{ width: '100%', height: '200px', objectFit: 'cover', borderRadius: 'var(--radius-md)', marginBottom: '1rem' }}
                   />
                 )}
-                <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '1rem', color: 'var(--ipn-guinda)' }}>
+                <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '1rem', color: 'var(--header-title-color)' }}>
                   {selectedAnnouncement.titulo}
                 </h2>
                 <div style={{ color: 'var(--text-main)', fontSize: '0.95rem', lineHeight: 1.6, whiteSpace: 'pre-line' }}>

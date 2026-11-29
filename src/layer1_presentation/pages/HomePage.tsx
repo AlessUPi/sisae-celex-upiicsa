@@ -216,7 +216,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <span className="badge badge-guinda" style={{ marginBottom: '0.5rem' }}>
               <Languages size={14} /> Oferta Académica Semestre 2026-2
             </span>
-            <h2 style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', letterSpacing: '-0.02em' }}>
+            <h2 style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--header-title-color)', letterSpacing: '-0.02em' }}>
               Catálogo Oficial de Cursos de Idiomas CELEX
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: '0.5rem' }}>
@@ -321,7 +321,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   id="onlyAvailable"
                   checked={onlyAvailable}
                   onChange={(e) => setOnlyAvailable(e.target.checked)}
-                  style={{ width: '18px', height: '18px', accentColor: 'var(--ipn-guinda)', cursor: 'pointer' }}
+                  style={{ width: '18px', height: '18px', accentColor: 'var(--checkbox-accent)', cursor: 'pointer' }}
                 />
                 <label htmlFor="onlyAvailable" style={{ fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}>
                   Solo con cupo disponible
@@ -546,12 +546,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                   padding: '8px',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: 'var(--bg-alt)',
-                  color: 'var(--ipn-guinda)',
+                  color: 'var(--portal-icon-color)',
                   marginBottom: '1rem'
                 }}>
                   <Calendar size={22} />
                 </div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--header-title-color)', marginBottom: '0.35rem' }}>
                   Calendario Escolar Oficial
                 </h3>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1.25rem' }}>
@@ -584,12 +584,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                   padding: '8px',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: 'var(--bg-alt)',
-                  color: 'var(--ipn-guinda)',
+                  color: 'var(--portal-icon-color)',
                   marginBottom: '1rem'
                 }}>
                   <BookOpen size={22} />
                 </div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--header-title-color)', marginBottom: '0.35rem' }}>
                   Manual de Usuario y Guías
                 </h3>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1.25rem' }}>

@@ -55,7 +55,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
               <ShieldCheck size={22} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--header-title-color)' }}>
                 Aviso de Privacidad Integral
               </h3>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
@@ -78,7 +78,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
             El <strong>Instituto Politécnico Nacional (IPN)</strong>, a través de la <strong>Unidad Profesional Interdisciplinaria de Ingeniería y Ciencias Sociales y Administrativas (UPIICSA)</strong> y la <strong>Unidad de Informática (UDI)</strong>, con domicilio en Av. Té No. 950, Col. Granjas México, Alcaldía Iztacalco, C.P. 08400, Ciudad de México, es el responsable del tratamiento y resguardo de los datos personales que usted nos proporcione mediante el Sistema de Administración Escolar (SISAE) – Módulo CELEX.
           </p>
 
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', margin: '1.25rem 0 0.5rem' }}>
+          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', margin: '1.25rem 0 0.5rem' }}>
             1. Datos personales recabados y finalidad
           </h4>
           <p style={{ marginBottom: '0.5rem' }}>
@@ -91,14 +91,14 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
             <li>Emisión de cédulas oficiales y constancias de acreditación con valor curricular para trámites de titulación.</li>
           </ul>
 
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', margin: '1.25rem 0 0.5rem' }}>
+          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', margin: '1.25rem 0 0.5rem' }}>
             2. Transferencia de datos
           </h4>
           <p style={{ marginBottom: '1rem' }}>
             Sus datos no serán transferidos ni divulgados a personas físicas o morales ajenas al Instituto Politécnico Nacional, salvo en los casos expresamente previstos en el artículo 70 de la <em>Ley General de Protección de Datos Personales en Posesión de Sujetos Obligados</em>.
           </p>
 
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', margin: '1.25rem 0 0.5rem' }}>
+          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', margin: '1.25rem 0 0.5rem' }}>
             3. Ejercicio de Derechos ARCO
           </h4>
           <p style={{ marginBottom: '1rem' }}>

@@ -248,9 +248,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
   return (
     <div style={{
-      backgroundColor: '#F4F5F7',
+      backgroundColor: 'var(--bg-main)',
       minHeight: '100vh',
-      color: '#242424',
+      color: 'var(--text-main)',
       padding: '1.5rem 1rem'
     }}>
       <div className="container" style={{ maxWidth: '1240px', margin: '0 auto' }}>
@@ -281,9 +281,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
         {/* BARRA DE DEMOSTRACIÓN (SOLO SI SE ACTIVA EXPLÍCITAMENTE, LÁMINA 11) */}
         {showDemoSimulator && (
           <div style={{
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--bg-card)',
             borderRadius: '8px',
-            border: '1px solid #e5e7eb',
+            border: '1px solid var(--border-color)',
             padding: '0.75rem 1rem',
             marginBottom: '1rem',
             display: 'flex',
@@ -293,7 +293,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
             gap: '0.75rem'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ipn-oro-dark)', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--header-sub-oro)', textTransform: 'uppercase' }}>
                 Entorno de demostración académica:
               </span>
               <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
@@ -307,9 +307,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       fontSize: '0.75rem',
                       fontWeight: 700,
                       cursor: 'pointer',
-                      border: selectedRole === role ? '1px solid var(--ipn-guinda)' : '1px solid #d1d5db',
-                      backgroundColor: selectedRole === role ? 'var(--ipn-guinda)' : '#ffffff',
-                      color: selectedRole === role ? '#ffffff' : '#374151'
+                      border: selectedRole === role ? '1px solid var(--ipn-guinda)' : '1px solid var(--border-color)',
+                      backgroundColor: selectedRole === role ? 'var(--ipn-guinda)' : 'var(--bg-card)',
+                      color: selectedRole === role ? '#ffffff' : 'var(--text-main)'
                     }}
                   >
                     {role === 'ALUMNO' ? 'Alumno' : role === 'DOCENTE' ? 'Docente' : role === 'ADMINISTRATIVO' ? 'Administrativo' : 'Coordinador'}
@@ -322,7 +322,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               onClick={() => setShowDemoSimulator(false)}
               style={{
                 fontSize: '0.75rem',
-                color: '#6b7280',
+                color: 'var(--text-muted)',
                 background: 'none',
                 border: 'none',
                 cursor: 'pointer',
@@ -336,11 +336,11 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
         {/* ESTRUCTURA PRINCIPAL DEL PORTAL INSTITUCIONAL */}
         <div style={{
-          backgroundColor: '#ffffff',
+          backgroundColor: 'var(--bg-card)',
           borderRadius: '12px',
-          border: '1px solid #e5e7eb',
+          border: '1px solid var(--border-color)',
           overflow: 'hidden',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.05)'
+          boxShadow: 'var(--shadow-md)'
         }}>
 
           {/* CABECERA INSTITUCIONAL GUINDA SOBRIA */}
@@ -405,8 +405,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
             
             {/* SIDEBAR DE SERVICIOS */}
             <aside style={{
-              backgroundColor: '#f9fafb',
-              borderRight: '1px solid #e5e7eb',
+              backgroundColor: 'var(--bg-alt)',
+              borderRight: '1px solid var(--border-color)',
               padding: '1.25rem 1rem',
               display: 'flex',
               flexDirection: 'column'
@@ -414,8 +414,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* Encabezado del Perfil Activo */}
               <div style={{
                 padding: '0.75rem',
-                backgroundColor: '#ffffff',
-                border: '1px solid #e5e7eb',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
                 borderRadius: '8px',
                 marginBottom: '1.25rem',
                 display: 'flex',
@@ -425,16 +425,16 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 <div style={{
                   padding: '6px',
                   borderRadius: '6px',
-                  backgroundColor: 'rgba(89, 21, 47, 0.08)',
-                  color: 'var(--ipn-guinda)'
+                  backgroundColor: 'var(--portal-icon-bg)',
+                  color: 'var(--portal-icon-color)'
                 }}>
                   <User size={18} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 800, color: '#111827' }}>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-main)' }}>
                     {selectedRole === 'ALUMNO' ? 'Alumno' : selectedRole === 'DOCENTE' ? 'Docente' : selectedRole === 'ADMINISTRATIVO' ? 'Administrativo' : 'Coordinador'}
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: '#6b7280' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                     Acceso autenticado
                   </div>
                 </div>
@@ -448,7 +448,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       <div style={{
                         fontSize: '0.7rem',
                         fontWeight: 800,
-                        color: 'var(--ipn-oro-dark)',
+                        color: 'var(--header-sub-oro)',
                         textTransform: 'uppercase',
                         letterSpacing: '0.05em',
                         marginBottom: '0.35rem',
@@ -466,8 +466,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                               padding: '0.45rem 0.65rem',
                               borderRadius: '6px',
                               border: 'none',
-                              backgroundColor: activeMenuAlumno === item.id ? '#fdf2f8' : 'transparent',
-                              color: activeMenuAlumno === item.id ? 'var(--ipn-guinda)' : '#4b5563',
+                              backgroundColor: activeMenuAlumno === item.id ? 'var(--portal-icon-bg)' : 'transparent',
+                              color: activeMenuAlumno === item.id ? 'var(--nav-active-color)' : 'var(--text-secondary)',
                               fontWeight: activeMenuAlumno === item.id ? 700 : 500,
                               cursor: 'pointer',
                               fontSize: '0.825rem',
@@ -476,7 +476,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                               gap: '0.5rem'
                             }}
                           >
-                            <item.icon size={15} color={activeMenuAlumno === item.id ? 'var(--ipn-guinda)' : '#9ca3af'} />
+                            <item.icon size={15} color={activeMenuAlumno === item.id ? 'var(--nav-active-color)' : 'var(--text-muted)'} />
                             <span>{item.label}</span>
                           </button>
                         ))}
@@ -505,8 +505,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         padding: '0.5rem 0.75rem',
                         borderRadius: '6px',
                         border: 'none',
-                        backgroundColor: activeMenuDocente === item.id ? '#fdf2f8' : 'transparent',
-                        color: activeMenuDocente === item.id ? 'var(--ipn-guinda)' : '#4b5563',
+                        backgroundColor: activeMenuDocente === item.id ? 'var(--portal-icon-bg)' : 'transparent',
+                        color: activeMenuDocente === item.id ? 'var(--nav-active-color)' : 'var(--text-secondary)',
                         fontWeight: activeMenuDocente === item.id ? 700 : 500,
                         cursor: 'pointer',
                         fontSize: '0.85rem',
@@ -515,7 +515,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         gap: '0.5rem'
                       }}
                     >
-                      <item.icon size={16} color={activeMenuDocente === item.id ? 'var(--ipn-guinda)' : '#9ca3af'} />
+                      <item.icon size={16} color={activeMenuDocente === item.id ? 'var(--nav-active-color)' : 'var(--text-muted)'} />
                       <span>{item.label}</span>
                     </button>
                   ))}
@@ -538,8 +538,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         padding: '0.5rem 0.75rem',
                         borderRadius: '6px',
                         border: 'none',
-                        backgroundColor: activeMenuAdmin === item.id ? '#fdf2f8' : 'transparent',
-                        color: activeMenuAdmin === item.id ? 'var(--ipn-guinda)' : '#4b5563',
+                        backgroundColor: activeMenuAdmin === item.id ? 'var(--portal-icon-bg)' : 'transparent',
+                        color: activeMenuAdmin === item.id ? 'var(--nav-active-color)' : 'var(--text-secondary)',
                         fontWeight: activeMenuAdmin === item.id ? 700 : 500,
                         cursor: 'pointer',
                         fontSize: '0.85rem',
@@ -548,7 +548,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         gap: '0.5rem'
                       }}
                     >
-                      <item.icon size={16} color={activeMenuAdmin === item.id ? 'var(--ipn-guinda)' : '#9ca3af'} />
+                      <item.icon size={16} color={activeMenuAdmin === item.id ? 'var(--nav-active-color)' : 'var(--text-muted)'} />
                       <span>{item.label}</span>
                     </button>
                   ))}
@@ -573,8 +573,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         padding: '0.5rem 0.75rem',
                         borderRadius: '6px',
                         border: 'none',
-                        backgroundColor: activeMenuCoord === item.id ? '#fdf2f8' : 'transparent',
-                        color: activeMenuCoord === item.id ? 'var(--ipn-guinda)' : '#4b5563',
+                        backgroundColor: activeMenuCoord === item.id ? 'var(--portal-icon-bg)' : 'transparent',
+                        color: activeMenuCoord === item.id ? 'var(--nav-active-color)' : 'var(--text-secondary)',
                         fontWeight: activeMenuCoord === item.id ? 700 : 500,
                         cursor: 'pointer',
                         fontSize: '0.85rem',
@@ -583,7 +583,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         gap: '0.5rem'
                       }}
                     >
-                      <item.icon size={16} color={activeMenuCoord === item.id ? 'var(--ipn-guinda)' : '#9ca3af'} />
+                      <item.icon size={16} color={activeMenuCoord === item.id ? 'var(--nav-active-color)' : 'var(--text-muted)'} />
                       <span>{item.label}</span>
                     </button>
                   ))}
@@ -591,7 +591,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               )}
 
               {/* Botón Cerrar Sesión al pie del Sidebar */}
-              <div style={{ marginTop: 'auto', paddingTop: '1.25rem', borderTop: '1px solid #e5e7eb' }}>
+              <div style={{ marginTop: 'auto', paddingTop: '1.25rem', borderTop: '1px solid var(--border-color)' }}>
                 <button
                   onClick={onLogout}
                   style={{
@@ -602,7 +602,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     padding: '0.5rem 0.75rem',
                     background: 'none',
                     border: 'none',
-                    color: '#6b7280',
+                    color: 'var(--text-muted)',
                     fontSize: '0.85rem',
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -621,7 +621,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* Breadcrumb de Navegación Institucional */}
               <div style={{
                 fontSize: '0.8rem',
-                color: '#6b7280',
+                color: 'var(--text-muted)',
                 marginBottom: '1rem',
                 display: 'flex',
                 alignItems: 'center',
@@ -629,7 +629,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               }}>
                 <span>Inicio</span>
                 <ChevronRight size={14} />
-                <span style={{ fontWeight: 600, color: 'var(--ipn-guinda)' }}>
+                <span style={{ fontWeight: 600, color: 'var(--nav-active-color)' }}>
                   {userRoleTitle}
                 </span>
                 <ChevronRight size={14} />
@@ -644,17 +644,17 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {selectedRole === 'ALUMNO' && activeMenuAlumno === 'inicio' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   <div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                       Portal del alumno
                     </h2>
-                    <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '2px' }}>
                       Bienvenido al Sistema de Administración Escolar CELEX UPIICSA
                     </p>
                   </div>
 
                   {/* Mi situación académica: 3 Tarjetas en Guinda */}
                   <div>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '0.75rem' }}>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.75rem' }}>
                       Mi situación académica
                     </h3>
                     <div style={{
@@ -662,45 +662,45 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       gridTemplateColumns: 'repeat(3, 1fr)',
                       gap: '1rem'
                     }}>
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Cursos activos</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>1</div>
+                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Cursos activos</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>1</div>
                       </div>
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Solicitudes pendientes</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>2</div>
+                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Solicitudes pendientes</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>2</div>
                       </div>
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Promedio actual</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>9.2</div>
+                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Promedio actual</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>9.2</div>
                       </div>
                     </div>
                   </div>
 
                   {/* Mi Curso Actual */}
                   <div style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e5e7eb',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
                       <div>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ipn-oro-dark)', textTransform: 'uppercase' }}>
+                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--header-sub-oro)', textTransform: 'uppercase' }}>
                           Ciclo Escolar Vigente 2026-2
                         </div>
-                        <h4 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#111827', margin: '2px 0 0 0' }}>
+                        <h4 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', margin: '2px 0 0 0' }}>
                           Inglés · Nivel 3 (Básico Intermedio)
                         </h4>
                       </div>
                       <span style={{
                         padding: '4px 12px',
                         borderRadius: '12px',
-                        backgroundColor: '#ecfdf5',
-                        color: '#18794E',
+                        backgroundColor: 'var(--color-success-bg)',
+                        color: 'var(--color-success)',
                         fontWeight: 700,
                         fontSize: '0.75rem',
-                        border: '1px solid #a7f3d0'
+                        border: '1px solid rgba(52, 211, 153, 0.3)'
                       }}>
                         Inscrito
                       </span>
@@ -711,8 +711,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
                       gap: '0.75rem',
                       fontSize: '0.85rem',
-                      color: '#4b5563',
-                      backgroundColor: '#f9fafb',
+                      color: 'var(--text-secondary)',
+                      backgroundColor: 'var(--bg-alt)',
                       padding: '1rem',
                       borderRadius: '6px'
                     }}>
@@ -725,16 +725,16 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
                   {/* Stepper de 5 Fases de Seguimiento de Prerregistro (Lámina 5) */}
                   <div style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e5e7eb',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
                     <div style={{ marginBottom: '1.25rem' }}>
-                      <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+                      <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                         Seguimiento de prerregistro
                       </h4>
-                      <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '2px 0 0 0' }}>
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
                         Folio: <strong>SISAE-CELEX-2026-0842</strong> · Francés Nivel 1 · Turno Sabatino
                       </p>
                     </div>
@@ -757,10 +757,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           <Check size={16} />
                         </div>
                         <div>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
                             1. Solicitud recibida
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#18794E', fontWeight: 600 }}>Completado · 15 Ene 2026</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--color-success)', fontWeight: 600 }}>Completado · 15 Ene 2026</div>
                         </div>
                       </div>
 
@@ -781,10 +781,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           <Check size={16} />
                         </div>
                         <div>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
                             2. Documentación recibida
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#18794E', fontWeight: 600 }}>Completado · Comprobante BBVA adjunto</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--color-success)', fontWeight: 600 }}>Completado · Comprobante BBVA adjunto</div>
                         </div>
                       </div>
 
@@ -806,15 +806,15 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           3
                         </div>
                         <div style={{ width: '100%' }}>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
                             3. Validación administrativa
                           </div>
                           
                           {/* Cuadro de Escenarios Posibles */}
                           <div style={{
                             marginTop: '0.5rem',
-                            backgroundColor: '#f9fafb',
-                            border: '1px solid #e5e7eb',
+                            backgroundColor: 'var(--bg-alt)',
+                            border: '1px solid var(--border-color)',
                             borderRadius: '6px',
                             padding: '0.75rem 1rem',
                             display: 'flex',
@@ -822,15 +822,15 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                             gap: '0.35rem',
                             fontSize: '0.8rem'
                           }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#18794E', fontWeight: 600 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-success)', fontWeight: 600 }}>
                               <CheckCircle2 size={16} />
                               <span>Documentación correcta (Estado actual: En revisión por analista CELEX)</span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#b45309' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-warning)' }}>
                               <AlertTriangle size={16} />
                               <span>Documentación observada (Se notifica si el comprobante bancario requiere corrección)</span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#b91c1c' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-danger)' }}>
                               <X size={16} />
                               <span>Solicitud rechazada (En caso de sobrecupo o duplicidad de trámite)</span>
                             </div>
@@ -844,8 +844,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           width: '26px',
                           height: '26px',
                           borderRadius: '50%',
-                          backgroundColor: '#e5e7eb',
-                          color: '#6b7280',
+                          backgroundColor: 'var(--bg-alt)',
+                          color: 'var(--text-muted)',
+                          border: '1px solid var(--border-color)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -855,10 +856,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           4
                         </div>
                         <div>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#6b7280' }}>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                             4. Confirmación de inscripción
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Emisión de comprobante con código QR institucional</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Emisión de comprobante con código QR institucional</div>
                         </div>
                       </div>
 
@@ -868,8 +869,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           width: '26px',
                           height: '26px',
                           borderRadius: '50%',
-                          backgroundColor: '#e5e7eb',
-                          color: '#6b7280',
+                          backgroundColor: 'var(--bg-alt)',
+                          color: 'var(--text-muted)',
+                          border: '1px solid var(--border-color)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -879,10 +881,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           5
                         </div>
                         <div>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#6b7280' }}>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                             5. Asignación de grupo y horario
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Notificación de aula y profesor titular</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Notificación de aula y profesor titular</div>
                         </div>
                       </div>
                     </div>
@@ -896,10 +898,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {selectedRole === 'DOCENTE' && activeMenuDocente === 'inicio' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   <div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--header-title-color)', margin: 0 }}>
                       Portal docente
                     </h2>
-                    <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>
                       Actividades académicas, listas de asistencia y captura de evaluaciones
                     </p>
                   </div>
@@ -910,48 +912,48 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                     gap: '1rem'
                   }}>
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Evaluaciones pendientes</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>4</div>
+                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Evaluaciones pendientes</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>4</div>
                     </div>
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Grupos asignados</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>3</div>
+                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Grupos asignados</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>3</div>
                     </div>
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Próximas clases</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>2 hoy</div>
+                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Próximas clases</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>2 hoy</div>
                     </div>
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Límite de captura</div>
-                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-oro-dark)', marginTop: '0.75rem' }}>28 Mar 2026</div>
+                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Límite de captura</div>
+                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.75rem' }}>28 Mar 2026</div>
                     </div>
                   </div>
 
                   {/* Ponderación Institucional Reglamentaria (Solo Lectura, Lámina 7) */}
                   <div style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e5e7eb',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                       <div>
-                        <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+                        <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--header-title-color)', margin: 0 }}>
                           Ponderación institucional reglamentaria
                         </h4>
-                        <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '2px 0 0 0' }}>
+                        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '2px 0 0 0' }}>
                           Lineamientos normativos CELEX UPIICSA · Esquema oficial de 3 periodos ordinarios
                         </p>
                       </div>
                       <span style={{
                         fontSize: '0.75rem',
                         fontWeight: 700,
-                        backgroundColor: '#f3f4f6',
-                        color: '#4b5563',
+                        backgroundColor: 'var(--bg-alt)',
+                        color: 'var(--text-secondary)',
                         padding: '4px 10px',
                         borderRadius: '4px',
-                        border: '1px solid #d1d5db'
+                        border: '1px solid var(--border-color)'
                       }}>
                         Solo lectura para docentes · Fijado por Coordinación
                       </span>
@@ -963,25 +965,25 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       gap: '1rem',
                       marginBottom: '1.25rem'
                     }}>
-                      <div style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 600 }}>1er Parcial Ordinario</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.2rem' }}>35%</div>
-                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Examen de comprensión y gramática</div>
+                      <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>1er Parcial Ordinario</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.2rem' }}>35%</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Examen de comprensión y gramática</div>
                       </div>
-                      <div style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 600 }}>2do Parcial Ordinario</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.2rem' }}>35%</div>
-                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Evaluación oral y auditiva</div>
+                      <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>2do Parcial Ordinario</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.2rem' }}>35%</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Evaluación oral y auditiva</div>
                       </div>
-                      <div style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 600 }}>3er Parcial / Examen Final</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.2rem' }}>20%</div>
-                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Evaluación global integradora</div>
+                      <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>3er Parcial / Examen Final</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.2rem' }}>20%</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Evaluación global integradora</div>
                       </div>
-                      <div style={{ padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: 600 }}>Tareas y Laboratorio</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-oro-dark)', marginTop: '0.2rem' }}>10%</div>
-                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Prácticas y participación continua</div>
+                      <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Tareas y Laboratorio</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.2rem' }}>10%</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Prácticas y participación continua</div>
                       </div>
                     </div>
 
@@ -1005,10 +1007,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {selectedRole === 'ADMINISTRATIVO' && activeMenuAdmin === 'inicio' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   <div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--header-title-color)', margin: 0 }}>
                       Portal administrativo
                     </h2>
-                    <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>
                       Bandeja centralizada de revisión, control de cupos y emisión de constancias
                     </p>
                   </div>
@@ -1019,37 +1021,37 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                     gap: '1rem'
                   }}>
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Solicitudes recibidas</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>{requests.length || 12}</div>
+                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Solicitudes recibidas</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>{requests.length || 12}</div>
                     </div>
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Pendientes de validación</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>
+                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Pendientes de validación</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>
                         {requests.filter(r => r.estado === 'REGISTRADA' || r.estado === 'EN_REVISION').length || 5}
                       </div>
                     </div>
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Documentos observados</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.35rem' }}>
+                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Documentos observados</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>
                         {requests.filter(r => r.estado === 'REQUIERE_CORRECCION').length || 3}
                       </div>
                     </div>
-                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Inscripciones confirmadas</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-oro-dark)', marginTop: '0.35rem' }}>24</div>
+                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Inscripciones confirmadas</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.35rem' }}>24</div>
                     </div>
                   </div>
 
                   {/* Bandeja de Solicitudes con Botones Contextuales (Lámina 8) */}
                   <div style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e5e7eb',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-                      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+                      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-title-color)', margin: 0 }}>
                         Solicitudes recientes
                       </h3>
 
@@ -1058,7 +1060,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         <select
                           value={adminFilterIdioma}
                           onChange={(e) => setAdminFilterIdioma(e.target.value)}
-                          style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
+                          style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
                         >
                           <option value="TODOS">Todos los idiomas</option>
                           <option value="Inglés">Inglés</option>
@@ -1070,7 +1072,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         <select
                           value={adminFilterEstado}
                           onChange={(e) => setAdminFilterEstado(e.target.value)}
-                          style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
+                          style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
                         >
                           <option value="TODOS">Todos los estados</option>
                           <option value="REGISTRADA">Pendiente</option>
@@ -1085,9 +1087,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                             placeholder="Buscar folio o alumno..."
                             value={adminSearchTerm}
                             onChange={(e) => setAdminSearchTerm(e.target.value)}
-                            style={{ padding: '6px 10px 6px 26px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', width: '180px', backgroundColor: '#ffffff', color: '#242424' }}
+                            style={{ padding: '6px 10px 6px 26px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', width: '180px', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
                           />
-                          <Search size={13} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+                          <Search size={13} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                         </div>
                       </div>
                     </div>
@@ -1096,7 +1098,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     <div style={{ overflowX: 'auto' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                         <thead>
-                          <tr style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb', color: '#4b5563', textAlign: 'left' }}>
+                          <tr style={{ backgroundColor: 'var(--bg-alt)', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)', textAlign: 'left' }}>
                             <th style={{ padding: '10px 12px' }}>Folio</th>
                             <th style={{ padding: '10px 12px' }}>Trámite</th>
                             <th style={{ padding: '10px 12px' }}>Solicitante</th>
@@ -1106,12 +1108,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         </thead>
                         <tbody>
                           {filteredRequests.slice(0, 6).map((req) => (
-                            <tr key={req.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                              <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--ipn-guinda)' }}>{req.folio}</td>
+                            <tr key={req.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--header-sub-guinda)' }}>{req.folio}</td>
                               <td style={{ padding: '10px 12px' }}>{req.idioma} ({req.nivel})</td>
                               <td style={{ padding: '10px 12px' }}>
                                 <div>{req.aspiranteNombre}</div>
-                                <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>{req.identificador}</div>
+                                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{req.identificador}</div>
                               </td>
                               <td style={{ padding: '10px 12px' }}>
                                 <span style={{
@@ -1119,8 +1121,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                                   borderRadius: '10px',
                                   fontSize: '0.75rem',
                                   fontWeight: 700,
-                                  backgroundColor: req.estado === 'APROBADA' ? '#ecfdf5' : req.estado === 'REQUIERE_CORRECCION' ? '#fef2f2' : '#fffbeb',
-                                  color: req.estado === 'APROBADA' ? '#18794E' : req.estado === 'REQUIERE_CORRECCION' ? '#b91c1c' : '#b45309'
+                                  backgroundColor: req.estado === 'APROBADA' ? 'var(--color-success-bg)' : req.estado === 'REQUIERE_CORRECCION' ? 'var(--color-danger-bg)' : 'var(--color-warning-bg)',
+                                  color: req.estado === 'APROBADA' ? 'var(--color-success)' : req.estado === 'REQUIERE_CORRECCION' ? 'var(--color-danger)' : 'var(--color-warning)'
                                 }}>
                                   {req.estado === 'APROBADA' ? 'Validado' : req.estado === 'REQUIERE_CORRECCION' ? 'Observado' : 'Pendiente'}
                                 </span>
@@ -1134,9 +1136,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                                       <button
                                         onClick={() => setSelectedExpedienteReq(req)}
                                         style={{
-                                          backgroundColor: '#ffffff',
-                                          color: 'var(--ipn-guinda)',
-                                          border: '1px solid var(--ipn-guinda)',
+                                          backgroundColor: 'var(--bg-alt)',
+                                          color: 'var(--header-sub-guinda)',
+                                          border: '1px solid var(--header-sub-guinda)',
                                           borderRadius: '4px',
                                           padding: '4px 8px',
                                           fontSize: '0.75rem',
@@ -1164,9 +1166,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                                       <button
                                         onClick={() => handleRequestCorrection(req.id)}
                                         style={{
-                                          backgroundColor: '#ffffff',
-                                          color: '#b45309',
-                                          border: '1px solid #fde68a',
+                                          backgroundColor: 'var(--bg-alt)',
+                                          color: 'var(--color-warning)',
+                                          border: '1px solid var(--color-warning)',
                                           borderRadius: '4px',
                                           padding: '4px 8px',
                                           fontSize: '0.75rem',
@@ -1183,9 +1185,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                                       <button
                                         onClick={() => setSelectedExpedienteReq(req)}
                                         style={{
-                                          backgroundColor: '#ffffff',
-                                          color: '#b45309',
-                                          border: '1px solid #fde68a',
+                                          backgroundColor: 'var(--bg-alt)',
+                                          color: 'var(--color-warning)',
+                                          border: '1px solid var(--color-warning)',
                                           borderRadius: '4px',
                                           padding: '4px 8px',
                                           fontSize: '0.75rem',
@@ -1198,9 +1200,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                                       <button
                                         onClick={() => showFeedback(`Historial consultado para ${req.folio}`)}
                                         style={{
-                                          backgroundColor: '#f3f4f6',
-                                          color: '#4b5563',
-                                          border: '1px solid #d1d5db',
+                                          backgroundColor: 'var(--bg-alt)',
+                                          color: 'var(--text-secondary)',
+                                          border: '1px solid var(--border-color)',
                                           borderRadius: '4px',
                                           padding: '4px 8px',
                                           fontSize: '0.75rem',
@@ -1217,9 +1219,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                                       <button
                                         onClick={() => setSelectedExpedienteReq(req)}
                                         style={{
-                                          backgroundColor: '#ffffff',
-                                          color: '#18794E',
-                                          border: '1px solid #a7f3d0',
+                                          backgroundColor: 'var(--bg-alt)',
+                                          color: 'var(--color-success)',
+                                          border: '1px solid var(--color-success)',
                                           borderRadius: '4px',
                                           padding: '4px 8px',
                                           fontSize: '0.75rem',
@@ -1229,7 +1231,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                                       >
                                         Consultar expediente
                                       </button>
-                                      <span style={{ fontSize: '0.75rem', color: '#18794E', fontWeight: 700, padding: '4px' }}>
+                                      <span style={{ fontSize: '0.75rem', color: 'var(--color-success)', fontWeight: 700, padding: '4px' }}>
                                         Inscripción confirmada ✓
                                       </span>
                                     </>
@@ -1245,15 +1247,15 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   </div>
 
                   {/* Bitácora de Trazabilidad */}
-                  <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#374151', marginBottom: '0.75rem' }}>
+                  <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '0.75rem' }}>
                       Bitácora de movimientos y trazabilidad administrativa
                     </h4>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       {auditLog.slice(0, 3).map((log, idx) => (
-                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', padding: '0.5rem', backgroundColor: '#f9fafb', borderRadius: '4px' }}>
+                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', padding: '0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
                           <span><strong>{log.fecha}:</strong> {log.accion}</span>
-                          <span style={{ color: '#6b7280' }}>{log.usuario}</span>
+                          <span style={{ color: 'var(--text-muted)' }}>{log.usuario}</span>
                         </div>
                       ))}
                     </div>
@@ -1268,10 +1270,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
                     <div>
-                      <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: 0 }}>
+                      <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--header-title-color)', margin: 0 }}>
                         Portal de coordinación
                       </h2>
-                      <p style={{ color: '#6b7280', fontSize: '0.875rem', marginTop: '2px' }}>
+                      <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>
                         Planeación académica, supervisión curricular y control de cupos institucionales
                       </p>
                     </div>
@@ -1281,7 +1283,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       <select
                         value={coordPeriodo}
                         onChange={(e) => setCoordPeriodo(e.target.value)}
-                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
+                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
                       >
                         <option value="2026-2">Semestre 2026-2 (Vigente)</option>
                         <option value="2026-1">Semestre 2026-1</option>
@@ -1290,7 +1292,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       <select
                         value={coordIdioma}
                         onChange={(e) => setCoordIdioma(e.target.value)}
-                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
+                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
                       >
                         <option value="TODOS">Todos los idiomas</option>
                         <option value="Inglés">Inglés</option>
@@ -1302,7 +1304,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       <select
                         value={coordModalidad}
                         onChange={(e) => setCoordModalidad(e.target.value)}
-                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid #d1d5db', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#242424' }}
+                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
                       >
                         <option value="TODAS">Todas las modalidades</option>
                         <option value="Regular">Regular</option>
@@ -1314,12 +1316,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
                   {/* Resumen Principal de Coordinación */}
                   <div style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e5e7eb',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '1rem' }}>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '1rem' }}>
                       Resumen ejecutivo de coordinación
                     </h3>
 
@@ -1328,31 +1330,31 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
                       gap: '1rem'
                     }}>
-                      <div style={{ borderRight: '1px solid #f3f4f6', paddingRight: '1rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Cursos activos</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>8</div>
+                      <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '1rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Cursos activos</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>8</div>
                       </div>
 
-                      <div style={{ borderRight: '1px solid #f3f4f6', paddingRight: '1rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Docentes asignados</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>5</div>
+                      <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '1rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Docentes asignados</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>5</div>
                       </div>
 
-                      <div style={{ borderRight: '1px solid #f3f4f6', paddingRight: '1rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Alumnos inscritos</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>147</div>
+                      <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '1rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Alumnos inscritos</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>147</div>
                       </div>
 
                       <div>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem' }}>Ocupación de grupos</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-oro)', marginTop: '0.25rem' }}>82%</div>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Ocupación de grupos</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.25rem' }}>82%</div>
                       </div>
                     </div>
                   </div>
 
                   {/* Indicadores Adicionales de Coordinación (Lámina 9) */}
                   <div>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '0.75rem' }}>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '0.75rem' }}>
                       Indicadores de seguimiento institucional
                     </h3>
                     <div style={{
@@ -1360,33 +1362,33 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
                       gap: '1rem'
                     }}>
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Grupos próximos a llenarse</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>3</div>
+                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Grupos próximos a llenarse</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>3</div>
                       </div>
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Grupos sin docente asignado</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>1</div>
+                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Grupos sin docente asignado</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>1</div>
                       </div>
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Evaluaciones pendientes</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>7</div>
+                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Evaluaciones pendientes</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>7</div>
                       </div>
-                      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: '#4b5563', fontSize: '0.85rem', fontWeight: 600 }}>Constancias pendientes</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.25rem' }}>12</div>
+                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Constancias pendientes</div>
+                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>12</div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Ocupación por Idioma (Barras en guinda #59152F) */}
+                  {/* Ocupación por Idioma (Barras en guinda) */}
                   <div style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e5e7eb',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: '8px',
                     padding: '1.5rem'
                   }}>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#374151', marginBottom: '1.25rem' }}>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '1.25rem' }}>
                       Ocupación por idioma
                     </h3>
 
@@ -1399,14 +1401,14 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       ].map((item) => (
                         <div key={item.idioma}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.35rem' }}>
-                            <span style={{ fontWeight: 600 }}>{item.idioma}</span>
-                            <span style={{ fontWeight: 700, color: 'var(--ipn-guinda)' }}>{item.porcentaje}%</span>
+                            <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{item.idioma}</span>
+                            <span style={{ fontWeight: 700, color: 'var(--header-sub-guinda)' }}>{item.porcentaje}%</span>
                           </div>
-                          <div style={{ width: '100%', height: '8px', backgroundColor: '#f3f4f6', borderRadius: '4px', overflow: 'hidden' }}>
+                          <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--border-color)', borderRadius: '4px', overflow: 'hidden' }}>
                             <div style={{
                               width: `${item.porcentaje}%`,
                               height: '100%',
-                              backgroundColor: 'var(--ipn-guinda)',
+                              backgroundColor: 'var(--header-sub-guinda)',
                               borderRadius: '4px'
                             }} />
                           </div>
@@ -1419,13 +1421,13 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
               {/* VISTAS DE OTRAS SUB-PESTAÑAS */}
               {((selectedRole === 'ALUMNO' && activeMenuAlumno === 'calificaciones') || (selectedRole === 'DOCENTE' && activeMenuDocente === 'evaluaciones')) && (
-                <div style={{ backgroundColor: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                <div style={{ backgroundColor: 'var(--bg-card)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                     <div>
-                      <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--ipn-guinda)', margin: 0 }}>
+                      <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--header-title-color)', margin: 0 }}>
                         Registro Oficial de Calificaciones
                       </h3>
-                      <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: '2px 0 0 0' }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '2px 0 0 0' }}>
                         Periodo Escolar 2026-2 · Evaluación Ordinaria CELEX UPIICSA
                       </p>
                     </div>
@@ -1436,7 +1438,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
                     <thead>
-                      <tr style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb', textAlign: 'left', color: '#4b5563' }}>
+                      <tr style={{ backgroundColor: 'var(--bg-alt)', borderBottom: '1px solid var(--border-color)', textAlign: 'left', color: 'var(--text-secondary)' }}>
                         <th style={{ padding: '8px 12px' }}>Grupo</th>
                         <th style={{ padding: '8px 12px' }}>Materia / Idioma</th>
                         <th style={{ padding: '8px 12px', textAlign: 'center' }}>1er Ord (35%)</th>
@@ -1446,21 +1448,21 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
                         <td style={{ padding: '8px 12px', fontWeight: 600 }}>ING-B3-01</td>
                         <td style={{ padding: '8px 12px' }}>Inglés Básico 3</td>
                         <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>9</td>
                         <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>10</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: '#9ca3af' }}>-</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: 'var(--ipn-guinda)' }}>9.5</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: 'var(--text-muted)' }}>-</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: 'var(--header-sub-guinda)' }}>9.5</td>
                       </tr>
-                      <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
                         <td style={{ padding: '8px 12px', fontWeight: 600 }}>FRA-B1-02</td>
                         <td style={{ padding: '8px 12px' }}>Francés Básico 1</td>
                         <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>8</td>
                         <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>9</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: '#9ca3af' }}>-</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: 'var(--ipn-guinda)' }}>8.5</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', color: 'var(--text-muted)' }}>-</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: 'var(--header-sub-guinda)' }}>8.5</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1469,18 +1471,18 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
               {/* Constancias */}
               {(activeMenuAlumno === 'constancias' || activeMenuAdmin === 'constancias') && (
-                <div style={{ backgroundColor: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.5rem' }}>
+                <div style={{ backgroundColor: 'var(--bg-card)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '0.5rem' }}>
                     Emisión de Constancias y Certificados de Nivel
                   </h3>
-                  <p style={{ fontSize: '0.85rem', color: '#6b7280', marginBottom: '1.25rem' }}>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
                     Documentos con validez oficial para titulación en licenciaturas e ingenierías de la UPIICSA.
                   </p>
-                  <div style={{ padding: '1.25rem', backgroundColor: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
+                  <div style={{ padding: '1.25rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
-                        <div style={{ fontWeight: 700, color: '#111827' }}>Constancia de Acreditación de Idioma Inglés B2</div>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '2px' }}>Folio Oficial: IPN-UPIICSA-CELEX-2025-0419 · Verificación QR activa</div>
+                        <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>Constancia de Acreditación de Idioma Inglés B2</div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>Folio Oficial: IPN-UPIICSA-CELEX-2025-0419 · Verificación QR activa</div>
                       </div>
                       <button onClick={() => showFeedback('Descargando constancia digital oficial en PDF...')} className="btn btn-primary btn-sm">
                         Descargar PDF
@@ -1499,21 +1501,21 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
           <div className="modal-overlay" onClick={() => { setSelectedExpedienteReq(null); setShowCorrectionInput(false); }}>
             <div
               className="modal-content"
-              style={{ maxWidth: '640px', backgroundColor: '#ffffff', borderRadius: '10px', padding: '2rem' }}
+              style={{ maxWidth: '640px', backgroundColor: 'var(--bg-card)', borderRadius: '10px', padding: '2rem', border: '1px solid var(--border-color)', color: 'var(--text-main)' }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid #e5e7eb', paddingBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.85rem' }}>
                 <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ipn-oro-dark)', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--header-sub-oro)', textTransform: 'uppercase' }}>
                     Expediente Digital de Prerregistro
                   </div>
-                  <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--ipn-guinda)', margin: '2px 0 0 0' }}>
+                  <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--header-title-color)', margin: '2px 0 0 0' }}>
                     Folio: {selectedExpedienteReq.folio}
                   </h3>
                 </div>
                 <button
                   onClick={() => { setSelectedExpedienteReq(null); setShowCorrectionInput(false); }}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280' }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
                 >
                   <X size={20} />
                 </button>
@@ -1521,7 +1523,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
               {/* Datos del Solicitante */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.875rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: '#f9fafb', padding: '1rem', borderRadius: '6px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: 'var(--bg-alt)', padding: '1rem', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
                   <div><strong>Aspirante:</strong> {selectedExpedienteReq.aspiranteNombre}</div>
                   <div><strong>Identificador:</strong> {selectedExpedienteReq.identificador}</div>
                   <div><strong>Correo:</strong> {selectedExpedienteReq.correo}</div>
@@ -1531,19 +1533,19 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 </div>
 
                 {/* Datos del Curso */}
-                <div style={{ padding: '0.75rem 1rem', border: '1px solid #e5e7eb', borderRadius: '6px' }}>
-                  <div style={{ fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>Curso Solicitado</div>
+                <div style={{ padding: '0.75rem 1rem', border: '1px solid var(--border-color)', borderRadius: '6px', backgroundColor: 'var(--bg-card)' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>Curso Solicitado</div>
                   <div><strong>Idioma y Nivel:</strong> {selectedExpedienteReq.idioma} - {selectedExpedienteReq.nivel}</div>
                   <div><strong>Modalidad y Turno:</strong> {selectedExpedienteReq.modalidad} · {selectedExpedienteReq.horarioDeseado}</div>
                 </div>
 
                 {/* Datos del Pago Bancario */}
-                <div style={{ padding: '0.75rem 1rem', border: '1px solid #e5e7eb', borderRadius: '6px' }}>
-                  <div style={{ fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>Comprobante Bancario BBVA</div>
+                <div style={{ padding: '0.75rem 1rem', border: '1px solid var(--border-color)', borderRadius: '6px', backgroundColor: 'var(--bg-card)' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>Comprobante Bancario BBVA</div>
                   <div><strong>Convenio CIE IPN:</strong> 1849201 · Concepto: CELEX UPIICSA</div>
                   <div><strong>Referencia de Depósito:</strong> {selectedExpedienteReq.numeroReferenciaPago || 'BBVA-0842-DEP-99'}</div>
                   <div><strong>Monto Abonado:</strong> ${selectedExpedienteReq.montoPago || 850}.00 MXN</div>
-                  <div style={{ marginTop: '0.5rem', color: '#18794E', fontSize: '0.8rem', fontWeight: 600 }}>
+                  <div style={{ marginTop: '0.5rem', color: 'var(--color-success)', fontSize: '0.8rem', fontWeight: 600 }}>
                     [✓ Archivo adjunto: comprobante_deposito_bbva.pdf verificado]
                   </div>
                 </div>
@@ -1551,20 +1553,20 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 {/* Campo para observación de corrección */}
                 {showCorrectionInput && (
                   <div style={{ marginTop: '0.5rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#b45309', marginBottom: '0.35rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-warning)', marginBottom: '0.35rem' }}>
                       Indica el motivo de la observación para el aspirante:
                     </label>
                     <textarea
                       value={motivoCorreccion}
                       onChange={(e) => setMotivoCorreccion(e.target.value)}
                       placeholder="Ejemplo: Comprobante ilegible, monto no coincide con la cuota oficial..."
-                      style={{ width: '100%', minHeight: '70px', padding: '8px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#242424' }}
+                      style={{ width: '100%', minHeight: '70px', padding: '8px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
                     />
                   </div>
                 )}
 
                 {/* Acciones del Expediente */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '1rem', borderTop: '1px solid #e5e7eb', paddingTop: '1rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
                   {showCorrectionInput ? (
                     <>
                       <button
@@ -1575,7 +1577,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       </button>
                       <button
                         onClick={() => handleRequestCorrection(selectedExpedienteReq.id, motivoCorreccion)}
-                        style={{ backgroundColor: '#b45309', color: '#ffffff', border: 'none', padding: '0.5rem 1rem', borderRadius: '4px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
+                        style={{ backgroundColor: 'var(--color-warning)', color: '#ffffff', border: 'none', padding: '0.5rem 1rem', borderRadius: '4px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
                       >
                         Enviar observación
                       </button>
@@ -1584,7 +1586,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     <>
                       <button
                         onClick={() => setShowCorrectionInput(true)}
-                        style={{ backgroundColor: '#ffffff', color: '#b45309', border: '1px solid #fde68a', padding: '0.5rem 1rem', borderRadius: '4px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
+                        style={{ backgroundColor: 'var(--bg-alt)', color: 'var(--color-warning)', border: '1px solid var(--color-warning)', padding: '0.5rem 1rem', borderRadius: '4px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
                       >
                         Solicitar corrección
                       </button>

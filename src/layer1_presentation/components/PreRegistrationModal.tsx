@@ -245,17 +245,17 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
           fontSize: '0.8rem',
           fontWeight: 700
         }}>
-          <div style={{ color: step >= 1 ? 'var(--ipn-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ color: step >= 1 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: step >= 1 ? 'var(--ipn-guinda)' : 'var(--border-color)', color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem' }}>1</span>
             <span>Aspirante</span>
           </div>
 
-          <div style={{ color: step >= 2 ? 'var(--ipn-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ color: step >= 2 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: step >= 2 ? 'var(--ipn-guinda)' : 'var(--border-color)', color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem' }}>2</span>
             <span>Curso & Idioma</span>
           </div>
 
-          <div style={{ color: step >= 3 ? 'var(--ipn-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ color: step >= 3 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: step >= 3 ? 'var(--ipn-guinda)' : 'var(--border-color)', color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem' }}>3</span>
             <span>Pago & Voucher</span>
           </div>
@@ -451,7 +451,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                         style={{
                           padding: '1rem',
                           borderRadius: 'var(--radius-md)',
-                          border: isSelected ? '2px solid var(--ipn-guinda)' : '1px solid var(--border-color)',
+                          border: isSelected ? '2px solid var(--nav-active-color)' : '1px solid var(--border-color)',
                           backgroundColor: isSelected ? 'var(--ipn-guinda-glow)' : 'var(--bg-card)',
                           cursor: isFull ? 'not-allowed' : 'pointer',
                           opacity: isFull ? 0.6 : 1,
@@ -510,7 +510,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 }}>
                   <div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Cuota a depositar ({tipoAspirante === 'INTERNO_IPN' ? 'Alumno IPN' : 'Público Externo'}):</div>
-                    <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--header-sub-guinda)' }}>
                       ${costoFinal}.00 MXN
                     </div>
                   </div>
@@ -544,7 +544,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 border: '1px solid var(--ipn-oro)',
                 borderRadius: 'var(--radius-md)'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: 'var(--ipn-oro-dark)', marginBottom: '0.4rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: 'var(--header-sub-oro)', marginBottom: '0.4rem' }}>
                   <Landmark size={18} />
                   <span>Depósito Bancario Obligatorio (BBVA México)</span>
                 </div>
@@ -584,7 +584,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                   backgroundColor: 'var(--bg-alt)'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-                    <Upload size={22} color="var(--ipn-guinda)" />
+                    <Upload size={22} color="var(--portal-icon-color)" />
                     <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{voucherFileName}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>

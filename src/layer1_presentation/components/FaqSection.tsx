@@ -190,13 +190,13 @@ export const FaqSection: React.FC = () => {
             border: '1px solid var(--border-color)',
             fontSize: '0.8rem',
             fontWeight: 700,
-            color: 'var(--ipn-guinda)',
+            color: 'var(--header-sub-guinda)',
             marginBottom: '0.75rem'
           }}>
             <HelpCircle size={15} />
             <span>Servicios de Apoyo al Estudiante</span>
           </div>
-          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--ipn-guinda)', letterSpacing: '-0.02em' }}>
+          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-title-color)', letterSpacing: '-0.02em' }}>
             Preguntas Frecuentes (FAQ)
           </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.98rem', marginTop: '0.5rem' }}>
@@ -235,11 +235,11 @@ export const FaqSection: React.FC = () => {
                     fontSize: '0.98rem'
                   }}
                 >
-                  <span style={{ paddingRight: '1rem', color: isOpen ? 'var(--ipn-guinda)' : 'var(--text-main)' }}>
+                  <span style={{ paddingRight: '1rem', color: isOpen ? 'var(--nav-active-color)' : 'var(--text-main)' }}>
                     {faq.pregunta}
                   </span>
                   {isOpen ? (
-                    <ChevronUp size={18} color="var(--ipn-guinda)" style={{ flexShrink: 0 }} />
+                    <ChevronUp size={18} color="var(--nav-active-color)" style={{ flexShrink: 0 }} />
                   ) : (
                     <ChevronDown size={18} color="var(--text-muted)" style={{ flexShrink: 0 }} />
                   )}

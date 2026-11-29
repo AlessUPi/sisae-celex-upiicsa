@@ -163,7 +163,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               fontSize: '0.78rem',
               fontWeight: 800,
               letterSpacing: '0.06em',
-              color: 'var(--ipn-guinda-dark)',
+              color: 'var(--header-sub-guinda)',
               textTransform: 'uppercase'
             }}>
               Instituto Politécnico Nacional
@@ -172,7 +172,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               fontSize: '0.98rem',
               fontWeight: 900,
               letterSpacing: '-0.01em',
-              color: 'var(--ipn-guinda)',
+              color: 'var(--header-title-color)',
               textTransform: 'uppercase',
               lineHeight: 1.25,
               marginTop: '1px'
@@ -188,11 +188,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               fontSize: '0.8rem',
               color: 'var(--text-secondary)'
             }}>
-              <span style={{ fontWeight: 800, color: 'var(--ipn-guinda)' }}>SISAE</span>
+              <span style={{ fontWeight: 800, color: 'var(--header-sub-guinda)' }}>SISAE</span>
               <span>•</span>
-              <span style={{ fontWeight: 700, color: 'var(--ipn-oro-dark)' }}>Sistema de Administración Escolar</span>
+              <span style={{ fontWeight: 700, color: 'var(--header-sub-oro)' }}>Sistema de Administración Escolar</span>
               <span>•</span>
-              <span style={{ fontWeight: 700, color: 'var(--ipn-guinda)' }}>Módulo CELEX UPIICSA</span>
+              <span style={{ fontWeight: 700, color: 'var(--header-sub-guinda)' }}>Módulo CELEX UPIICSA</span>
             </div>
           </div>
 
@@ -253,9 +253,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               borderRadius: '4px',
               fontSize: '0.9rem',
               fontWeight: activeTab === 'inicio' && activeSection === 'inicio' ? 700 : 500,
-              color: activeTab === 'inicio' && activeSection === 'inicio' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              color: activeTab === 'inicio' && activeSection === 'inicio' ? 'var(--nav-active-color)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'inicio' && activeSection === 'inicio' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+              borderBottom: activeTab === 'inicio' && activeSection === 'inicio' ? '2px solid var(--nav-active-color)' : '2px solid transparent'
             }}
           >
             Inicio
@@ -275,9 +275,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               borderRadius: '4px',
               fontSize: '0.9rem',
               fontWeight: activeTab === 'inicio' && activeSection === 'oferta' ? 700 : 500,
-              color: activeTab === 'inicio' && activeSection === 'oferta' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              color: activeTab === 'inicio' && activeSection === 'oferta' ? 'var(--nav-active-color)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'inicio' && activeSection === 'oferta' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+              borderBottom: activeTab === 'inicio' && activeSection === 'oferta' ? '2px solid var(--nav-active-color)' : '2px solid transparent'
             }}
           >
             Oferta académica
@@ -297,9 +297,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               borderRadius: '4px',
               fontSize: '0.9rem',
               fontWeight: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? 700 : 500,
-              color: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              color: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? 'var(--nav-active-color)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+              borderBottom: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? '2px solid var(--nav-active-color)' : '2px solid transparent'
             }}
           >
             Convocatorias
@@ -314,9 +314,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               borderRadius: '4px',
               fontSize: '0.9rem',
               fontWeight: activeTab === 'calendario' ? 700 : 500,
-              color: activeTab === 'calendario' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              color: activeTab === 'calendario' ? 'var(--nav-active-color)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'calendario' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+              borderBottom: activeTab === 'calendario' ? '2px solid var(--nav-active-color)' : '2px solid transparent'
             }}
           >
             Calendario
@@ -336,9 +336,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               borderRadius: '4px',
               fontSize: '0.9rem',
               fontWeight: activeTab === 'inicio' && activeSection === 'servicios' ? 700 : 500,
-              color: activeTab === 'inicio' && activeSection === 'servicios' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              color: activeTab === 'inicio' && activeSection === 'servicios' ? 'var(--nav-active-color)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'inicio' && activeSection === 'servicios' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+              borderBottom: activeTab === 'inicio' && activeSection === 'servicios' ? '2px solid var(--nav-active-color)' : '2px solid transparent'
             }}
           >
             Servicios
@@ -355,9 +355,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               borderRadius: '4px',
               fontSize: '0.9rem',
               fontWeight: activeTab === 'inicio' && activeSection === 'contacto' ? 700 : 500,
-              color: activeTab === 'inicio' && activeSection === 'contacto' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
+              color: activeTab === 'inicio' && activeSection === 'contacto' ? 'var(--nav-active-color)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'inicio' && activeSection === 'contacto' ? '2px solid var(--ipn-guinda)' : '2px solid transparent'
+              borderBottom: activeTab === 'inicio' && activeSection === 'contacto' ? '2px solid var(--nav-active-color)' : '2px solid transparent'
             }}
           >
             Contacto
@@ -373,7 +373,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               borderRadius: '4px',
               fontSize: '0.85rem',
               fontWeight: 600,
-              color: 'var(--ipn-oro-dark)',
+              color: 'var(--nav-saes-color)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',

@@ -154,7 +154,7 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
               backgroundColor: 'var(--bg-card)'
             }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>CUOTA ALUMNOS / EGRESADOS IPN</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginTop: '0.2rem' }}>
+              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.2rem' }}>
                 ${activity.costoInterno}.00 MXN
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
@@ -186,7 +186,7 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
             padding: '1rem 1.25rem',
             marginBottom: '1.5rem'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: 'var(--ipn-oro-dark)', marginBottom: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: 'var(--header-sub-oro)', marginBottom: '0.5rem' }}>
               <Landmark size={18} />
               <span>Instrucciones Bancarias Oficiales para el Pago</span>
             </div>

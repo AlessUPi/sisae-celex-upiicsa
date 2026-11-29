@@ -34,7 +34,15 @@ import type {
 } from './types';
 
 export default function App() {
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('sisae_theme');
+      if (saved) return saved === 'dark';
+      return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    } catch {
+      return false;
+    }
+  });
   const [session, setSession] = useState<AuthSession>(authService.getSession());
   const [activeTab, setActiveTab] = useState<string>('inicio');
 
@@ -107,12 +115,24 @@ export default function App() {
     };
   }, []);
 
-  // Efecto para clase del body en Modo Oscuro
+  // Sincronización de clase en <html> y <body> para Modo Oscuro sin parpadeos
   useEffect(() => {
     if (darkMode) {
+      document.documentElement.classList.add('dark-theme');
       document.body.classList.add('dark-theme');
+      try {
+        localStorage.setItem('sisae_theme', 'dark');
+      } catch {
+        // Ignorar restricciones en sandbox
+      }
     } else {
+      document.documentElement.classList.remove('dark-theme');
       document.body.classList.remove('dark-theme');
+      try {
+        localStorage.setItem('sisae_theme', 'light');
+      } catch {
+        // Ignorar restricciones en sandbox
+      }
     }
   }, [darkMode]);
 

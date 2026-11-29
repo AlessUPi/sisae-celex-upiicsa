@@ -57,7 +57,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
               <BookOpen size={22} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--header-title-color)' }}>
                 Manual de Usuario y Guía de Operación
               </h3>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
@@ -118,7 +118,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   Paso 1: Consulta del Catálogo de Idiomas
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -132,7 +132,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   Paso 2: Pre-Registro Digital y Carga de Depósito
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -146,7 +146,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   Paso 3: Validación y Descarga de Cédula QR
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -160,7 +160,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   Paso 4: Consulta de Calificaciones y Constancia de Titulación
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -178,7 +178,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   1. Acceso y Consulta de Grupos
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -192,7 +192,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   2. Pase de Lista y Asistencia
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -206,7 +206,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   3. Captura y Cierre de Calificaciones
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -224,7 +224,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   1. Bandeja de Solicitudes y Cotejo Bancario
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
@@ -238,7 +238,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 border: '1px solid var(--border-color)',
                 backgroundColor: 'var(--bg-alt)'
               }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
                   2. Control de Matrícula y Auditoría
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>

@@ -39,8 +39,8 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   const isNoSlots = availableSlots === 0;
   const isLastSlots = availableSlots > 0 && availableSlots <= 5;
 
-  const availabilityColor = isNoSlots ? '#b91c1c' : isLastSlots ? '#d97706' : '#18794E';
-  const availabilityBadgeBg = isNoSlots ? '#fef2f2' : isLastSlots ? '#fffbeb' : '#ecfdf5';
+  const availabilityColor = isNoSlots ? 'var(--color-danger)' : isLastSlots ? 'var(--color-warning)' : 'var(--color-success)';
+  const availabilityBadgeBg = isNoSlots ? 'var(--color-danger-bg)' : isLastSlots ? 'var(--color-warning-bg)' : 'var(--color-success-bg)';
   const availabilityText = isNoSlots ? 'Cupo agotado' : isLastSlots ? 'Últimos lugares' : 'Disponible';
 
   return (
@@ -175,24 +175,24 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           marginBottom: '1rem'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Calendar size={15} color="var(--ipn-guinda)" style={{ flexShrink: 0 }} />
+            <Calendar size={15} color="var(--portal-icon-color)" style={{ flexShrink: 0 }} />
             <span>{activity.dias.join(', ')}</span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Clock size={15} color="var(--ipn-guinda)" style={{ flexShrink: 0 }} />
+            <Clock size={15} color="var(--portal-icon-color)" style={{ flexShrink: 0 }} />
             <span>{activity.horaInicio} a {activity.horaFin} hrs</span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <MapPin size={15} color="var(--ipn-guinda)" style={{ flexShrink: 0 }} />
+            <MapPin size={15} color="var(--portal-icon-color)" style={{ flexShrink: 0 }} />
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {activity.salonOEspacio}
             </span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <User size={15} color="var(--ipn-guinda)" style={{ flexShrink: 0 }} />
+            <User size={15} color="var(--portal-icon-color)" style={{ flexShrink: 0 }} />
             <span style={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {activity.profesorNombre || 'Instructor por asignar'}
             </span>
@@ -241,7 +241,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             style={{
               height: '8px',
               borderRadius: '4px',
-              backgroundColor: '#e2e8f0',
+              backgroundColor: 'var(--border-color)',
               overflow: 'hidden',
               display: 'flex',
               width: '100%',

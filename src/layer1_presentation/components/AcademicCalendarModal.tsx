@@ -119,7 +119,7 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({ is
               <Calendar size={22} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)' }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--header-title-color)' }}>
                 Calendario Escolar Oficial CELEX
               </h3>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
@@ -176,7 +176,7 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({ is
                   textAlign: 'center',
                   fontSize: '0.8rem',
                   fontWeight: 700,
-                  color: 'var(--ipn-guinda)',
+                  color: 'var(--header-sub-guinda)',
                   border: '1px solid var(--border-color)'
                 }}>
                   {evt.periodo}

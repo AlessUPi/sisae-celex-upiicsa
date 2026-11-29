@@ -167,8 +167,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               border: 'none',
               cursor: 'pointer',
               backgroundColor: tab === 'LOGIN' ? 'var(--bg-card)' : 'transparent',
-              color: tab === 'LOGIN' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
-              borderBottom: tab === 'LOGIN' ? '3px solid var(--ipn-guinda)' : 'none',
+              color: tab === 'LOGIN' ? 'var(--nav-active-color)' : 'var(--text-secondary)',
+              borderBottom: tab === 'LOGIN' ? '3px solid var(--nav-active-color)' : 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -188,8 +188,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               border: 'none',
               cursor: 'pointer',
               backgroundColor: tab === 'REGISTER' ? 'var(--bg-card)' : 'transparent',
-              color: tab === 'REGISTER' ? 'var(--ipn-guinda)' : 'var(--text-secondary)',
-              borderBottom: tab === 'REGISTER' ? '3px solid var(--ipn-guinda)' : 'none',
+              color: tab === 'REGISTER' ? 'var(--nav-active-color)' : 'var(--text-secondary)',
+              borderBottom: tab === 'REGISTER' ? '3px solid var(--nav-active-color)' : 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -246,9 +246,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.5rem',
-                    backgroundColor: detectedRole === 'ALUMNO' ? '#eff6ff' : detectedRole === 'DOCENTE' ? '#fdf2f8' : detectedRole === 'ADMINISTRATIVO' ? '#ecfdf5' : '#fef3c7',
-                    color: detectedRole === 'ALUMNO' ? '#1e40af' : detectedRole === 'DOCENTE' ? '#9d174d' : detectedRole === 'ADMINISTRATIVO' ? '#065f46' : '#92400e',
-                    border: `1px solid ${detectedRole === 'ALUMNO' ? '#bfdbfe' : detectedRole === 'DOCENTE' ? '#fbcfe8' : detectedRole === 'ADMINISTRATIVO' ? '#a7f3d0' : '#fde68a'}`
+                    backgroundColor: detectedRole === 'ALUMNO' ? 'var(--color-info-bg)' : detectedRole === 'DOCENTE' ? 'var(--portal-icon-bg)' : detectedRole === 'ADMINISTRATIVO' ? 'var(--color-success-bg)' : 'var(--color-warning-bg)',
+                    color: detectedRole === 'ALUMNO' ? 'var(--color-info)' : detectedRole === 'DOCENTE' ? 'var(--nav-active-color)' : detectedRole === 'ADMINISTRATIVO' ? 'var(--color-success)' : 'var(--color-warning)',
+                    border: `1px solid ${detectedRole === 'ALUMNO' ? 'var(--color-info)' : detectedRole === 'DOCENTE' ? 'var(--nav-active-color)' : detectedRole === 'ADMINISTRATIVO' ? 'var(--color-success)' : 'var(--color-warning)'}`
                   }}>
                     <span>Detección de Rol Institucional:</span>
                     <span>
@@ -269,7 +269,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => alert('Para restablecer tu acceso institucional, envía un correo a soporte: udi.upiicsa@ipn.mx adjuntando tu credencial del IPN o INE.')}
-                    style={{ background: 'none', border: 'none', color: 'var(--ipn-guinda)', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                    style={{ background: 'none', border: 'none', color: 'var(--nav-active-color)', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', padding: 0 }}
                   >
                     ¿Olvidaste tu contraseña?
                   </button>
@@ -299,7 +299,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 marginTop: '0.25rem'
               }}>
                 Al ingresar, aceptas el tratamiento de tus datos conforme al{' '}
-                <span style={{ color: 'var(--ipn-guinda)', fontWeight: 700 }}>Aviso de Privacidad Integral del IPN</span>.
+                <span style={{ color: 'var(--nav-active-color)', fontWeight: 700 }}>Aviso de Privacidad Integral del IPN</span>.
               </div>
 
               {/* Botones de Prueba Rápida Institucional */}
