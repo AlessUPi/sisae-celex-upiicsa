@@ -321,13 +321,13 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
           
           {/* 1. ENCABEZADO GUINDA INSTITUCIONAL */}
           <div style={{
-            background: 'linear-gradient(90deg, #6c1d45 0%, #891f53 100%)',
+            backgroundColor: '#59152F',
             color: '#ffffff',
             padding: '0.85rem 1.75rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '1px solid rgba(255,255,255,0.1)'
+            borderBottom: '1px solid #3d0c1f'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
               <div style={{
@@ -934,6 +934,31 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               overflowY: 'auto'
             }}>
               
+              {/* Migas de pan (Breadcrumbs) para orientación institucional */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                fontSize: '0.8rem',
+                color: '#71717a',
+                marginBottom: '1.25rem',
+                paddingBottom: '0.65rem',
+                borderBottom: '1px solid #27272a'
+              }}>
+                <span style={{ color: '#a1a1aa' }}>Inicio</span>
+                <span>/</span>
+                <span style={{ color: '#d4d4d8' }}>
+                  {selectedRole === 'ALUMNO' && 'Portal del Alumno'}
+                  {selectedRole === 'DOCENTE' && 'Portal Docente'}
+                  {selectedRole === 'ADMINISTRATIVO' && 'Portal Administrativo'}
+                  {selectedRole === 'COORDINADOR' && 'Portal de Coordinación'}
+                </span>
+                <span>/</span>
+                <span style={{ color: '#b58849', fontWeight: 700, textTransform: 'capitalize' }}>
+                  {selectedRole === 'ALUMNO' ? activeMenuAlumno : selectedRole === 'DOCENTE' ? activeMenuDocente : selectedRole === 'ADMINISTRATIVO' ? activeMenuAdmin : activeMenuCoord}
+                </span>
+              </div>
+
               {/* Encabezado del Portal Activo */}
               <div style={{ marginBottom: '1.75rem' }}>
                 <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 0.35rem 0', color: '#ffffff' }}>

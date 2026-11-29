@@ -1,14 +1,26 @@
 import React from 'react';
-import { MapPin, Phone, Mail, ShieldCheck } from 'lucide-react';
+import { MapPin, Phone, Mail, ShieldCheck, FileText, BookOpen, Calendar, Layers } from 'lucide-react';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
-export const Footer: React.FC = () => {
+interface FooterProps {
+  onOpenPrivacy?: () => void;
+  onOpenManual?: () => void;
+  onOpenCalendar?: () => void;
+  onOpenLayerInspector?: () => void;
+}
+
+export const Footer: React.FC<FooterProps> = ({
+  onOpenPrivacy,
+  onOpenManual,
+  onOpenCalendar,
+  onOpenLayerInspector
+}) => {
   return (
     <footer className="no-print" style={{
-      backgroundColor: '#0f172a',
-      color: '#f8fafc',
-      borderTop: '1px solid #1e293b',
+      backgroundColor: '#181b22',
+      color: '#f4f5f7',
+      borderTop: '1px solid #2d3748',
       paddingTop: '3.5rem',
       paddingBottom: '2rem',
       marginTop: 'auto'
@@ -29,46 +41,46 @@ export const Footer: React.FC = () => {
                 gap: '0.5rem',
                 backgroundColor: '#ffffff',
                 padding: '4px 8px',
-                borderRadius: '8px',
+                borderRadius: '6px',
                 flexShrink: 0,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+                boxShadow: '0 1px 4px rgba(0,0,0,0.2)'
               }}>
                 <img 
                   src={logoIpn} 
                   alt="IPN" 
                   title="Instituto Politécnico Nacional"
-                  style={{ height: '38px', width: 'auto', objectFit: 'contain' }} 
+                  style={{ height: '36px', width: 'auto', objectFit: 'contain' }} 
                 />
-                <div style={{ width: '1px', height: '24px', backgroundColor: '#e2e8f0' }} />
+                <div style={{ width: '1px', height: '22px', backgroundColor: '#e2e8f0' }} />
                 <img 
                   src={logoUpiicsa} 
                   alt="UPIICSA" 
                   title="UPIICSA"
-                  style={{ height: '38px', width: 'auto', objectFit: 'contain' }} 
+                  style={{ height: '36px', width: 'auto', objectFit: 'contain' }} 
                 />
               </div>
               <div>
-                <div style={{ fontWeight: 800, fontSize: '1.25rem', color: '#ffffff' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.2rem', color: '#ffffff' }}>
                   SISAE <span style={{ color: 'var(--ipn-oro)' }}>CELEX</span>
                 </div>
                 <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                  UPIICSA • Instituto Politécnico Nacional
+                  UPIICSA · Instituto Politécnico Nacional
                 </div>
               </div>
             </div>
 
             <p style={{ fontSize: '0.85rem', color: '#cbd5e1', lineHeight: 1.6, marginBottom: '1.25rem' }}>
               Sistema de Administración Escolar (SISAE) – Módulo CELEX. 
-              Plataforma integral para la consulta de oferta académica de lenguas extranjeras, pre-registro digital, validación estructurada de pagos y asignación de grupos.
+              Plataforma institucional para la consulta de oferta académica de lenguas extranjeras, prerregistro digital, validación de pagos y gestión escolar por roles.
             </p>
 
             <div style={{
               display: 'inline-block',
-              padding: '0.4rem 0.8rem',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'rgba(108, 29, 69, 0.4)',
-              border: '1px solid rgba(108, 29, 69, 0.7)',
-              fontSize: '0.8rem',
+              padding: '0.35rem 0.75rem',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'rgba(89, 21, 47, 0.4)',
+              border: '1px solid rgba(89, 21, 47, 0.7)',
+              fontSize: '0.78rem',
               fontWeight: 700,
               color: '#f9d976'
             }}>
@@ -76,30 +88,61 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Columna 2: Cursos y Horarios */}
+          {/* Columna 2: Oferta Curricular y Servicios de Apoyo */}
           <div>
-            <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', marginBottom: '1.25rem' }}>
-              Oferta de Lenguas Extranjeras
+            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', marginBottom: '1.25rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Servicios Escolares y Enlaces
             </h4>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.85rem', color: '#94a3b8' }}>
-              <li>🇬🇧 Inglés (Básico 1-5, Intermedio 1-5, Avanzado 1-5)</li>
-              <li>🇫🇷 Francés (Preparación DELF A1 a B2)</li>
-              <li>🇩🇪 Alemán (Técnico para Ingenierías Goethe A1-B1)</li>
-              <li>🇮🇹 Italiano (Preparación CILS A1-B2)</li>
-              <li>🎯 Taller de Preparación TOEFL ITP (Titulación IPN)</li>
-              <li>📋 Modalidades: Regular (Semanal), Intensiva y Sabatina</li>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.85rem', color: '#94a3b8' }}>
+              <li>• Inglés (Básico 1-5, Intermedio 1-5, Avanzado 1-5)</li>
+              <li>• Francés (Preparación DELF A1 a B2)</li>
+              <li>• Alemán (Técnico para Ingenierías Goethe)</li>
+              <li>• Italiano (Preparación CILS A1-B2)</li>
+              <li>• Taller de Preparación TOEFL ITP (Titulación IPN)</li>
+              {onOpenCalendar && (
+                <li>
+                  <button onClick={onOpenCalendar} style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 0, fontSize: '0.85rem', textAlign: 'left', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <Calendar size={14} color="var(--ipn-oro)" />
+                    <span>Calendario Escolar Oficial 2026-2</span>
+                  </button>
+                </li>
+              )}
+              {onOpenManual && (
+                <li>
+                  <button onClick={onOpenManual} style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 0, fontSize: '0.85rem', textAlign: 'left', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <BookOpen size={14} color="var(--ipn-oro)" />
+                    <span>Manual de Usuario y Operación</span>
+                  </button>
+                </li>
+              )}
+              {onOpenPrivacy && (
+                <li>
+                  <button onClick={onOpenPrivacy} style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 0, fontSize: '0.85rem', textAlign: 'left', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <FileText size={14} color="var(--ipn-oro)" />
+                    <span>Aviso de Privacidad Integral IPN</span>
+                  </button>
+                </li>
+              )}
+              {onOpenLayerInspector && (
+                <li>
+                  <button onClick={onOpenLayerInspector} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, fontSize: '0.8rem', textAlign: 'left', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <Layers size={13} />
+                    <span>Especificación Técnica UDI (3 Capas)</span>
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 
-          {/* Columna 3: Información de Contacto & Ubicación */}
+          {/* Columna 3: Información de Contacto & Directorio */}
           <div>
-            <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', marginBottom: '1.25rem' }}>
-              Contacto & Ubicación CELEX
+            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', marginBottom: '1.25rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Directorio y Ubicación CELEX
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.85rem', color: '#cbd5e1' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem' }}>
                 <MapPin size={18} color="var(--ipn-oro)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>Edificio CELEX - Av. Té 950, Col. Granjas México, Alcaldía Iztacalco, C.P. 08400, Ciudad de México.</span>
+                <span>Edificio CELEX · Av. Té No. 950, Col. Granjas México, Alcaldía Iztacalco, C.P. 08400, Ciudad de México.</span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -109,20 +152,20 @@ export const Footer: React.FC = () => {
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 <Mail size={18} color="var(--ipn-oro)" style={{ flexShrink: 0 }} />
-                <span>celex.upiicsa@ipn.mx • udi.upiicsa@ipn.mx</span>
+                <span>celex.upiicsa@ipn.mx · udi.upiicsa@ipn.mx</span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <ShieldCheck size={18} color="#10b981" style={{ flexShrink: 0 }} />
-                <span>Unidad de Informática (UDI) • Seguridad TLS 1.3</span>
+                <ShieldCheck size={18} color="#15803d" style={{ flexShrink: 0 }} />
+                <span>Unidad de Informática (UDI) · Seguridad de Datos TLS 1.3</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Créditos del Proyecto Académico */}
+        {/* Créditos y Copyright Institucional */}
         <div style={{
-          borderTop: '1px solid #1e293b',
+          borderTop: '1px solid #2d3748',
           paddingTop: '1.5rem',
           display: 'flex',
           flexWrap: 'wrap',
@@ -130,13 +173,13 @@ export const Footer: React.FC = () => {
           justifyContent: 'space-between',
           gap: '1rem',
           fontSize: '0.8rem',
-          color: '#64748b'
+          color: '#94a3b8'
         }}>
           <div>
-            © 2026 Instituto Politécnico Nacional • UPIICSA • Licenciatura en Ciencias de la Informática (8CM81)
+            © 2026 Instituto Politécnico Nacional · UPIICSA · Licenciatura en Ciencias de la Informática
           </div>
           <div>
-            Profesor: <strong>Romero Hernández Antonio</strong> • Equipo de Desarrollo SISAE-CELEX
+            Profesor Titular: <strong>Romero Hernández Antonio</strong> · Proyecto SISAE-CELEX
           </div>
         </div>
       </div>

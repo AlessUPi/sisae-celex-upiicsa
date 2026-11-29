@@ -12,6 +12,9 @@ import { ActivityDetailModal } from './layer1_presentation/components/ActivityDe
 import { PreRegistrationModal } from './layer1_presentation/components/PreRegistrationModal';
 import { EnrollmentReceiptModal } from './layer1_presentation/components/EnrollmentReceiptModal';
 import { LayerInspectorModal } from './layer1_presentation/components/LayerInspectorModal';
+import { AcademicCalendarModal } from './layer1_presentation/components/AcademicCalendarModal';
+import { UserManualModal } from './layer1_presentation/components/UserManualModal';
+import { PrivacyPolicyModal } from './layer1_presentation/components/PrivacyPolicyModal';
 import { AnnouncementsSection } from './layer1_presentation/components/AnnouncementsSection';
 import { WeeklyScheduleView } from './layer1_presentation/components/WeeklyScheduleView';
 
@@ -46,6 +49,9 @@ export default function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isPreRegisterModalOpen, setIsPreRegisterModalOpen] = useState(false);
   const [isLayerInspectorOpen, setIsLayerInspectorOpen] = useState(false);
+  const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
+  const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [selectedActivity, setSelectedActivity] = useState<CelexCourse | null>(null);
   const [receiptEnrollment, setReceiptEnrollment] = useState<Enrollment | null>(null);
 
@@ -162,46 +168,45 @@ export default function App() {
         setActiveTab={setActiveTab}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onOpenPreRegister={() => handleStartPreRegister()}
-        onOpenLayerInspector={() => setIsLayerInspectorOpen(true)}
+        onOpenCalendar={() => setIsCalendarModalOpen(true)}
         onLogout={handleLogout}
       />
 
-      {/* Banner Superior Destacado del Prototipo 4 Portales (Visible en Todas las Vistas) */}
-      {activeTab !== 'portales' && (
+      {/* Franja Institucional de Portales Diferenciados */}
+      {activeTab !== 'portales' && activeTab !== 'administrativo' && activeTab !== 'coordinador' && (
         <div style={{
-          background: 'linear-gradient(90deg, #581c87 0%, #7e22ce 50%, #c026d3 100%)',
+          backgroundColor: 'var(--ipn-guinda)',
           color: '#ffffff',
-          padding: '0.55rem 1.25rem',
+          padding: '0.45rem 1.25rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           flexWrap: 'wrap',
           gap: '0.85rem',
-          fontSize: '0.875rem',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
+          fontSize: '0.85rem',
+          borderBottom: '1px solid var(--ipn-guinda-dark)',
           zIndex: 40
         }}>
           <span>
-            📱 <strong>Nuevo:</strong> Prototipo Interactivo de los <strong>4 Portales Diferenciados</strong> (Alumno, Docente, Administrativo y Coordinador).
+            <strong>SISAE CELEX:</strong> Servicios escolares organizados en 4 portales (Alumno, Docente, Administrativo y Coordinación).
           </span>
           <button 
             onClick={() => setActiveTab('portales')}
             style={{
               backgroundColor: '#ffffff',
-              color: '#6b21a8',
+              color: 'var(--ipn-guinda)',
               border: 'none',
-              borderRadius: '20px',
-              padding: '3px 14px',
-              fontSize: '0.8rem',
-              fontWeight: 800,
+              borderRadius: '4px',
+              padding: '2px 10px',
+              fontSize: '0.78rem',
+              fontWeight: 700,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.2)'
+              gap: '4px'
             }}
           >
-            <span>Abrir Simulador Aquí</span>
+            <span>Ver Portales por Perfil</span>
             <span>→</span>
           </button>
         </div>
@@ -219,7 +224,15 @@ export default function App() {
             onEnrollDirectly={(act) => handleStartPreRegister(act)}
             onOpenPreRegister={() => handleStartPreRegister()}
             onOpenPortales={() => setActiveTab('portales')}
+            onSelectRolePortal={(role) => {
+              if (role === 'ADMINISTRATIVO') setActiveTab('administrativo');
+              else if (role === 'COORDINADOR') setActiveTab('coordinador');
+              else if (role === 'DOCENTE') setActiveTab('docente');
+              else setActiveTab('portales');
+            }}
             onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenCalendar={() => setIsCalendarModalOpen(true)}
+            onOpenManual={() => setIsManualModalOpen(true)}
             onQuickDemoStudent={handleQuickDemoStudent}
             onQuickDemoExterno={handleQuickDemoExterno}
             onQuickDemoAdmin={handleQuickDemoAdmin}
@@ -320,7 +333,30 @@ export default function App() {
       </main>
 
       {/* Pie de Página Institucional */}
-      <Footer />
+      <Footer
+        onOpenPrivacy={() => setIsPrivacyModalOpen(true)}
+        onOpenManual={() => setIsManualModalOpen(true)}
+        onOpenCalendar={() => setIsCalendarModalOpen(true)}
+        onOpenLayerInspector={() => setIsLayerInspectorOpen(true)}
+      />
+
+      {/* MODAL DE CALENDARIO ESCOLAR OFICIAL */}
+      <AcademicCalendarModal
+        isOpen={isCalendarModalOpen}
+        onClose={() => setIsCalendarModalOpen(false)}
+      />
+
+      {/* MODAL DE MANUAL DE USUARIO Y GUÍA DE TRÁMITES */}
+      <UserManualModal
+        isOpen={isManualModalOpen}
+        onClose={() => setIsManualModalOpen(false)}
+      />
+
+      {/* MODAL DE AVISO DE PRIVACIDAD INTEGRAL IPN */}
+      <PrivacyPolicyModal
+        isOpen={isPrivacyModalOpen}
+        onClose={() => setIsPrivacyModalOpen(false)}
+      />
 
       {/* MODAL DE AUTENTICACIÓN Y REGISTRO (UN SOLO PUNTO DE ENTRADA INTELIGENTE) */}
       <AuthModal

@@ -1,13 +1,14 @@
 import React from 'react';
 import { 
-  Compass, 
+  BookOpen, 
   Award, 
   CheckCircle2, 
-  Zap,
-  FileCheck2,
-  ShieldCheck,
-  Languages,
-  CreditCard
+  FileCheck2, 
+  ShieldCheck, 
+  Languages, 
+  CreditCard, 
+  User, 
+  Globe 
 } from 'lucide-react';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
@@ -37,24 +38,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   return (
     <div style={{
       position: 'relative',
-      overflow: 'hidden',
-      background: 'radial-gradient(ellipse at 80% 20%, rgba(197, 155, 39, 0.16) 0%, rgba(108, 29, 69, 0.25) 45%, var(--bg-card) 100%)',
+      backgroundColor: 'var(--bg-alt)',
       borderBottom: '1px solid var(--border-color)',
       paddingTop: '3.5rem',
       paddingBottom: '3.5rem'
     }}>
-      {/* Elementos decorativos de fondo */}
-      <div style={{
-        position: 'absolute',
-        top: '-10%',
-        right: '-5%',
-        width: '450px',
-        height: '450px',
-        borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(108,29,69,0.18) 0%, rgba(0,0,0,0) 70%)',
-        pointerEvents: 'none'
-      }} />
-
       <div className="container">
         <div style={{
           display: 'grid',
@@ -66,7 +54,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           <div>
             <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', width: '100%' }}>
               <span className="badge badge-guinda" style={{ fontSize: '0.8rem', padding: '0.35rem 0.8rem' }}>
-                <Languages size={14} /> Módulo CELEX • Semestre 2026-2
+                <Languages size={14} /> Módulo CELEX · Semestre 2026-2
               </span>
               <span className="badge badge-gold" style={{ fontSize: '0.8rem', padding: '0.35rem 0.8rem' }}>
                 <Award size={14} /> Requisito de Titulación IPN
@@ -77,68 +65,61 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             </div>
 
             <h1 style={{
-              fontSize: '2.5rem',
+              fontSize: '2.4rem',
               fontWeight: 800,
-              lineHeight: 1.15,
+              lineHeight: 1.2,
               marginBottom: '1.25rem',
-              letterSpacing: '-0.03em'
+              letterSpacing: '-0.03em',
+              color: 'var(--ipn-guinda)'
             }}>
               Sistema de Administración Escolar{' '}
-              <span style={{
-                background: 'linear-gradient(135deg, var(--ipn-guinda) 0%, var(--ipn-oro) 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent'
-              }}>
+              <span style={{ color: 'var(--ipn-oro)' }}>
                 (SISAE) – Módulo CELEX
               </span>
             </h1>
 
             <p style={{
-              fontSize: '1.08rem',
+              fontSize: '1.05rem',
               color: 'var(--text-secondary)',
               marginBottom: '1.75rem',
               lineHeight: 1.6
             }}>
-              Centralización digital para la gestión de los Cursos Extracurriculares de Lenguas Extranjeras en la UPIICSA. 
-              Consulta la oferta de <strong>Inglés, Francés, Alemán e Italiano</strong>, realiza tu pre-registro en línea, carga tu comprobante bancario BBVA y obtén tu asignación oficial con código QR verificable.
+              Plataforma institucional para la gestión integral de los Cursos Extracurriculares de Lenguas Extranjeras en la UPIICSA. 
+              Consulta la oferta académica de <strong>Inglés, Francés, Alemán e Italiano</strong>, realiza tu prerregistro en línea, carga tu comprobante bancario BBVA y obtén tu asignación oficial con código QR verificable.
             </p>
 
-            {/* CTAs de acción */}
+            {/* Acciones prioritarias */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '2rem' }}>
               <button onClick={onOpenPreRegister} className="btn btn-primary btn-lg" style={{ fontWeight: 700 }}>
-                <FileCheck2 size={20} />
-                <span>Iniciar Pre-Registro en Línea</span>
+                <FileCheck2 size={19} />
+                <span>Realizar Prerregistro</span>
+              </button>
+
+              <button onClick={onExploreClick} className="btn btn-secondary btn-lg" style={{ fontWeight: 700 }}>
+                <BookOpen size={19} />
+                <span>Consultar Oferta Académica</span>
               </button>
 
               {onOpenPortales && (
                 <button 
                   onClick={onOpenPortales} 
-                  className="btn btn-lg"
+                  className="btn btn-secondary btn-lg"
                   style={{
-                    background: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)',
-                    color: '#ffffff',
-                    fontWeight: 800,
-                    border: 'none',
-                    boxShadow: '0 4px 15px rgba(192, 38, 211, 0.45)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem'
+                    fontWeight: 700,
+                    borderColor: 'var(--ipn-guinda)',
+                    color: 'var(--ipn-guinda)'
                   }}
-                  title="Abrir prototipo interactivo con los 4 portales diferenciados"
+                  title="Acceso diferenciado a los 4 portales institucionales"
                 >
-                  <span>📱 Prototipo 4 Portales (Simulador)</span>
+                  <ShieldCheck size={19} />
+                  <span>Portales por Perfil</span>
                 </button>
               )}
-
-              <button onClick={onExploreClick} className="btn btn-secondary btn-lg">
-                <Compass size={20} />
-                <span>Consultar Catálogo de Idiomas</span>
-              </button>
             </div>
 
-            {/* Accesos rápidos de prueba (Demo Rápido) */}
+            {/* Accesos institucionales de verificación */}
             <div style={{
-              backgroundColor: 'var(--bg-card-glass)',
+              backgroundColor: 'var(--bg-card)',
               padding: '1rem',
               borderRadius: 'var(--radius-md)',
               border: '1px solid var(--border-color)',
@@ -146,34 +127,37 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               flexDirection: 'column',
               gap: '0.5rem'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', fontWeight: 700, color: 'var(--ipn-guinda)' }}>
-                <Zap size={15} color="var(--ipn-oro)" />
-                <span>Accesos de Prueba Rápida (Evaluación de Roles Institucionales):</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.825rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                <ShieldCheck size={15} color="var(--ipn-guinda)" />
+                <span>Simulación de Perfiles para Evaluación Institucional:</span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <button
                   onClick={onQuickDemoStudent}
                   className="btn btn-sm btn-secondary"
                   style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
-                  title="Acceder como Alumno Interno IPN con boleta"
+                  title="Acceso como Alumno Interno IPN con Boleta autorizada"
                 >
-                  👤 Alumno Interno IPN (Boleta)
+                  <User size={14} style={{ marginRight: '4px' }} />
+                  Alumno Interno (Boleta)
                 </button>
                 <button
                   onClick={onQuickDemoExterno}
                   className="btn btn-sm btn-secondary"
                   style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
-                  title="Acceder como Usuario Externo con RFC"
+                  title="Acceso como Aspirante Externo con RFC"
                 >
-                  🌐 Usuario Externo (RFC)
+                  <Globe size={14} style={{ marginRight: '4px' }} />
+                  Aspirante Externo (RFC)
                 </button>
                 <button
                   onClick={onQuickDemoAdmin}
                   className="btn btn-sm btn-gold"
                   style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
-                  title="Acceder a la Bandeja Centralizada de Validación Administrativa UDI"
+                  title="Acceso al Portal de Coordinación y Control Escolar"
                 >
-                  🛡️ Coordinador UDI / CELEX
+                  <ShieldCheck size={14} style={{ marginRight: '4px' }} />
+                  Coordinación CELEX / UDI
                 </button>
               </div>
             </div>
@@ -192,7 +176,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 position: 'absolute',
                 top: '-12px',
                 right: '20px',
-                background: 'linear-gradient(135deg, var(--ipn-guinda) 0%, var(--ipn-oro) 100%)',
+                backgroundColor: 'var(--ipn-guinda)',
                 color: '#ffffff',
                 padding: '0.25rem 0.75rem',
                 borderRadius: 'var(--radius-full)',

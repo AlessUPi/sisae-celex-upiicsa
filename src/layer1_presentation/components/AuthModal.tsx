@@ -3,7 +3,6 @@ import {
   X, 
   LogIn, 
   UserPlus, 
-  Zap, 
   AlertCircle
 } from 'lucide-react';
 import { authService } from '../../layer2_business/authService';
@@ -108,13 +107,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       >
         {/* Encabezado con Logos Institucionales */}
         <div className="modal-header" style={{
-          background: 'linear-gradient(90deg, var(--ipn-guinda) 0%, #892658 100%)',
+          backgroundColor: 'var(--ipn-guinda)',
           color: '#ffffff',
           padding: '1.25rem 1.5rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '1rem'
+          gap: '1rem',
+          borderBottom: '1px solid var(--ipn-guinda-dark)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
             <div style={{
@@ -123,7 +123,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               gap: '0.35rem',
               backgroundColor: '#ffffff',
               padding: '3px 6px',
-              borderRadius: '8px',
+              borderRadius: '6px',
               flexShrink: 0
             }}>
               <img src={logoIpn} alt="IPN" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
@@ -131,10 +131,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <img src={logoUpiicsa} alt="UPIICSA" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
             </div>
             <div>
-              <span style={{ fontSize: '0.75rem', color: '#fed7aa', fontWeight: 700 }}>
-                SISAE • MÓDULO CELEX UPIICSA
+              <span style={{ fontSize: '0.75rem', color: '#fed7aa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                SISAE · Módulo CELEX UPIICSA
               </span>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: 800, marginTop: '2px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: '2px' }}>
                 Autenticación Institucional
               </h3>
             </div>
@@ -235,33 +235,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
                 {detectedRole && (
                   <div style={{
-                    marginTop: '0.35rem',
-                    padding: '4px 8px',
-                    borderRadius: '4px',
-                    fontSize: '0.75rem',
+                    marginTop: '0.45rem',
+                    padding: '6px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    fontSize: '0.78rem',
                     fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.4rem',
+                    gap: '0.5rem',
                     backgroundColor: detectedRole === 'ALUMNO' ? '#eff6ff' : detectedRole === 'DOCENTE' ? '#fdf2f8' : detectedRole === 'ADMINISTRATIVO' ? '#ecfdf5' : '#fef3c7',
                     color: detectedRole === 'ALUMNO' ? '#1e40af' : detectedRole === 'DOCENTE' ? '#9d174d' : detectedRole === 'ADMINISTRATIVO' ? '#065f46' : '#92400e',
                     border: `1px solid ${detectedRole === 'ALUMNO' ? '#bfdbfe' : detectedRole === 'DOCENTE' ? '#fbcfe8' : detectedRole === 'ADMINISTRATIVO' ? '#a7f3d0' : '#fde68a'}`
                   }}>
-                    <span>🎯 Detección Automática de Rol:</span>
+                    <span>Detección de Rol Institucional:</span>
                     <span>
-                      {detectedRole === 'ALUMNO' && '🎓 Alumno → Redirige a Portal de Alumno'}
-                      {detectedRole === 'DOCENTE' && '👨‍🏫 Docente → Redirige a Portal de Docente'}
-                      {detectedRole === 'ADMINISTRATIVO' && '📋 Administrativo → Redirige a Portal de Administrativo'}
-                      {detectedRole === 'COORDINADOR' && '🛡️ Coordinador → Redirige a Portal de Coordinador'}
+                      {detectedRole === 'ALUMNO' && 'Alumno / Aspirante → Redirección a Portal del Alumno'}
+                      {detectedRole === 'DOCENTE' && 'Docente Titular → Redirección a Portal Docente'}
+                      {detectedRole === 'ADMINISTRATIVO' && 'Personal Administrativo → Redirección a Portal Administrativo'}
+                      {detectedRole === 'COORDINADOR' && 'Coordinador CELEX / UDI → Redirección a Portal de Coordinación'}
                     </span>
                   </div>
                 )}
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                  Contraseña Institucional *
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+                    Contraseña Institucional *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => alert('Para restablecer tu acceso institucional, envía un correo a soporte: udi.upiicsa@ipn.mx adjuntando tu credencial del IPN o INE.')}
+                    style={{ background: 'none', border: 'none', color: 'var(--ipn-guinda)', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
                 <input
                   type="password"
                   className="input-field"
@@ -271,88 +280,92 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   required
                 />
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  (Admin: admin123 | Docentes: docente123)
+                  (Contraseñas de muestra institucional: Admin: admin123 | Docentes: docente123)
                 </span>
               </div>
 
-              <button type="submit" className="btn btn-primary btn-block btn-lg" style={{ marginTop: '0.5rem' }}>
+              <button type="submit" className="btn btn-primary btn-block btn-lg" style={{ marginTop: '0.5rem', fontWeight: 700 }}>
                 <LogIn size={18} />
-                <span>Ingresar al Sistema SISAE</span>
+                <span>Iniciar Sesión en SISAE</span>
               </button>
 
-              {/* Botones de Demo Rápido */}
+              <div style={{
+                textAlign: 'center',
+                fontSize: '0.78rem',
+                color: 'var(--text-muted)',
+                marginTop: '0.25rem'
+              }}>
+                Al ingresar, aceptas el tratamiento de tus datos conforme al{' '}
+                <span style={{ color: 'var(--ipn-guinda)', fontWeight: 700 }}>Aviso de Privacidad Integral del IPN</span>.
+              </div>
+
+              {/* Botones de Prueba Rápida Institucional */}
               <div style={{
                 marginTop: '1.25rem',
                 paddingTop: '1rem',
-                borderTop: '1px dashed var(--border-color)',
+                borderTop: '1px solid var(--border-color)',
                 textAlign: 'center'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--ipn-guinda)', marginBottom: '0.5rem' }}>
-                  <Zap size={14} color="var(--ipn-oro)" />
-                  <span>Accesos Rápidos de Prueba (Sin Contraseña):</span>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.65rem' }}>
+                  Accesos Directos de Evaluación (Simulación sin Contraseña):
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '0.5rem'
+                }}>
                   <button
                     type="button"
                     onClick={() => handleDemoLogin('ALUMNO_AVILA')}
                     className="btn btn-sm btn-secondary"
-                    style={{ justifyContent: 'center', borderColor: '#f2780c', backgroundColor: '#fff7ed' }}
+                    style={{ fontSize: '0.78rem', justifyContent: 'center', borderColor: 'var(--border-color)' }}
                   >
-                    🎓 Demo Alumno SAES (Alejandro Avila Morales - 2022600790)
+                    Alumno SAES (Alejandro Ávila)
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleDemoLogin('ALUMNO_INTERNO')}
                     className="btn btn-sm btn-secondary"
-                    style={{ justifyContent: 'center' }}
+                    style={{ fontSize: '0.78rem', justifyContent: 'center', borderColor: 'var(--border-color)' }}
                   >
-                    👤 Demo Alumno Interno IPN (Daniel Hernández)
+                    Alumno Interno (Daniel H.)
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleDemoLogin('ALUMNO_EXTERNO')}
                     className="btn btn-sm btn-secondary"
-                    style={{ justifyContent: 'center' }}
+                    style={{ fontSize: '0.78rem', justifyContent: 'center', borderColor: 'var(--border-color)' }}
                   >
-                    🌐 Demo Usuario Externo RFC (Fernanda Hernández)
+                    Aspirante Externo (Fernanda H.)
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleDemoLogin('DOCENTE_VANCE')}
                     className="btn btn-sm btn-secondary"
-                    style={{ justifyContent: 'center', borderColor: 'var(--ipn-guinda)' }}
+                    style={{ fontSize: '0.78rem', justifyContent: 'center', borderColor: 'var(--border-color)' }}
                   >
-                    👨‍🏫 Demo Docente CELEX (Mtro. Robert Vance - Inglés)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDemoLogin('DOCENTE_WEBER')}
-                    className="btn btn-sm btn-secondary"
-                    style={{ justifyContent: 'center', borderColor: 'var(--ipn-guinda)' }}
-                  >
-                    👨‍🏫 Demo Docente CELEX (Dr. Hans Weber - Alemán)
+                    Docente (Mtro. Robert Vance)
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleDemoLogin('ADMINISTRATIVO')}
                     className="btn btn-sm btn-secondary"
-                    style={{ justifyContent: 'center', borderColor: '#10b981', backgroundColor: '#f0fdf4', color: '#065f46' }}
+                    style={{ fontSize: '0.78rem', justifyContent: 'center', borderColor: 'var(--border-color)' }}
                   >
-                    📋 Demo Administrativo (Lic. Patricia Morales - Ventanilla)
+                    Administrativo (Ventanilla UDI)
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleDemoLogin('COORDINADOR')}
                     className="btn btn-sm btn-gold"
-                    style={{ justifyContent: 'center' }}
+                    style={{ fontSize: '0.78rem', justifyContent: 'center' }}
                   >
-                    🛡️ Demo Coordinador UDI / CELEX (Ing. Mario Bizarro)
+                    Coordinador CELEX (Ing. Bizarro)
                   </button>
                 </div>
               </div>
@@ -381,7 +394,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   }}
                   className={`btn btn-sm ${regTipo === 'EXTERNO' ? 'btn-primary' : 'btn-secondary'}`}
                 >
-                  Público Externo
+                  Aspirante Externo
                 </button>
               </div>
 

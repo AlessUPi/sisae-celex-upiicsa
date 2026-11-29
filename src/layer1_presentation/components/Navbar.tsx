@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { 
-  Layers, 
   LogOut, 
   LogIn, 
   UserCheck, 
@@ -27,7 +26,8 @@ interface NavbarProps {
   setActiveTab: (tab: string) => void;
   onOpenAuth: () => void;
   onOpenPreRegister: () => void;
-  onOpenLayerInspector: () => void;
+  onOpenCalendar?: () => void;
+  onOpenManual?: () => void;
   onLogout: () => void;
 }
 
@@ -39,7 +39,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   onOpenAuth,
   onOpenPreRegister,
-  onOpenLayerInspector,
+  onOpenCalendar,
   onLogout
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -64,14 +64,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       zIndex: 50,
       backgroundColor: 'var(--bg-card)',
       borderBottom: '1px solid var(--border-color)',
-      boxShadow: '0 2px 10px rgba(0,0,0,0.06)'
+      boxShadow: 'var(--shadow-sm)'
     }}>
       {/* Encabezado Institucional Oficial SAES UPIICSA con Logos en Cada Extremo */}
       <div style={{
         backgroundColor: 'var(--bg-card)',
         borderBottom: '1px solid var(--border-color)',
-        padding: '0.65rem 1.25rem',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+        padding: '0.65rem 1.25rem'
       }}>
         <div className="container" style={{
           display: 'flex',
@@ -93,8 +92,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div style={{
               backgroundColor: '#ffffff',
               padding: '4px 6px',
-              borderRadius: '8px',
-              border: '1px solid rgba(0,0,0,0.08)',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-color)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -103,7 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 src={logoIpn} 
                 alt="Logo Oficial IPN" 
                 style={{ 
-                  height: '52px', 
+                  height: '50px', 
                   width: 'auto', 
                   objectFit: 'contain' 
                 }} 
@@ -172,8 +171,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div style={{
               backgroundColor: '#ffffff',
               padding: '4px 6px',
-              borderRadius: '8px',
-              border: '1px solid rgba(0,0,0,0.08)',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-color)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -182,7 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 src={logoUpiicsa} 
                 alt="Logo Oficial UPIICSA" 
                 style={{ 
-                  height: '52px', 
+                  height: '50px', 
                   width: 'auto', 
                   objectFit: 'contain' 
                 }} 
@@ -208,26 +207,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             style={{ borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
           >
             <BookOpen size={16} />
-            <span>Oferta de Idiomas</span>
+            <span>Oferta Académica</span>
           </button>
 
-          {/* Botón a los 4 Portales con Simulador de Interfaces por Rol (Sólido Morado Vibrante) */}
+          {/* Botón a los 4 Portales Institucionales */}
           <button
             onClick={() => handleTabClick('portales')}
-            className="btn btn-sm"
+            className={`btn btn-sm ${activeTab === 'portales' ? 'btn-primary' : 'btn-secondary'}`}
             style={{ 
               borderRadius: 'var(--radius-full)', 
               whiteSpace: 'nowrap',
-              background: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)',
-              color: '#ffffff',
-              fontWeight: 800,
-              border: 'none',
-              boxShadow: '0 2px 10px rgba(192, 38, 211, 0.45)',
-              padding: '0.45rem 1.1rem'
+              fontWeight: 700,
+              borderColor: activeTab === 'portales' ? undefined : 'var(--ipn-guinda)',
+              color: activeTab === 'portales' ? undefined : 'var(--ipn-guinda)'
             }}
-            title="Prototipo interactivo de los 4 portales diferenciados: Alumno, Docente, Administrativo y Coordinador"
+            title="Portales diferenciados con control por rol: Alumno, Docente, Administrativo y Coordinador"
           >
-            <span>📱 4 Portales (Simulador)</span>
+            <ShieldCheck size={16} />
+            <span>Portales por Perfil</span>
           </button>
 
           <button
@@ -257,39 +254,30 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span>Horarios</span>
           </button>
 
+          {onOpenCalendar && (
+            <button
+              onClick={onOpenCalendar}
+              className="btn btn-sm btn-secondary"
+              style={{ borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
+            >
+              <CalendarDays size={16} />
+              <span>Calendario Escolar</span>
+            </button>
+          )}
+
           {/* Botón directo al Portal Oficial SAES UPIICSA (Calificaciones) */}
           <button
             onClick={() => handleTabClick('saes')}
-            className={`btn btn-sm ${activeTab === 'saes' ? 'btn-gold' : 'btn-secondary'}`}
+            className={`btn btn-sm ${activeTab === 'saes' ? 'btn-primary' : 'btn-secondary'}`}
             style={{ 
               borderRadius: 'var(--radius-full)', 
               whiteSpace: 'nowrap',
-              backgroundColor: activeTab === 'saes' ? '#f2780c' : undefined,
-              color: activeTab === 'saes' ? '#ffffff' : undefined,
-              borderColor: '#f2780c',
               fontWeight: 700
             }}
             title="Vista oficial con diseño idéntico al SAES UPIICSA para consulta de calificaciones"
           >
-            <span>🏛️ Portal SAES</span>
-          </button>
-
-          {/* Botón especial del Visor de Arquitectura SISAE */}
-          <button
-            onClick={onOpenLayerInspector}
-            className="btn btn-sm"
-            style={{
-              borderRadius: 'var(--radius-full)',
-              background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-              color: '#ffffff',
-              border: 'none',
-              boxShadow: '0 2px 8px rgba(2, 132, 199, 0.3)',
-              whiteSpace: 'nowrap'
-            }}
-            title="Arquitectura de 3 Capas, Estándares de Seguridad UDI y Modelo SISAE Multi-Módulo"
-          >
-            <Layers size={16} />
-            <span>Arquitectura SISAE</span>
+            <Award size={16} />
+            <span>Portal SAES</span>
           </button>
         </nav>
 
@@ -302,7 +290,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             style={{ padding: '0.5rem', borderRadius: '50%' }}
             title={darkMode ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
           >
-            {darkMode ? <Sun size={18} color="#f59e0b" /> : <Moon size={18} color="#6c1d45" />}
+            {darkMode ? <Sun size={18} color="#f59e0b" /> : <Moon size={18} color="var(--ipn-guinda)" />}
           </button>
 
           {session.isAuthenticated && session.user ? (
@@ -310,19 +298,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               {(session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN') ? (
                 <button
                   onClick={() => handleTabClick('coordinador')}
-                  className={`btn btn-sm ${activeTab === 'coordinador' || activeTab === 'admin' ? 'btn-gold' : 'btn-secondary'}`}
+                  className={`btn btn-sm ${activeTab === 'coordinador' || activeTab === 'admin' ? 'btn-primary' : 'btn-secondary'}`}
                   style={{ borderRadius: 'var(--radius-full)' }}
                 >
-                  <ShieldCheck size={16} color="#9e7b1a" />
+                  <ShieldCheck size={16} />
                   <span>Portal Coordinador</span>
                 </button>
               ) : session.user.rol === 'ADMINISTRATIVO' ? (
                 <button
                   onClick={() => handleTabClick('administrativo')}
-                  className={`btn btn-sm ${activeTab === 'administrativo' ? 'btn-gold' : 'btn-secondary'}`}
-                  style={{ borderRadius: 'var(--radius-full)', borderColor: '#10b981' }}
+                  className={`btn btn-sm ${activeTab === 'administrativo' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ borderRadius: 'var(--radius-full)' }}
                 >
-                  <UserCheck size={16} color="#10b981" />
+                  <UserCheck size={16} />
                   <span>Portal Administrativo</span>
                 </button>
               ) : session.user.rol === 'DOCENTE' ? (
@@ -341,7 +329,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   style={{ borderRadius: 'var(--radius-full)' }}
                 >
                   <UserCheck size={16} />
-                  <span>Mi Portal Alumno</span>
+                  <span>Portal del Alumno</span>
                 </button>
               )}
 
@@ -358,10 +346,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={onOpenAuth}
               className="btn btn-primary btn-sm"
-              style={{ borderRadius: 'var(--radius-full)' }}
+              style={{ borderRadius: 'var(--radius-full)', fontWeight: 700 }}
             >
               <LogIn size={16} />
-              <span>Acceso / Login</span>
+              <span>Iniciar Sesión</span>
             </button>
           )}
         </div>
@@ -393,7 +381,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             className={`btn btn-block ${activeTab === 'inicio' ? 'btn-primary' : 'btn-secondary'}`}
           >
             <BookOpen size={18} />
-            <span>Oferta de Idiomas</span>
+            <span>Oferta Académica</span>
+          </button>
+
+          <button
+            onClick={() => handleTabClick('portales')}
+            className={`btn btn-block ${activeTab === 'portales' ? 'btn-primary' : 'btn-secondary'}`}
+          >
+            <ShieldCheck size={18} />
+            <span>Portales por Perfil</span>
           </button>
 
           <button
@@ -412,7 +408,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className={`btn btn-block ${activeTab === 'convocatorias' ? 'btn-primary' : 'btn-secondary'}`}
           >
             <BellRing size={18} />
-            <span>Convocatorias y Avisos</span>
+            <span>Convocatorias</span>
           </button>
 
           <button
@@ -420,41 +416,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             className={`btn btn-block ${activeTab === 'horarios' ? 'btn-primary' : 'btn-secondary'}`}
           >
             <CalendarDays size={18} />
-            <span>Horarios CELEX</span>
+            <span>Horarios</span>
           </button>
 
           <button
             onClick={() => handleTabClick('saes')}
-            className="btn btn-block"
-            style={{ backgroundColor: '#f2780c', color: '#ffffff', fontWeight: 700 }}
+            className="btn btn-block btn-secondary"
           >
-            <span>🏛️ Portal SAES (Calificaciones Oficiales)</span>
-          </button>
-
-          <button
-            onClick={() => handleTabClick('portales')}
-            className="btn btn-block"
-            style={{ 
-              background: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)', 
-              color: '#ffffff', 
-              fontWeight: 800,
-              border: 'none',
-              boxShadow: '0 4px 12px rgba(192, 38, 211, 0.4)'
-            }}
-          >
-            <span>📱 4 Portales (Simulador por Rol)</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onOpenLayerInspector();
-            }}
-            className="btn btn-block"
-            style={{ background: '#0284c7', color: '#ffffff' }}
-          >
-            <Layers size={18} />
-            <span>Arquitectura SISAE & UDI</span>
+            <Award size={18} />
+            <span>Portal SAES (Calificaciones)</span>
           </button>
 
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
@@ -481,7 +451,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               style={{ marginTop: '0.5rem' }}
             >
               {session.user.rol === 'ADMIN' ? <ShieldCheck size={18} /> : session.user.rol === 'DOCENTE' ? <Award size={18} /> : <UserCheck size={18} />}
-              <span>{session.user.rol === 'ADMIN' ? 'Panel de Coordinación UDI' : session.user.rol === 'DOCENTE' ? 'Portal Docente (Calificaciones)' : 'Mi Portal del Alumno'}</span>
+              <span>{session.user.rol === 'ADMIN' ? 'Panel de Coordinación UDI' : session.user.rol === 'DOCENTE' ? 'Portal Docente' : 'Portal del Alumno'}</span>
             </button>
           ) : (
             <button

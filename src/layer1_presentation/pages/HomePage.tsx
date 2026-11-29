@@ -2,12 +2,16 @@ import React, { useState } from 'react';
 import { 
   Search, 
   Languages, 
-  Sparkles,
-  FileCheck2 
+  Calendar,
+  BookOpen,
+  FileCheck2,
+  ArrowRight
 } from 'lucide-react';
 import { HeroBanner } from '../components/HeroBanner';
 import { ActivityCard } from '../components/ActivityCard';
 import { AnnouncementsSection } from '../components/AnnouncementsSection';
+import { PortalsSection } from '../components/PortalsSection';
+import { FaqSection } from '../components/FaqSection';
 import type { CelexCourse, Announcement, AuthSession } from '../../types';
 
 interface HomePageProps {
@@ -19,7 +23,10 @@ interface HomePageProps {
   onEnrollDirectly: (activity: CelexCourse) => void;
   onOpenPreRegister: () => void;
   onOpenPortales?: () => void;
+  onSelectRolePortal?: (role: 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR') => void;
   onOpenAuth?: () => void;
+  onOpenCalendar?: () => void;
+  onOpenManual?: () => void;
   onQuickDemoStudent: () => void;
   onQuickDemoExterno: () => void;
   onQuickDemoAdmin: () => void;
@@ -57,6 +64,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   onEnrollDirectly,
   onOpenPreRegister,
   onOpenPortales,
+  onSelectRolePortal,
+  onOpenAuth,
+  onOpenCalendar,
+  onOpenManual,
   onQuickDemoStudent,
   onQuickDemoExterno,
   onQuickDemoAdmin,
@@ -93,7 +104,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div>
-      {/* Hero Principal con Métricas y Difusión */}
+      {/* 1. Zona de Bienvenida (Hero) */}
       <HeroBanner
         totalActivities={activities.length}
         totalStudents={activities.reduce((acc, a) => acc + a.cupoOcupado, 0)}
@@ -109,17 +120,29 @@ export const HomePage: React.FC<HomePageProps> = ({
         onQuickDemoAdmin={onQuickDemoAdmin}
       />
 
-      {/* Tablón de Avisos y Convocatorias Oficiales */}
+      {/* 2. Zona de Avisos y Convocatorias Vigentes */}
       <AnnouncementsSection announcements={announcements} />
 
-      {/* SECCIÓN PRINCIPAL: CATÁLOGO DE CURSOS DE LENGUAS EXTRANJERAS */}
-      <section id="catalogo-cursos" style={{ padding: '3.5rem 0', backgroundColor: 'var(--bg-alt)' }}>
+      {/* 3. Zona de Accesos: Los 4 Portales Institucionales Diferenciados */}
+      <PortalsSection
+        onSelectRolePortal={(role) => {
+          if (onSelectRolePortal) {
+            onSelectRolePortal(role);
+          } else if (onOpenPortales) {
+            onOpenPortales();
+          }
+        }}
+        onOpenAuth={onOpenAuth || (() => {})}
+      />
+
+      {/* 4. Zona de Oferta Académica: Catálogo Oficial de Cursos */}
+      <section id="catalogo-cursos" style={{ padding: '3.5rem 0', backgroundColor: 'var(--bg-main)' }}>
         <div className="container">
           <div style={{ textAlign: 'center', maxWidth: '750px', margin: '0 auto 2.5rem' }}>
             <span className="badge badge-guinda" style={{ marginBottom: '0.5rem' }}>
               <Languages size={14} /> Oferta Académica Semestre 2026-2
             </span>
-            <h2 style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--text-main)' }}>
+            <h2 style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', letterSpacing: '-0.02em' }}>
               Catálogo Oficial de Cursos de Idiomas CELEX
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: '0.5rem' }}>
@@ -314,25 +337,25 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div style={{
             marginTop: '3.5rem',
             padding: '2.5rem',
-            borderRadius: 'var(--radius-lg)',
-            background: 'linear-gradient(135deg, var(--ipn-guinda-dark) 0%, var(--ipn-guinda) 60%, #b45309 100%)',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--ipn-guinda)',
             color: '#ffffff',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '1.5rem',
-            boxShadow: 'var(--shadow-guinda)'
+            border: '1px solid var(--ipn-guinda-dark)'
           }}>
             <div>
-              <span className="badge badge-gold" style={{ marginBottom: '0.5rem' }}>
-                <Sparkles size={14} /> Inscripciones Abiertas 2026-2
+              <span className="badge badge-gold" style={{ marginBottom: '0.5rem', backgroundColor: 'rgba(255,255,255,0.15)', color: '#ffffff' }}>
+                Inscripciones Abiertas Semestre 2026-2
               </span>
-              <h3 style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '0.25rem' }}>
-                ¿Listo para iniciar tu proceso en CELEX UPIICSA?
+              <h3 style={{ fontSize: '1.75rem', fontWeight: 800, marginTop: '0.25rem' }}>
+                Inicia tu proceso de pre-registro en CELEX UPIICSA
               </h3>
-              <p style={{ opacity: 0.9, fontSize: '1rem', maxWidth: '600px', marginTop: '0.4rem' }}>
-                Realiza tu pre-registro digital en menos de 3 minutos. Sube tu comprobante de depósito bancario BBVA y recibe tu confirmación oficial.
+              <p style={{ opacity: 0.9, fontSize: '0.98rem', maxWidth: '600px', marginTop: '0.4rem', lineHeight: 1.5 }}>
+                Realiza tu pre-registro digital, carga tu comprobante de depósito bancario BBVA y recibe tu confirmación oficial para entrega de constancia de titulación.
               </p>
             </div>
 
@@ -342,8 +365,98 @@ export const HomePage: React.FC<HomePageProps> = ({
               style={{ fontWeight: 800, whiteSpace: 'nowrap' }}
             >
               <FileCheck2 size={20} />
-              <span>Comenzar Pre-Registro en Línea</span>
+              <span>Comenzar Pre-Registro</span>
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Zona de Servicios de Apoyo: Preguntas Frecuentes (FAQ) */}
+      <FaqSection />
+
+      {/* 6. Zona de Servicios de Apoyo: Calendario y Manual de Usuario */}
+      <section style={{ padding: '3rem 0', backgroundColor: 'var(--bg-alt)', borderTop: '1px solid var(--border-color)' }}>
+        <div className="container">
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+            gap: '1.5rem'
+          }}>
+            {/* Tarjeta Calendario */}
+            <div style={{
+              backgroundColor: 'var(--bg-card)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-color)',
+              padding: '1.75rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between'
+            }}>
+              <div>
+                <div style={{
+                  display: 'inline-flex',
+                  padding: '8px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--bg-alt)',
+                  color: 'var(--ipn-guinda)',
+                  marginBottom: '1rem'
+                }}>
+                  <Calendar size={22} />
+                </div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                  Calendario Escolar Oficial
+                </h3>
+                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1.25rem' }}>
+                  Consulta las fechas límite para pre-registro, exámenes de colocación, inicio de clases y periodos de captura de evaluaciones ordinarias.
+                </p>
+              </div>
+              <button
+                onClick={onOpenCalendar}
+                className="btn btn-secondary btn-sm"
+                style={{ width: 'fit-content', fontWeight: 700 }}
+              >
+                <span>Consultar Calendario 2026-2</span>
+                <ArrowRight size={15} style={{ marginLeft: '4px' }} />
+              </button>
+            </div>
+
+            {/* Tarjeta Manual de Usuario */}
+            <div style={{
+              backgroundColor: 'var(--bg-card)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-color)',
+              padding: '1.75rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between'
+            }}>
+              <div>
+                <div style={{
+                  display: 'inline-flex',
+                  padding: '8px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--bg-alt)',
+                  color: 'var(--ipn-guinda)',
+                  marginBottom: '1rem'
+                }}>
+                  <BookOpen size={22} />
+                </div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--ipn-guinda)', marginBottom: '0.35rem' }}>
+                  Manual de Usuario y Guías
+                </h3>
+                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1.25rem' }}>
+                  Instrucciones detalladas para aspirantes, alumnos y profesores sobre el uso de la plataforma, trámite de constancias y pase de lista.
+                </p>
+              </div>
+              <button
+                onClick={onOpenManual}
+                className="btn btn-secondary btn-sm"
+                style={{ width: 'fit-content', fontWeight: 700 }}
+              >
+                <span>Ver Manual de Operación</span>
+                <ArrowRight size={15} style={{ marginLeft: '4px' }} />
+              </button>
+            </div>
           </div>
         </div>
       </section>
