@@ -252,7 +252,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             title="Vista oficial con diseño idéntico al SAES UPIICSA para consulta de calificaciones"
           >
-            <span>🏛️ Portal SAES (Calificaciones)</span>
+            <span>🏛️ Portal SAES</span>
+          </button>
+
+          {/* Botón a los 4 Portales con Simulador de Interfaces por Rol */}
+          <button
+            onClick={() => handleTabClick('portales')}
+            className={`btn btn-sm ${activeTab === 'portales' ? 'btn-primary' : 'btn-secondary'}`}
+            style={{ 
+              borderRadius: 'var(--radius-full)', 
+              whiteSpace: 'nowrap',
+              background: activeTab === 'portales' ? 'linear-gradient(135deg, #6c1d45 0%, #c026d3 100%)' : undefined,
+              color: activeTab === 'portales' ? '#ffffff' : '#c026d3',
+              fontWeight: 700,
+              borderColor: '#c026d3'
+            }}
+            title="Prototipo interactivo de los 4 portales diferenciados: Alumno, Docente, Administrativo y Coordinador"
+          >
+            <span>📱 4 Portales (Simulador)</span>
           </button>
 
           {/* Botón especial del Visor de Arquitectura SISAE */}
@@ -288,14 +305,23 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {session.isAuthenticated && session.user ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              {session.user.rol === 'ADMIN' ? (
+              {(session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN') ? (
                 <button
-                  onClick={() => handleTabClick('admin')}
-                  className={`btn btn-sm ${activeTab === 'admin' ? 'btn-gold' : 'btn-secondary'}`}
+                  onClick={() => handleTabClick('coordinador')}
+                  className={`btn btn-sm ${activeTab === 'coordinador' || activeTab === 'admin' ? 'btn-gold' : 'btn-secondary'}`}
                   style={{ borderRadius: 'var(--radius-full)' }}
                 >
                   <ShieldCheck size={16} color="#9e7b1a" />
-                  <span>Coordinador UDI</span>
+                  <span>Portal Coordinador</span>
+                </button>
+              ) : session.user.rol === 'ADMINISTRATIVO' ? (
+                <button
+                  onClick={() => handleTabClick('administrativo')}
+                  className={`btn btn-sm ${activeTab === 'administrativo' ? 'btn-gold' : 'btn-secondary'}`}
+                  style={{ borderRadius: 'var(--radius-full)', borderColor: '#10b981' }}
+                >
+                  <UserCheck size={16} color="#10b981" />
+                  <span>Portal Administrativo</span>
                 </button>
               ) : session.user.rol === 'DOCENTE' ? (
                 <button
@@ -304,7 +330,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   style={{ borderRadius: 'var(--radius-full)' }}
                 >
                   <Award size={16} />
-                  <span>Portal Docente (Calificaciones)</span>
+                  <span>Portal Docente</span>
                 </button>
               ) : (
                 <button
@@ -313,7 +339,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   style={{ borderRadius: 'var(--radius-full)' }}
                 >
                   <UserCheck size={16} />
-                  <span>Mi Portal CELEX</span>
+                  <span>Mi Portal Alumno</span>
                 </button>
               )}
 
@@ -401,6 +427,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             style={{ backgroundColor: '#f2780c', color: '#ffffff', fontWeight: 700 }}
           >
             <span>🏛️ Portal SAES (Calificaciones Oficiales)</span>
+          </button>
+
+          <button
+            onClick={() => handleTabClick('portales')}
+            className="btn btn-block"
+            style={{ background: 'linear-gradient(135deg, #6c1d45 0%, #c026d3 100%)', color: '#ffffff', fontWeight: 700 }}
+          >
+            <span>📱 4 Portales (Simulador por Rol)</span>
           </button>
 
           <button

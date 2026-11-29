@@ -91,11 +91,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleDemoLogin = (role: 'ALUMNO_INTERNO' | 'ALUMNO_EXTERNO' | 'ADMIN' | 'DOCENTE' | 'DOCENTE_VANCE' | 'DOCENTE_WEBER' | 'ALUMNO_AVILA') => {
+  const handleDemoLogin = (role: 'ALUMNO_INTERNO' | 'ALUMNO_EXTERNO' | 'ADMIN' | 'DOCENTE' | 'DOCENTE_VANCE' | 'DOCENTE_WEBER' | 'ALUMNO_AVILA' | 'ADMINISTRATIVO' | 'COORDINADOR') => {
     authService.quickDemoLogin(role);
     onSuccess();
     onClose();
   };
+
+  const detectedRole = authService.detectRoleFromIdentifier(loginId);
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -226,11 +228,34 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type="text"
                   className="input-field"
-                  placeholder="Ej. 2023600123, rvanceg@ipn.mx, prof-01 o admin"
+                  placeholder="Ej. 2023600123, rvanceg@ipn.mx, ventanilla o admin"
                   value={loginId}
                   onChange={(e) => setLoginId(e.target.value)}
                   required
                 />
+                {detectedRole && (
+                  <div style={{
+                    marginTop: '0.35rem',
+                    padding: '4px 8px',
+                    borderRadius: '4px',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    backgroundColor: detectedRole === 'ALUMNO' ? '#eff6ff' : detectedRole === 'DOCENTE' ? '#fdf2f8' : detectedRole === 'ADMINISTRATIVO' ? '#ecfdf5' : '#fef3c7',
+                    color: detectedRole === 'ALUMNO' ? '#1e40af' : detectedRole === 'DOCENTE' ? '#9d174d' : detectedRole === 'ADMINISTRATIVO' ? '#065f46' : '#92400e',
+                    border: `1px solid ${detectedRole === 'ALUMNO' ? '#bfdbfe' : detectedRole === 'DOCENTE' ? '#fbcfe8' : detectedRole === 'ADMINISTRATIVO' ? '#a7f3d0' : '#fde68a'}`
+                  }}>
+                    <span>🎯 Detección Automática de Rol:</span>
+                    <span>
+                      {detectedRole === 'ALUMNO' && '🎓 Alumno → Redirige a Portal de Alumno'}
+                      {detectedRole === 'DOCENTE' && '👨‍🏫 Docente → Redirige a Portal de Docente'}
+                      {detectedRole === 'ADMINISTRATIVO' && '📋 Administrativo → Redirige a Portal de Administrativo'}
+                      {detectedRole === 'COORDINADOR' && '🛡️ Coordinador → Redirige a Portal de Coordinador'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -314,11 +339,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => handleDemoLogin('ADMIN')}
+                    onClick={() => handleDemoLogin('ADMINISTRATIVO')}
+                    className="btn btn-sm btn-secondary"
+                    style={{ justifyContent: 'center', borderColor: '#10b981', backgroundColor: '#f0fdf4', color: '#065f46' }}
+                  >
+                    📋 Demo Administrativo (Lic. Patricia Morales - Ventanilla)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDemoLogin('COORDINADOR')}
                     className="btn btn-sm btn-gold"
                     style={{ justifyContent: 'center' }}
                   >
-                    🛡️ Demo Coordinador UDI / CELEX (Mtro. Mario Bizarro)
+                    🛡️ Demo Coordinador UDI / CELEX (Ing. Mario Bizarro)
                   </button>
                 </div>
               </div>

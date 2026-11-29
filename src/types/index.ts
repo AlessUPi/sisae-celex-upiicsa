@@ -3,7 +3,7 @@
 // DEFINICIÓN DE MODELOS Y TIPOS DE DATOS (DATA CONTRACTS)
 // ============================================================================
 
-export type UserRole = 'ALUMNO' | 'ADMIN' | 'DOCENTE';
+export type UserRole = 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR' | 'ADMIN';
 
 export type TipoAspirante = 'INTERNO_IPN' | 'EXTERNO';
 

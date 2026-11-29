@@ -1,3 +1,4 @@
+
 // ============================================================================
 // SISTEMA DE ADMINISTRACIÓN ESCOLAR (SISAE) – MÓDULO CELEX UPIICSA IPN
 // CAPA 2: LÓGICA DE NEGOCIO - AUTENTICACIÓN Y ROLES (AUTH SERVICE)
@@ -100,6 +101,48 @@ class AuthService {
   }
 
   // -------------------------------------------------------------------------
+  // DETECCIÓN AUTOMÁTICA INTELIGENTE DE ROL MEDIANTE CREDENCIALES
+  // Permite un punto único de acceso redirigiendo a los 4 portales
+  // -------------------------------------------------------------------------
+  public detectRoleFromIdentifier(identificador: string): 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR' | null {
+    const cleanId = (identificador || '').trim().toLowerCase();
+    if (!cleanId) return null;
+
+    // 1. Coordinador General / UDI
+    if (['admin', 'coordinador', 'udi', 'udi.celex.upiicsa@ipn.mx', 'mario.bizarro@ipn.mx', 'coord'].includes(cleanId) || cleanId.includes('coord')) {
+      return 'COORDINADOR';
+    }
+
+    // 2. Personal Administrativo / Control Escolar / Ventanilla
+    if (['ventanilla', 'administrativo', 'escolar', 'servicios.escolares', 'patricia.morales@ipn.mx', 'ventanilla.celex@ipn.mx', 'admin_ventanilla'].includes(cleanId) || cleanId.includes('ventanilla') || cleanId.includes('adminis')) {
+      return 'ADMINISTRATIVO';
+    }
+
+    // 3. Docentes de Lenguas Extranjeras
+    const isTeacher = dbRepository.getTeachers().some(
+      t => t.id.toLowerCase() === cleanId ||
+           t.correo.toLowerCase() === cleanId ||
+           t.nombreCompleto.toLowerCase().includes(cleanId)
+    );
+    if (isTeacher || cleanId.startsWith('prof-') || (cleanId.includes('@ipn.mx') && !cleanId.includes('alumno') && !cleanId.includes('udi'))) {
+      return 'DOCENTE';
+    }
+
+    // 4. Alumnos y Aspirantes
+    const isStudent = dbRepository.getStudents().some(
+      s => s.boleta.toLowerCase() === cleanId ||
+           (s.rfc && s.rfc.toLowerCase() === cleanId) ||
+           (s.curp && s.curp.toLowerCase() === cleanId) ||
+           s.correo.toLowerCase() === cleanId
+    );
+    if (isStudent || /^\d{10}$/.test(cleanId) || cleanId.startsWith('ext-') || cleanId.includes('@alumno.ipn.mx')) {
+      return 'ALUMNO';
+    }
+
+    return null;
+  }
+
+  // -------------------------------------------------------------------------
   // LOGIN DE USUARIO (ALUMNO O ADMINISTRADOR UDI)
   // -------------------------------------------------------------------------
   public login(identificador: string, password?: string): { success: boolean; message: string; session?: AuthSession } {
@@ -113,35 +156,68 @@ class AuthService {
     );
 
     // 1. Caso Administrador / Coordinador UDI - CELEX UPIICSA
-    if (cleanId.toLowerCase() === 'admin' || cleanId.toLowerCase() === 'coordinador' || cleanId.toLowerCase() === 'udi') {
-      if (!password || password === 'admin123' || password === 'admin') {
+    if (cleanId.toLowerCase() === 'admin' || cleanId.toLowerCase() === 'coordinador' || cleanId.toLowerCase() === 'udi' || cleanId.toLowerCase() === 'mario.bizarro@ipn.mx') {
+      if (!password || password === 'admin123' || password === 'admin' || password === 'ipn12345') {
         this.session = {
           user: {
-            id: 'admin-udi-celex-01',
-            identificador: 'admin',
+            id: 'coord-udi-celex-01',
+            identificador: 'coordinador',
             nombre: 'Ing. Mario Bizarro Moreno',
             correo: 'udi.celex.upiicsa@ipn.mx',
-            rol: 'ADMIN',
+            rol: 'COORDINADOR',
             tipoAspirante: 'INTERNO_IPN'
           },
-          token: `jwt-sisae-udi-${Date.now()}`,
+          token: `jwt-sisae-coord-${Date.now()}`,
           isAuthenticated: true
         };
 
         dbRepository.addAuditLog({
-          usuario: 'Ing. Mario Bizarro Moreno (Admin UDI)',
-          rol: 'ADMIN',
-          accion: 'LOGIN_ADMIN_SUCCESS',
+          usuario: 'Ing. Mario Bizarro Moreno (Coordinador UDI - CELEX)',
+          rol: 'COORDINADOR',
+          accion: 'LOGIN_COORDINADOR_SUCCESS',
           ipOrigen: '148.204.64.2 (UDI Nodo Central)',
-          detalles: 'Acceso autenticado al panel administrativo del módulo CELEX.',
+          detalles: 'Acceso autenticado al portal de Coordinación General del módulo CELEX.',
           modulo: 'CELEX',
           nivelSeguridad: 'SUCCESS'
         });
 
         this.notify();
-        return { success: true, message: 'Bienvenido al panel del Coordinador UDI - CELEX', session: this.session };
+        return { success: true, message: 'Bienvenido al Portal del Coordinador General CELEX', session: this.session };
       } else {
-        return { success: false, message: 'Contraseña de administrador incorrecta (Usa "admin123").' };
+        return { success: false, message: 'Contraseña de coordinador incorrecta (Usa "admin123").' };
+      }
+    }
+
+    // 2. Caso Personal Administrativo / Control Escolar / Ventanilla
+    if (cleanId.toLowerCase() === 'ventanilla' || cleanId.toLowerCase() === 'administrativo' || cleanId.toLowerCase() === 'escolar' || cleanId.toLowerCase() === 'patricia.morales@ipn.mx' || cleanId.toLowerCase() === 'ventanilla.celex@ipn.mx') {
+      if (!password || password === 'admin123' || password === 'admin' || password === 'ventanilla123' || password === 'ipn12345') {
+        this.session = {
+          user: {
+            id: 'admin-ventanilla-01',
+            identificador: 'ventanilla',
+            nombre: 'Lic. Patricia Morales Estrada',
+            correo: 'ventanilla.celex@ipn.mx',
+            rol: 'ADMINISTRATIVO',
+            tipoAspirante: 'INTERNO_IPN'
+          },
+          token: `jwt-sisae-admin-${Date.now()}`,
+          isAuthenticated: true
+        };
+
+        dbRepository.addAuditLog({
+          usuario: 'Lic. Patricia Morales Estrada (Ventanilla Escolar)',
+          rol: 'ADMINISTRATIVO',
+          accion: 'LOGIN_ADMINISTRATIVO_SUCCESS',
+          ipOrigen: '148.204.67.5 (Ventanilla CELEX Edificio A)',
+          detalles: 'Acceso autenticado al portal administrativo de validación y control escolar CELEX.',
+          modulo: 'CELEX',
+          nivelSeguridad: 'SUCCESS'
+        });
+
+        this.notify();
+        return { success: true, message: 'Bienvenido al Portal Administrativo y Control Escolar CELEX', session: this.session };
+      } else {
+        return { success: false, message: 'Contraseña administrativa incorrecta (Usa "admin123").' };
       }
     }
 
@@ -331,9 +407,11 @@ class AuthService {
   // -------------------------------------------------------------------------
   // INICIOS RÁPIDOS PARA DEMOSTRACIÓN INSTITUCIONAL
   // -------------------------------------------------------------------------
-  public quickDemoLogin(role: 'ALUMNO_INTERNO' | 'ALUMNO_EXTERNO' | 'ADMIN' | 'ALUMNO' | 'DOCENTE' | 'DOCENTE_VANCE' | 'DOCENTE_WEBER' | 'ALUMNO_AVILA') {
-    if (role === 'ADMIN') {
-      this.login('admin', 'admin123');
+  public quickDemoLogin(role: 'ALUMNO_INTERNO' | 'ALUMNO_EXTERNO' | 'ADMIN' | 'ALUMNO' | 'DOCENTE' | 'DOCENTE_VANCE' | 'DOCENTE_WEBER' | 'ALUMNO_AVILA' | 'ADMINISTRATIVO' | 'COORDINADOR') {
+    if (role === 'COORDINADOR' || role === 'ADMIN') {
+      this.login('coordinador', 'admin123');
+    } else if (role === 'ADMINISTRATIVO') {
+      this.login('ventanilla', 'admin123');
     } else if (role === 'DOCENTE' || role === 'DOCENTE_VANCE') {
       this.login('rvanceg@ipn.mx', 'docente123');
     } else if (role === 'DOCENTE_WEBER') {

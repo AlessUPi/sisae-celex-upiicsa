@@ -6,6 +6,7 @@ import { StudentDashboard } from './layer1_presentation/pages/StudentDashboard';
 import { AdminDashboard } from './layer1_presentation/pages/AdminDashboard';
 import { TeacherDashboard } from './layer1_presentation/pages/TeacherDashboard';
 import { SaesPortalView } from './layer1_presentation/pages/SaesPortalView';
+import { UnifiedPortalsView } from './layer1_presentation/pages/UnifiedPortalsView';
 import { AuthModal } from './layer1_presentation/components/AuthModal';
 import { ActivityDetailModal } from './layer1_presentation/components/ActivityDetailModal';
 import { PreRegistrationModal } from './layer1_presentation/components/PreRegistrationModal';
@@ -58,6 +59,12 @@ export default function App() {
       setActiveTab('alumno');
     } else if (hash === 'saes' || path.endsWith('/saes')) {
       setActiveTab('saes');
+    } else if (hash === 'portales' || path.endsWith('/portales')) {
+      setActiveTab('portales');
+    } else if (hash === 'administrativo' || path.endsWith('/administrativo')) {
+      setActiveTab('administrativo');
+    } else if (hash === 'coordinador' || path.endsWith('/coordinador')) {
+      setActiveTab('coordinador');
     } else if (hash === 'docente' || path.endsWith('/docente')) {
       setActiveTab('docente');
     } else if (hash === 'admin' || path.endsWith('/admin')) {
@@ -246,23 +253,48 @@ export default function App() {
             onOpenLayerInspector={() => setIsLayerInspectorOpen(true)}
           />
         )}
+
+        {(activeTab === 'portales' || activeTab === 'administrativo' || activeTab === 'coordinador') && (
+          <UnifiedPortalsView
+            session={session}
+            activities={activities}
+            teachers={teachers}
+            students={students}
+            enrollments={enrollments}
+            announcements={announcements}
+            requests={requests}
+            onRefreshData={refreshData}
+            onOpenPreRegister={(course) => handleStartPreRegister(course)}
+            onOpenSaes={() => setActiveTab('saes')}
+            onOpenLayerInspector={() => setIsLayerInspectorOpen(true)}
+            onLogout={handleLogout}
+            defaultRole={
+              activeTab === 'administrativo' 
+                ? 'ADMINISTRATIVO' 
+                : (activeTab === 'coordinador' ? 'COORDINADOR' : undefined)
+            }
+          />
+        )}
       </main>
 
       {/* Pie de Página Institucional */}
       <Footer />
 
-      {/* MODAL DE AUTENTICACIÓN Y REGISTRO */}
+      {/* MODAL DE AUTENTICACIÓN Y REGISTRO (UN SOLO PUNTO DE ENTRADA INTELIGENTE) */}
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onSuccess={() => {
           const sess = authService.getSession();
-          if (sess.user?.rol === 'ADMIN') {
-            setActiveTab('admin');
+          // Redirección inteligente al portal correspondiente según el rol identificado
+          if (sess.user?.rol === 'COORDINADOR' || sess.user?.rol === 'ADMIN') {
+            setActiveTab('portales');
+          } else if (sess.user?.rol === 'ADMINISTRATIVO') {
+            setActiveTab('portales');
           } else if (sess.user?.rol === 'DOCENTE') {
-            setActiveTab('docente');
+            setActiveTab('portales');
           } else if (sess.user?.rol === 'ALUMNO') {
-            setActiveTab('alumno');
+            setActiveTab('portales');
           }
         }}
       />
