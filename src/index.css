@@ -535,6 +535,16 @@ body.dark-theme .badge-danger {
   border-bottom: 1px solid var(--border-color);
 }
 
+/* Regla de máxima especificidad para el encabezado del modal de autenticación institucional */
+.modal-header.auth-modal-header h3,
+.auth-modal-header h3,
+.auth-modal-title,
+body.dark-theme .modal-header.auth-modal-header h3,
+body.dark-theme .auth-modal-header h3,
+body.dark-theme .auth-modal-title {
+  color: #FFFFFF !important;
+}
+
 .modal-body {
   padding: 1.5rem;
 }

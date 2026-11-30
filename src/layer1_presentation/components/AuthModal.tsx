@@ -106,7 +106,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Encabezado con Logos Institucionales */}
-        <div className="modal-header" style={{
+        <div className="modal-header auth-modal-header" style={{
           backgroundColor: 'var(--ipn-guinda)',
           color: '#ffffff',
           padding: '1rem 1.25rem',
@@ -134,7 +134,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span style={{ fontSize: '0.7rem', color: '#fed7aa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
                 SISAE · MÓDULO CELEX
               </span>
-              <h3 style={{ fontSize: 'clamp(1.05rem, 2.5vw, 1.25rem)', fontWeight: 800, marginTop: '2px', lineHeight: 1.2, color: '#ffffff' }}>
+              <h3 
+                className="auth-modal-title"
+                style={{ 
+                  fontSize: 'clamp(1.05rem, 2.5vw, 1.25rem)', 
+                  fontWeight: 800, 
+                  marginTop: '2px', 
+                  lineHeight: 1.2, 
+                  color: '#FFFFFF' 
+                }}
+              >
                 Autenticación institucional
               </h3>
             </div>
