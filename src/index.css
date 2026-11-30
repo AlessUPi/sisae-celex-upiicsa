@@ -38,8 +38,8 @@
   --bg-overlay: rgba(36, 36, 36, 0.65);
 
   --text-main: #242424;
-  --text-secondary: #4b5563;
-  --text-muted: #6b7280;
+  --text-secondary: #475569;
+  --text-muted: #526071;
   --text-inverse: #ffffff;
 
   --border-color: #e5e7eb;
@@ -94,10 +94,10 @@ body.dark-theme, html.dark-theme {
   --ipn-oro-dark: #D4AA65;
   --ipn-oro-glow: rgba(212, 170, 101, 0.22);
 
-  /* Jerarquía de Texto con Contraste Elevado */
+  /* Jerarquía de Texto con Contraste Elevado (WCAG 2.2 AA) */
   --text-main: #F1F5F9;
-  --text-secondary: #B8C4D6;
-  --text-muted: #8496af;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
   --text-inverse: #0D1117;
 
   /* Bordes y Divisores de Alta Definición */
@@ -140,6 +140,27 @@ body.dark-theme, html.dark-theme {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) var(--bg-card);
+}
+
+/* Scrollbars personalizados e integrados para modo claro y oscuro */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
 
 html {
@@ -191,6 +212,11 @@ input, select, textarea, .input-field {
   outline: none;
   font-family: inherit;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+input::placeholder, select::placeholder, textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.95;
 }
 
 input:focus, select:focus, textarea:focus, .input-field:focus {

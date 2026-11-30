@@ -94,19 +94,23 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({ is
         width: '100%',
         maxWidth: '780px',
         maxHeight: '90vh',
-        overflowY: 'auto',
         boxShadow: 'var(--shadow-xl)',
         display: 'flex',
-        flexDirection: 'column'
+        flexDirection: 'column',
+        overflow: 'hidden'
       }}>
-        {/* Cabecera Modal */}
+        {/* Cabecera Modal (Sticky y fija al desplazarse) */}
         <div style={{
           padding: '1.25rem 1.5rem',
           borderBottom: '1px solid var(--border-color)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          backgroundColor: 'var(--bg-alt)'
+          backgroundColor: 'var(--bg-alt)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          flexShrink: 0
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <div style={{
@@ -136,8 +140,12 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({ is
           </button>
         </div>
 
-        {/* Contenido */}
-        <div style={{ padding: '1.5rem' }}>
+        {/* Contenido con scroll independiente */}
+        <div style={{
+          padding: '1.5rem',
+          overflowY: 'auto',
+          flexGrow: 1
+        }}>
           <div style={{
             backgroundColor: 'var(--color-warning-bg)',
             border: '1px solid rgba(180, 83, 9, 0.25)',
@@ -213,7 +221,8 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({ is
           backgroundColor: 'var(--bg-alt)',
           display: 'flex',
           justifyContent: 'flex-end',
-          gap: '0.75rem'
+          gap: '0.75rem',
+          flexShrink: 0
         }}>
           <button onClick={onClose} className="btn btn-secondary btn-sm">
             Cerrar Calendario

@@ -551,6 +551,9 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                   Realiza tu depósito en practicaja o sucursal por la cantidad exacta de <strong>${costoFinal}.00 MXN</strong> a nombre del Instituto Politécnico Nacional (Convenio CIE <strong>1849201</strong>). Ingresa a continuación los datos de tu comprobante físico:
                 </p>
+                <div style={{ marginTop: '0.5rem', fontSize: '0.78rem', color: 'var(--header-sub-oro)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <span>ⓘ Entorno de demostración académica: Los datos presentados son simulados y no corresponden a trámites institucionales vigentes.</span>
+                </div>
               </div>
 
               {/* Captura de número de autorización / referencia */}

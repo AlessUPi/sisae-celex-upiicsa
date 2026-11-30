@@ -45,31 +45,64 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<'inicio' | 'oferta' | 'convocatorias' | 'servicios' | 'contacto'>('inicio');
 
-  // Detección automática de la sección visible (ScrollSpy - Lámina 3.1)
+  // Detección automática de la sección visible (ScrollSpy de alta precisión)
   React.useEffect(() => {
     if (activeTab !== 'inicio') return;
 
     const handleScroll = () => {
-      const scrollPos = window.scrollY + 160;
+      const scrollY = window.scrollY;
+      const windowHeight = window.innerHeight;
+      const docHeight = document.documentElement.scrollHeight;
+
+      // 1. Si el usuario está al final de la página (dentro de los últimos 140px) -> Contacto
+      if (scrollY + windowHeight >= docHeight - 140) {
+        setActiveSection('contacto');
+        return;
+      }
+
+      // 2. Si está en el encabezado/hero inicial -> Inicio
+      if (scrollY < 250) {
+        setActiveSection('inicio');
+        return;
+      }
+
+      // 3. Evaluar secciones principales mediante máxima área visible en viewport
       const catalogoEl = document.getElementById('catalogo-cursos');
       const convocatoriasEl = document.getElementById('convocatorias');
       const serviciosEl = document.getElementById('servicios-escolares');
-      const footerEl = document.querySelector('footer');
 
-      if (footerEl && window.scrollY + window.innerHeight >= document.body.offsetHeight - 100) {
-        setActiveSection('contacto');
-      } else if (catalogoEl && scrollPos >= catalogoEl.offsetTop) {
-        setActiveSection('oferta');
-      } else if (convocatoriasEl && scrollPos >= convocatoriasEl.offsetTop) {
-        setActiveSection('convocatorias');
-      } else if (serviciosEl && scrollPos >= serviciosEl.offsetTop) {
-        setActiveSection('servicios');
+      const getVisibleHeight = (el: HTMLElement | null) => {
+        if (!el) return 0;
+        const rect = el.getBoundingClientRect();
+        const visibleTop = Math.max(100, rect.top); // Descontar navbar
+        const visibleBottom = Math.min(windowHeight, rect.bottom);
+        return Math.max(0, visibleBottom - visibleTop);
+      };
+
+      const visOferta = getVisibleHeight(catalogoEl);
+      const visConvocatorias = getVisibleHeight(convocatoriasEl);
+      const visServicios = getVisibleHeight(serviciosEl);
+
+      const maxVis = Math.max(visOferta, visConvocatorias, visServicios);
+
+      if (maxVis > 100) {
+        if (maxVis === visOferta) {
+          setActiveSection('oferta');
+        } else if (maxVis === visConvocatorias) {
+          setActiveSection('convocatorias');
+        } else if (maxVis === visServicios) {
+          setActiveSection('servicios');
+        }
       } else {
-        setActiveSection('inicio');
+        // Si ninguna sección tiene al menos 100px visibles
+        if (scrollY < 400) {
+          setActiveSection('inicio');
+        }
       }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
   }, [activeTab]);
 
@@ -296,10 +329,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               padding: '0.5rem 0.85rem',
               borderRadius: '4px',
               fontSize: '0.9rem',
-              fontWeight: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? 700 : 500,
-              color: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? 'var(--nav-active-color)' : 'var(--text-secondary)',
+              fontWeight: (activeTab === 'inicio' && activeSection === 'convocatorias') || activeTab === 'convocatorias' ? 700 : 500,
+              color: (activeTab === 'inicio' && activeSection === 'convocatorias') || activeTab === 'convocatorias' ? 'var(--nav-active-color)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              borderBottom: activeTab === 'convocatorias' || (activeTab === 'inicio' && activeSection === 'convocatorias') ? '2px solid var(--nav-active-color)' : '2px solid transparent'
+              borderBottom: (activeTab === 'inicio' && activeSection === 'convocatorias') || activeTab === 'convocatorias' ? '2px solid var(--nav-active-color)' : '2px solid transparent'
             }}
           >
             Convocatorias

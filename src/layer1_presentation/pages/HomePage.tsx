@@ -7,7 +7,8 @@ import {
   FileCheck2,
   ArrowRight,
   Megaphone,
-  ClipboardCheck
+  ClipboardCheck,
+  Info
 } from 'lucide-react';
 import { HeroBanner } from '../components/HeroBanner';
 import { ActivityCard } from '../components/ActivityCard';
@@ -183,6 +184,43 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div>
+      {/* Aviso Institucional: Entorno de Demostración Académica */}
+      <div className="container" style={{ paddingTop: '1.25rem', paddingBottom: '0.25rem' }}>
+        <div style={{
+          backgroundColor: 'var(--bg-card)',
+          border: '1px solid var(--border-color)',
+          borderLeft: '4px solid var(--header-sub-oro)',
+          borderRadius: 'var(--radius-md)',
+          padding: '0.85rem 1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.85rem',
+          boxShadow: 'var(--shadow-sm)'
+        }}>
+          <div style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '50%',
+            backgroundColor: 'rgba(212, 170, 101, 0.15)',
+            color: 'var(--header-sub-oro)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            <Info size={18} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--header-sub-oro)' }}>
+              Entorno de demostración académica
+            </div>
+            <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', marginTop: '2px', lineHeight: 1.4 }}>
+              Los datos presentados son simulados y no corresponden a trámites institucionales vigentes.
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* 1. Zona de Bienvenida (Hero Conforme a Propuesta SISAE) */}
       <HeroBanner
         onExploreClick={() => {
@@ -234,7 +272,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               />
               <input
                 type="text"
-                placeholder="Buscar por idioma (inglés, francés, alemán), profesor, salón o nivel..."
+                placeholder="Buscar por idioma, profesor, salón o nivel..."
                 className="input-field"
                 style={{ paddingLeft: '2.75rem', width: '100%' }}
                 value={searchQuery}
@@ -242,20 +280,21 @@ export const HomePage: React.FC<HomePageProps> = ({
               />
             </div>
 
-            {/* Selectores de Filtro en Grid */}
+            {/* Selectores de Filtro Distribuidos en 2 Columnas */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
               gap: '1rem',
-              alignItems: 'center'
+              marginBottom: '1rem'
             }}>
               {/* Filtro Idioma */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
                   IDIOMA
                 </label>
                 <select
                   className="input-field"
+                  style={{ width: '100%' }}
                   value={selectedLanguage}
                   onChange={(e) => setSelectedLanguage(e.target.value)}
                 >
@@ -267,11 +306,12 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               {/* Filtro Nivel */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
                   NIVEL ACADÉMICO
                 </label>
                 <select
                   className="input-field"
+                  style={{ width: '100%' }}
                   value={selectedLevel}
                   onChange={(e) => setSelectedLevel(e.target.value)}
                 >
@@ -283,11 +323,12 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               {/* Filtro Modalidad */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
                   MODALIDAD
                 </label>
                 <select
                   className="input-field"
+                  style={{ width: '100%' }}
                   value={selectedModality}
                   onChange={(e) => setSelectedModality(e.target.value)}
                 >
@@ -299,11 +340,12 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               {/* Filtro Turno */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
                   TURNO
                 </label>
                 <select
                   className="input-field"
+                  style={{ width: '100%' }}
                   value={selectedTurno}
                   onChange={(e) => setSelectedTurno(e.target.value)}
                 >
@@ -313,20 +355,20 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <option value="Sabatino">Sabatino (08:00 a 14:00)</option>
                 </select>
               </div>
+            </div>
 
-              {/* Checkbox solo con cupo */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '1.25rem' }}>
-                <input
-                  type="checkbox"
-                  id="onlyAvailable"
-                  checked={onlyAvailable}
-                  onChange={(e) => setOnlyAvailable(e.target.checked)}
-                  style={{ width: '18px', height: '18px', accentColor: 'var(--checkbox-accent)', cursor: 'pointer' }}
-                />
-                <label htmlFor="onlyAvailable" style={{ fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}>
-                  Solo con cupo disponible
-                </label>
-              </div>
+            {/* Checkbox solo con cupo en su propia fila independiente */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.25rem', marginBottom: '0.5rem' }}>
+              <input
+                type="checkbox"
+                id="onlyAvailable"
+                checked={onlyAvailable}
+                onChange={(e) => setOnlyAvailable(e.target.checked)}
+                style={{ width: '18px', height: '18px', accentColor: 'var(--checkbox-accent)', cursor: 'pointer' }}
+              />
+              <label htmlFor="onlyAvailable" style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)', cursor: 'pointer' }}>
+                Solo con cupo disponible
+              </label>
             </div>
 
             {/* Contador de resultados */}
@@ -419,8 +461,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               marginBottom: '0.75rem',
               padding: '0 0.25rem'
             }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                Periodo escolar de prerregistro (Lámina 3.6):
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                Periodo escolar de prerregistro:
               </span>
               <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                 {(['abierto', 'proxima', 'cerrado', 'agotado', 'validacion'] as BannerState[]).map((state) => (
