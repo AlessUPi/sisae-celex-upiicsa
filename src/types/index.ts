@@ -284,6 +284,7 @@ export interface AuthSession {
     curp?: string;
     nombre: string;
     correo: string;
+    telefono?: string;
     rol: UserRole;
     tipoAspirante?: TipoAspirante;
     carrera?: CareerUPIICSA;

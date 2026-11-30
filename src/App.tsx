@@ -63,6 +63,16 @@ export default function App() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [selectedActivity, setSelectedActivity] = useState<CelexCourse | null>(null);
   const [receiptEnrollment, setReceiptEnrollment] = useState<Enrollment | null>(null);
+  const [portalInitialSubTab, setPortalInitialSubTab] = useState<string | undefined>(undefined);
+
+  // Protección de rutas: impide el acceso a portales y paneles privados sin sesión activa
+  useEffect(() => {
+    const protectedTabs = ['alumno', 'portales', 'admin', 'docente', 'administrativo', 'coordinador', 'saes'];
+    if (protectedTabs.includes(activeTab) && !session.isAuthenticated) {
+      setActiveTab('inicio');
+      setIsAuthModalOpen(true);
+    }
+  }, [activeTab, session.isAuthenticated]);
 
   // Subscripciones a servicios y sincronización de URL celex
   useEffect(() => {
@@ -154,6 +164,16 @@ export default function App() {
   const handleLogout = () => {
     authService.logout();
     setActiveTab('inicio');
+    setPortalInitialSubTab(undefined);
+  };
+
+  const handleOpenProfile = () => {
+    if (!session.isAuthenticated) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setPortalInitialSubTab('perfil');
+    setActiveTab('portales');
   };
 
   const handleQuickDemoStudent = () => {
@@ -190,6 +210,7 @@ export default function App() {
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onOpenPreRegister={() => handleStartPreRegister()}
         onOpenCalendar={() => setIsCalendarModalOpen(true)}
+        onOpenProfile={handleOpenProfile}
         onLogout={handleLogout}
       />
 
@@ -339,6 +360,7 @@ export default function App() {
             onOpenSaes={() => setActiveTab('saes')}
             onOpenLayerInspector={() => setIsLayerInspectorOpen(true)}
             onLogout={handleLogout}
+            initialStudentTab={portalInitialSubTab as any}
             defaultRole={
               activeTab === 'administrativo' 
                 ? 'ADMINISTRATIVO' 

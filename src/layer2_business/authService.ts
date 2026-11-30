@@ -288,6 +288,7 @@ class AuthService {
           curp: student.curp,
           nombre: student.nombreCompleto,
           correo: student.correo,
+          telefono: student.telefono,
           rol: 'ALUMNO',
           tipoAspirante: student.tipoAspirante,
           carrera: student.carrera,
@@ -430,6 +431,111 @@ class AuthService {
       // Alumno interno por defecto (Daniel Hernández)
       this.login('2023600123');
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // GESTIÓN DE PERFIL DEL ALUMNO (AUTORIZACIÓN Y PERSISTENCIA CONTROLADA)
+  // -------------------------------------------------------------------------
+  public getStudentProfile(identifierOrId: string): { success: boolean; student?: Student; error?: string } {
+    if (!this.session.isAuthenticated || !this.session.user) {
+      return { success: false, error: 'Sesión no iniciada o expirada.' };
+    }
+
+    const currentUser = this.session.user;
+    const cleanId = identifierOrId.trim().toLowerCase();
+
+    // Regla de Autorización: un alumno sólo puede consultar su propia información
+    if (currentUser.rol === 'ALUMNO') {
+      const isSelf = 
+        currentUser.id.toLowerCase() === cleanId ||
+        currentUser.identificador.toLowerCase() === cleanId ||
+        (currentUser.rfc && currentUser.rfc.toLowerCase() === cleanId);
+
+      if (!isSelf) {
+        return { success: false, error: 'Acceso no autorizado al perfil solicitado.' };
+      }
+    }
+
+    const student = dbRepository.getStudentById(identifierOrId) || dbRepository.getStudentByBoleta(identifierOrId);
+    if (!student) {
+      return { success: false, error: 'Registro de alumno no encontrado en el sistema.' };
+    }
+
+    return { success: true, student };
+  }
+
+  public updateStudentContact(
+    studentId: string, 
+    data: { correo: string; telefono: string }
+  ): { success: boolean; message: string; student?: Student } {
+    // 1. Control de autorización: Verificar sesión válida
+    if (!this.session.isAuthenticated || !this.session.user) {
+      return { success: false, message: 'Acceso no autorizado: Se requiere una sesión activa.' };
+    }
+
+    const currentUser = this.session.user;
+
+    // 2. Control de autorización estricto: El alumno SOLO puede modificar su propio perfil
+    if (currentUser.rol === 'ALUMNO') {
+      const isOwner = 
+        currentUser.id === studentId ||
+        currentUser.identificador.toLowerCase() === studentId.toLowerCase() ||
+        (currentUser.rfc && currentUser.rfc.toLowerCase() === studentId.toLowerCase());
+
+      if (!isOwner) {
+        return { success: false, message: 'Violación de seguridad: No tienes autorización para modificar la información de otro alumno.' };
+      }
+    }
+
+    // 3. Validaciones de formato
+    const cleanEmail = data.correo.trim().toLowerCase();
+    const cleanPhone = data.telefono.trim();
+
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      return { success: false, message: 'Ingresa un correo electrónico válido (ej. usuario@dominio.com).' };
+    }
+
+    const phoneDigits = cleanPhone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      return { success: false, message: 'El número de teléfono móvil debe contener al menos 10 dígitos.' };
+    }
+
+    // 4. Buscar estudiante en la base de datos
+    const student = dbRepository.getStudentById(studentId) || dbRepository.getStudentByBoleta(studentId);
+    if (!student) {
+      return { success: false, message: 'No se encontró el registro del alumno en la base de datos.' };
+    }
+
+    // 5. Modificar exclusivamente datos de contacto (datos institucionales permanecen inmutables)
+    student.correo = cleanEmail;
+    student.telefono = cleanPhone;
+
+    // 6. Guardar en repositorio (persiste en localStorage y sincroniza con Supabase)
+    const saved = dbRepository.saveStudent(student);
+
+    // 7. Sincronizar sesión activa si corresponde al usuario conectado
+    if (currentUser.id === student.id || currentUser.identificador.toLowerCase() === student.boleta.toLowerCase()) {
+      this.session.user.correo = cleanEmail;
+      this.session.user.telefono = cleanPhone;
+      this.notify();
+    }
+
+    // 8. Registro de auditoría institucional
+    dbRepository.addAuditLog({
+      usuario: `${student.nombreCompleto} (${student.boleta})`,
+      rol: 'ALUMNO',
+      accion: 'UPDATE_CONTACT_INFO',
+      ipOrigen: '148.204.67.12 (Portal Alumno SISAE)',
+      detalles: `Actualización de contacto exitosa: correo=${cleanEmail}, tel=${cleanPhone}`,
+      modulo: 'CELEX',
+      nivelSeguridad: 'SUCCESS'
+    });
+
+    return {
+      success: true,
+      message: 'Información de contacto actualizada exitosamente.',
+      student: saved
+    };
   }
 
   public logout() {

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { WeeklyScheduleView } from '../components/WeeklyScheduleView';
 import { EnrollmentReceiptModal } from '../components/EnrollmentReceiptModal';
+import { StudentProfileView } from '../components/StudentProfileView';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { gradesService } from '../../layer2_business/gradesService';
 import { dbRepository } from '../../layer3_data/dbRepository';
@@ -262,6 +263,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           marginBottom: '2rem'
         }}>
           <button
+            onClick={() => setActiveTab('PERFIL')}
+            className={`btn btn-sm ${activeTab === 'PERFIL' ? 'btn-primary' : 'btn-secondary'}`}
+            style={{ borderRadius: 'var(--radius-full)' }}
+          >
+            <User size={16} />
+            <span>Mi Perfil</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('SOLICITUDES')}
             className={`btn btn-sm ${activeTab === 'SOLICITUDES' ? 'btn-primary' : 'btn-secondary'}`}
             style={{ borderRadius: 'var(--radius-full)' }}
@@ -362,6 +372,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         </div>
 
         {/* CONTENIDO SEGÚN PESTAÑA */}
+
+        {/* PESTAÑA 0: MI PERFIL DEL ALUMNO */}
+        {activeTab === 'PERFIL' && (
+          <StudentProfileView
+            session={session}
+            onRefreshData={onRefreshData}
+            onNavigateTab={(tab) => {
+              if (tab === 'inicio' || tab === 'alumno') {
+                setActiveTab('SOLICITUDES');
+              }
+            }}
+          />
+        )}
 
         {/* PESTAÑA 1: SEGUIMIENTO DE SOLICITUDES DE PRE-REGISTRO EN TIEMPO REAL */}
         {activeTab === 'SOLICITUDES' && (

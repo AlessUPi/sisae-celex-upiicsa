@@ -29,6 +29,7 @@ import type {
   UserRole
 } from '../../types';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
+import { StudentProfileView } from '../components/StudentProfileView';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -44,6 +45,7 @@ interface UnifiedPortalsViewProps {
   onOpenLayerInspector?: () => void;
   onLogout: () => void;
   defaultRole?: UserRole;
+  initialStudentTab?: 'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'constancias' | 'comprobantes' | 'notificaciones' | 'ayuda';
   isDemoMode?: boolean;
 }
 
@@ -63,6 +65,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   onOpenLayerInspector: _onOpenLayerInspector,
   onLogout,
   defaultRole,
+  initialStudentTab,
   isDemoMode = false
 }) => {
   // 1. Rol activo en la interfaz
@@ -84,7 +87,16 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   // 2. Sub-pestañas por cada rol
   const [activeMenuAlumno, setActiveMenuAlumno] = useState<
     'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'constancias' | 'comprobantes' | 'notificaciones' | 'ayuda'
-  >('inicio');
+  >(initialStudentTab || 'inicio');
+
+  React.useEffect(() => {
+    if (initialStudentTab) {
+      setActiveMenuAlumno(initialStudentTab);
+      if (initialStudentTab === 'perfil') {
+        setSelectedRole('ALUMNO');
+      }
+    }
+  }, [initialStudentTab]);
 
   const [activeMenuDocente, setActiveMenuDocente] = useState<
     'inicio' | 'grupos' | 'alumnos' | 'asistencias' | 'evaluaciones' | 'horarios' | 'actas' | 'calendario' | 'perfil'
@@ -637,6 +649,21 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   {selectedRole === 'ALUMNO' ? activeMenuAlumno : selectedRole === 'DOCENTE' ? activeMenuDocente : selectedRole === 'ADMINISTRATIVO' ? activeMenuAdmin : activeMenuCoord}
                 </span>
               </div>
+
+              {/* ========================================================================= */}
+              {/* VISTA: MI PERFIL (PORTAL DEL ALUMNO)                                      */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'perfil' && (
+                <StudentProfileView
+                  session={session}
+                  onRefreshData={onRefreshData}
+                  onNavigateTab={(tab) => {
+                    if (tab === 'inicio' || tab === 'alumno') {
+                      setActiveMenuAlumno('inicio');
+                    }
+                  }}
+                />
+              )}
 
               {/* ========================================================================= */}
               {/* 1. VISTA INICIO: PORTAL DEL ALUMNO (LÁMINA 5, 8 Y 9)                       */}

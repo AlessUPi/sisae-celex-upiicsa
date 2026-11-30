@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   LogOut, 
   LogIn, 
   UserCheck, 
+  User,
+  ChevronDown,
   Sun, 
   Moon, 
   BookOpen, 
@@ -30,6 +32,7 @@ interface NavbarProps {
   onOpenPreRegister: () => void;
   onOpenCalendar?: () => void;
   onOpenManual?: () => void;
+  onOpenProfile?: () => void;
   onLogout: () => void;
 }
 
@@ -42,10 +45,24 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAuth,
   onOpenPreRegister,
   onOpenCalendar,
+  onOpenProfile,
   onLogout
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState<'inicio' | 'oferta' | 'convocatorias' | 'servicios' | 'contacto'>('inicio');
+
+  // Cerrar menú de usuario al hacer clic fuera
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Detección automática de la sección visible (ScrollSpy de alta precisión)
   React.useEffect(() => {
@@ -439,25 +456,190 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {session.isAuthenticated && session.user ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div ref={userMenuRef} style={{ position: 'relative' }}>
                 <button
-                  onClick={() => handleTabClick(session.user?.rol === 'ADMIN' || session.user?.rol === 'COORDINADOR' ? 'coordinador' : session.user?.rol === 'ADMINISTRATIVO' ? 'administrativo' : session.user?.rol === 'DOCENTE' ? 'docente' : 'alumno')}
-                  className="btn btn-sm btn-primary"
-                  style={{ borderRadius: '6px', fontWeight: 700, padding: '0.45rem 1rem' }}
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.65rem',
+                    backgroundColor: userMenuOpen ? 'var(--bg-alt)' : 'transparent',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '24px',
+                    padding: '0.3rem 0.85rem 0.3rem 0.35rem',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                    color: 'var(--text-primary)'
+                  }}
+                  aria-expanded={userMenuOpen}
+                  title={`Cuenta activa: ${session.user.nombre}`}
                 >
-                  <span>
-                    {session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN' ? 'Portal de coordinación' : session.user.rol === 'ADMINISTRATIVO' ? 'Portal administrativo' : session.user.rol === 'DOCENTE' ? 'Portal docente' : 'Portal del alumno'}
-                  </span>
+                  {/* Avatar con iniciales */}
+                  <div style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--ipn-guinda)',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 800,
+                    fontSize: '0.78rem',
+                    letterSpacing: '0.5px'
+                  }}>
+                    {session.user.nombre
+                      ? session.user.nombre.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()
+                      : 'US'}
+                  </div>
+
+                  {/* Nombre y Rol */}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', lineHeight: 1.15 }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {session.user.nombre || session.user.identificador}
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--header-sub-oro)', fontWeight: 600 }}>
+                      {session.user.rol === 'ALUMNO' ? 'Alumno' : session.user.rol === 'DOCENTE' ? 'Docente' : session.user.rol === 'COORDINADOR' ? 'Coordinación' : session.user.rol === 'ADMIN' ? 'Administrador' : 'Personal Administrativo'}
+                    </span>
+                  </div>
+
+                  <ChevronDown size={14} style={{ color: 'var(--text-secondary)', transform: userMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
                 </button>
 
-                <button
-                  onClick={onLogout}
-                  className="btn btn-secondary btn-sm"
-                  style={{ padding: '0.45rem 0.75rem', borderRadius: '6px' }}
-                  title="Cerrar sesión"
-                >
-                  <LogOut size={16} />
-                </button>
+                {/* Dropdown del Usuario Autenticado */}
+                {userMenuOpen && (
+                  <div style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    right: 0,
+                    minWidth: '240px',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '8px',
+                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.2)',
+                    padding: '0.5rem',
+                    zIndex: 100,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.2rem'
+                  }}>
+                    {/* Header del dropdown */}
+                    <div style={{ padding: '0.5rem 0.6rem 0.6rem', borderBottom: '1px solid var(--border-color)', marginBottom: '0.25rem' }}>
+                      <p style={{ margin: 0, fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {session.user.nombre}
+                      </p>
+                      <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                        {session.user.identificador ? `ID / Boleta: ${session.user.identificador}` : session.user.correo || ''}
+                      </p>
+                      <span style={{
+                        display: 'inline-block',
+                        marginTop: '4px',
+                        fontSize: '0.68rem',
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        backgroundColor: 'rgba(108, 19, 43, 0.12)',
+                        color: 'var(--ipn-guinda)',
+                        border: '1px solid rgba(108, 19, 43, 0.25)',
+                        fontWeight: 700
+                      }}>
+                        {session.user.rol === 'ALUMNO' ? 'Comunidad Estudiantil' : session.user.rol}
+                      </span>
+                    </div>
+
+                    {/* Opción: Mi Perfil */}
+                    <button
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        if (onOpenProfile) {
+                          onOpenProfile();
+                        } else {
+                          handleTabClick('alumno');
+                        }
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: '6px',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: 'var(--text-primary)',
+                        fontSize: '0.85rem',
+                        fontWeight: 600,
+                        textAlign: 'left',
+                        width: '100%',
+                        transition: 'background-color 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--bg-alt)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <User size={16} color="var(--ipn-guinda)" />
+                      <span>Mi perfil</span>
+                    </button>
+
+                    {/* Opción: Portal Institucional */}
+                    <button
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        handleTabClick(session.user?.rol === 'ADMIN' || session.user?.rol === 'COORDINADOR' ? 'coordinador' : session.user?.rol === 'ADMINISTRATIVO' ? 'administrativo' : session.user?.rol === 'DOCENTE' ? 'docente' : 'portales');
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: '6px',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: 'var(--text-primary)',
+                        fontSize: '0.85rem',
+                        fontWeight: 500,
+                        textAlign: 'left',
+                        width: '100%',
+                        transition: 'background-color 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--bg-alt)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <GraduationCap size={16} color="var(--text-secondary)" />
+                      <span>{session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN' ? 'Portal de coordinación' : session.user.rol === 'ADMINISTRATIVO' ? 'Portal administrativo' : session.user.rol === 'DOCENTE' ? 'Portal docente' : 'Portal del alumno'}</span>
+                    </button>
+
+                    <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '0.25rem 0' }} />
+
+                    {/* Opción: Cerrar Sesión */}
+                    <button
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onLogout();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: '6px',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#ef4444',
+                        fontSize: '0.85rem',
+                        fontWeight: 600,
+                        textAlign: 'left',
+                        width: '100%',
+                        transition: 'background-color 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.08)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <LogOut size={16} color="#ef4444" />
+                      <span>Cerrar sesión</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <button
@@ -639,18 +821,37 @@ export const Navbar: React.FC<NavbarProps> = ({
             {session.isAuthenticated && session.user ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                 <button
-                  onClick={() => handleTabClick(session.user?.rol === 'ADMIN' || session.user?.rol === 'COORDINADOR' ? 'coordinador' : session.user?.rol === 'ADMINISTRATIVO' ? 'administrativo' : session.user?.rol === 'DOCENTE' ? 'docente' : 'alumno')}
+                  onClick={() => {
+                    if (onOpenProfile) onOpenProfile();
+                    else handleTabClick('alumno');
+                  }}
                   className="btn btn-primary"
                   style={{
                     minHeight: '40px',
                     padding: '0 0.75rem',
                     fontSize: '0.78rem',
                     fontWeight: 700,
-                    borderRadius: '6px'
+                    borderRadius: '6px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.45rem'
                   }}
+                  title="Ir a Mi perfil"
                 >
-                  <UserCheck size={14} />
-                  <span>Mi Portal</span>
+                  <div style={{
+                    width: '22px',
+                    height: '22px',
+                    borderRadius: '50%',
+                    backgroundColor: 'rgba(255,255,255,0.25)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '0.68rem',
+                    fontWeight: 800
+                  }}>
+                    {session.user.nombre ? session.user.nombre.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase() : 'US'}
+                  </div>
+                  <span>Mi perfil</span>
                 </button>
                 <button
                   onClick={onLogout}
@@ -880,13 +1081,63 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Inicio o Cierre de Sesión */}
               {session.isAuthenticated && session.user ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {/* Tarjeta de Identidad del Usuario */}
+                  <div style={{
+                    padding: '0.65rem 0.75rem',
+                    backgroundColor: 'var(--bg-alt)',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-color)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.65rem'
+                  }}>
+                    <div style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--ipn-guinda)',
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 800,
+                      fontSize: '0.85rem',
+                      flexShrink: 0
+                    }}>
+                      {session.user.nombre ? session.user.nombre.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase() : 'US'}
+                    </div>
+                    <div style={{ overflow: 'hidden' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+                        {session.user.nombre}
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--header-sub-oro)', fontWeight: 600 }}>
+                        {session.user.rol === 'ALUMNO' ? 'Alumno · Comunidad IPN' : session.user.rol}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mi Perfil */}
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      handleTabClick(session.user?.rol === 'ADMIN' || session.user?.rol === 'COORDINADOR' ? 'coordinador' : session.user?.rol === 'ADMINISTRATIVO' ? 'administrativo' : session.user?.rol === 'DOCENTE' ? 'docente' : 'alumno');
+                      if (onOpenProfile) onOpenProfile();
+                      else handleTabClick('alumno');
+                    }}
+                    className="btn btn-secondary"
+                    style={{ width: '100%', minHeight: '44px', fontWeight: 600, justifyContent: 'flex-start', gap: '0.75rem' }}
+                  >
+                    <User size={18} color="var(--ipn-guinda)" />
+                    <span>Mi perfil</span>
+                  </button>
+
+                  {/* Portal Institucional */}
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleTabClick(session.user?.rol === 'ADMIN' || session.user?.rol === 'COORDINADOR' ? 'coordinador' : session.user?.rol === 'ADMINISTRATIVO' ? 'administrativo' : session.user?.rol === 'DOCENTE' ? 'docente' : 'portales');
                     }}
                     className="btn btn-primary"
-                    style={{ width: '100%', minHeight: '44px', fontWeight: 700 }}
+                    style={{ width: '100%', minHeight: '44px', fontWeight: 700, justifyContent: 'flex-start', gap: '0.75rem' }}
                   >
                     <UserCheck size={18} />
                     <span>
@@ -894,15 +1145,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </span>
                   </button>
 
+                  {/* Cerrar Sesión */}
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);
                       onLogout();
                     }}
                     className="btn btn-secondary"
-                    style={{ width: '100%', minHeight: '44px' }}
+                    style={{ width: '100%', minHeight: '44px', color: '#ef4444', justifyContent: 'flex-start', gap: '0.75rem' }}
                   >
-                    <LogOut size={18} />
+                    <LogOut size={18} color="#ef4444" />
                     <span>Cerrar sesión</span>
                   </button>
                 </div>
