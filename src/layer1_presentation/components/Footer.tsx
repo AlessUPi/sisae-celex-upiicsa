@@ -27,15 +27,11 @@ export const Footer: React.FC<FooterProps> = ({
       marginTop: 'auto'
     }}>
       <div className="container">
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '2.5rem',
-          marginBottom: '3rem'
-        }}>
+        {/* Grid del pie de página: 1 col celular, 2 col tablet, 3 col computadora */}
+        <div className="footer-grid" style={{ marginBottom: '3rem' }}>
           {/* Columna 1: Identidad Institucional con Logos Oficiales */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '1.25rem' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
               <div style={{
                 display: 'flex',
                 alignItems: 'center',

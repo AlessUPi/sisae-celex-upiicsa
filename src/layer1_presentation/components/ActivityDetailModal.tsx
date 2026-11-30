@@ -47,15 +47,21 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
           <button
             onClick={onClose}
             className="btn btn-secondary btn-sm"
+            aria-label="Cerrar ficha"
             style={{
               position: 'absolute',
-              top: '16px',
-              right: '16px',
+              top: '14px',
+              right: '14px',
               borderRadius: '50%',
-              padding: '0.45rem',
-              backgroundColor: 'rgba(0,0,0,0.6)',
+              width: '40px',
+              height: '40px',
+              backgroundColor: 'rgba(0,0,0,0.65)',
               color: '#ffffff',
-              border: 'none'
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10
             }}
           >
             <X size={18} />
@@ -63,12 +69,14 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
 
           <div style={{
             position: 'absolute',
-            bottom: '16px',
-            left: '20px',
-            right: '20px',
+            bottom: '14px',
+            left: '16px',
+            right: '16px',
             display: 'flex',
+            flexWrap: 'wrap',
             justifyContent: 'space-between',
-            alignItems: 'flex-end'
+            alignItems: 'flex-end',
+            gap: '0.5rem'
           }}>
             <div>
               <span className="badge badge-gold" style={{ marginBottom: '0.5rem', marginRight: '0.5rem' }}>

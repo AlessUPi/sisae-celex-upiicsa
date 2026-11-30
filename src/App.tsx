@@ -195,16 +195,21 @@ export default function App() {
 
       {/* Franja Institucional de Avisos Académicos Vigentes (Conforme a Propuesta SISAE) */}
       <div 
-        onClick={() => setActiveTab('convocatorias')}
+        onClick={() => {
+          if (activeTab !== 'inicio') setActiveTab('inicio');
+          setTimeout(() => {
+            document.getElementById('convocatorias')?.scrollIntoView({ behavior: 'smooth' });
+          }, 120);
+        }}
         style={{
           backgroundColor: 'var(--ipn-guinda)',
           color: '#ffffff',
-          padding: '0.45rem 1.25rem',
+          padding: '0.35rem 0.75rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '0.5rem',
-          fontSize: '0.85rem',
+          gap: '0.4rem',
+          fontSize: 'clamp(0.72rem, 2vw, 0.85rem)',
           cursor: 'pointer',
           borderBottom: '1px solid var(--ipn-guinda-dark)',
           zIndex: 40,
@@ -212,7 +217,7 @@ export default function App() {
         }}
         title="Consultar convocatorias oficiales y fechas del semestre 2026-2"
       >
-        <span>Consulta las convocatorias y fechas del periodo escolar vigente.</span>
+        <span>Consulta las convocatorias y fechas del periodo escolar vigente</span>
         <span style={{ fontSize: '0.8rem', opacity: 0.85 }}>↓</span>
       </div>
 

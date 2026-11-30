@@ -400,8 +400,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
             </div>
           </div>
 
-          {/* CUERPO DEL PORTAL: SIDEBAR IZQUIERDO Y CONTENIDO DERECHO */}
-          <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', minHeight: '680px' }}>
+          {/* CUERPO DEL PORTAL: SIDEBAR IZQUIERDO Y CONTENIDO DERECHO (Responsivo) */}
+          <div className="portal-layout-grid">
             
             {/* SIDEBAR DE SERVICIOS */}
             <aside style={{

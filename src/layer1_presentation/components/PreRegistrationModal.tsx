@@ -201,13 +201,16 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
         <div className="modal-header" style={{
           background: 'linear-gradient(90deg, var(--ipn-guinda) 0%, #892658 100%)',
           color: '#ffffff',
-          padding: '1.25rem 1.75rem',
+          padding: '1rem 1.25rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '1rem'
+          gap: '0.75rem',
+          position: 'sticky',
+          top: 0,
+          zIndex: 10
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
             <div style={{
               display: 'flex',
               alignItems: 'center',
@@ -217,52 +220,70 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
               borderRadius: '8px',
               flexShrink: 0
             }}>
-              <img src={logoIpn} alt="IPN" style={{ height: '34px', width: 'auto', objectFit: 'contain' }} />
-              <div style={{ width: '1px', height: '20px', backgroundColor: '#e2e8f0' }} />
-              <img src={logoUpiicsa} alt="UPIICSA" style={{ height: '34px', width: 'auto', objectFit: 'contain' }} />
+              <img src={logoIpn} alt="IPN" style={{ height: '30px', width: 'auto', objectFit: 'contain' }} />
+              <div style={{ width: '1px', height: '18px', backgroundColor: '#e2e8f0' }} />
+              <img src={logoUpiicsa} alt="UPIICSA" style={{ height: '30px', width: 'auto', objectFit: 'contain' }} />
             </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: '#fed7aa', fontWeight: 700, letterSpacing: '0.05em' }}>
-                MÓDULO CELEX UPIICSA • TRÁMITE DIGITAL
+            <div style={{ minWidth: 0 }}>
+              <span style={{ fontSize: '0.7rem', color: '#fed7aa', fontWeight: 700, letterSpacing: '0.04em', display: 'block' }}>
+                MÓDULO CELEX UPIICSA
               </span>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, marginTop: '2px' }}>
-                Pre-Registro de Aspirantes a Lenguas Extranjeras
+              <h2 style={{ fontSize: 'clamp(1.05rem, 2.5vw, 1.35rem)', fontWeight: 800, marginTop: '2px', lineHeight: 1.2 }}>
+                Pre-Registro de Aspirantes
               </h2>
             </div>
           </div>
-          <button onClick={onClose} className="btn btn-secondary btn-sm" style={{ borderRadius: '50%', padding: '0.4rem', color: '#ffffff', backgroundColor: 'rgba(255,255,255,0.2)', border: 'none', flexShrink: 0 }}>
+          <button 
+            onClick={onClose} 
+            className="btn btn-secondary btn-sm" 
+            aria-label="Cerrar ventana"
+            style={{ 
+              borderRadius: '50%', 
+              width: '40px', 
+              height: '40px', 
+              color: '#ffffff', 
+              backgroundColor: 'rgba(255,255,255,0.2)', 
+              border: 'none', 
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
             <X size={18} />
           </button>
         </div>
 
-        {/* Stepper Visual de 4 Pasos */}
+        {/* Stepper Visual de 4 Pasos Adaptable */}
         <div style={{
           display: 'flex',
           justifyContent: 'space-between',
-          padding: '1rem 1.75rem',
+          padding: '0.75rem 1rem',
           backgroundColor: 'var(--bg-alt)',
           borderBottom: '1px solid var(--border-color)',
-          fontSize: '0.8rem',
-          fontWeight: 700
+          fontSize: '0.78rem',
+          fontWeight: 700,
+          gap: '0.35rem',
+          overflowX: 'auto'
         }}>
-          <div style={{ color: step >= 1 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ color: step >= 1 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
             <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: step >= 1 ? 'var(--ipn-guinda)' : 'var(--border-color)', color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem' }}>1</span>
             <span>Aspirante</span>
           </div>
 
-          <div style={{ color: step >= 2 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ color: step >= 2 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
             <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: step >= 2 ? 'var(--ipn-guinda)' : 'var(--border-color)', color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem' }}>2</span>
-            <span>Curso & Idioma</span>
+            <span>Curso</span>
           </div>
 
-          <div style={{ color: step >= 3 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ color: step >= 3 ? 'var(--header-sub-guinda)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
             <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: step >= 3 ? 'var(--ipn-guinda)' : 'var(--border-color)', color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem' }}>3</span>
-            <span>Pago & Voucher</span>
+            <span>Pago</span>
           </div>
 
-          <div style={{ color: step === 4 ? 'var(--color-success)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ color: step === 4 ? 'var(--color-success)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
             <span style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: step === 4 ? 'var(--color-success)' : 'var(--border-color)', color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem' }}>4</span>
-            <span>Folio Oficial</span>
+            <span>Folio</span>
           </div>
         </div>
 

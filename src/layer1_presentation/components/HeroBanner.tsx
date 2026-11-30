@@ -33,16 +33,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     }}>
       <div className="container" style={{ maxWidth: '1240px', margin: '0 auto' }}>
         
-        {/* Distribución a Dos Columnas en Escritorio (Lámina 2.1) */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
-          gap: '2.5rem',
-          alignItems: 'start'
-        }}>
+        {/* Distribución Responsiva: 1 columna en móvil, 2 en escritorio (Lámina 2.1) */}
+        <div className="hero-grid">
           
           {/* Columna Izquierda: Identidad y Acciones de Bienvenida */}
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
             <div style={{
               fontSize: '0.85rem',
               fontWeight: 800,
@@ -55,7 +50,6 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             </div>
 
             <h1 style={{
-              fontSize: '2.6rem',
               fontWeight: 800,
               lineHeight: 1.15,
               color: 'var(--hero-title-color)',
@@ -78,14 +72,14 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               fontSize: '1.05rem',
               color: 'var(--text-secondary)',
               lineHeight: 1.6,
-              marginBottom: '2rem',
+              marginBottom: '1.75rem',
               maxWidth: '540px'
             }}>
               Consulta la oferta académica, realiza tu prerregistro y da seguimiento a tus servicios escolares en línea.
             </p>
 
-            {/* Acciones principales */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
+            {/* Acciones principales (Ancho completo en celulares) */}
+            <div className="hero-buttons" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
               <button
                 onClick={onOpenPreRegister}
                 className="btn btn-primary"
@@ -123,16 +117,18 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
             {/* Ubicación Oficial del Logotipo CELEX UPIICSA (Lámina 2 / Imagen 1) */}
             <div style={{
-              marginTop: '2rem',
-              padding: '1rem 1.25rem',
+              marginTop: '1.75rem',
+              padding: '0.85rem 1.15rem',
               backgroundColor: 'var(--bg-card)',
               borderRadius: '10px',
               border: '1px solid var(--border-color)',
               display: 'flex',
               alignItems: 'center',
-              gap: '1.25rem',
+              gap: '1rem',
               boxShadow: 'var(--shadow-sm)',
-              maxWidth: '480px'
+              maxWidth: '480px',
+              width: '100%',
+              boxSizing: 'border-box'
             }}>
               <div style={{
                 backgroundColor: '#ffffff',
@@ -147,15 +143,15 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 <img 
                   src={logoCelex} 
                   alt="Logotipo Oficial CELEX UPIICSA" 
-                  style={{ height: '54px', width: 'auto', objectFit: 'contain' }}
+                  style={{ height: '48px', width: 'auto', objectFit: 'contain' }}
                 />
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--header-sub-guinda)', letterSpacing: '0.02em' }}>
                   CELEX · UPIICSA
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '2px', lineHeight: 1.4 }}>
-                  Centro de Lenguas Extranjeras · Unidad Profesional Interdisciplinaria de Ingeniería y Ciencias Sociales y Administrativas
+                  Centro de Lenguas Extranjeras · UPIICSA
                 </div>
               </div>
             </div>
@@ -166,10 +162,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             backgroundColor: 'var(--bg-card)',
             borderRadius: '12px',
             border: '1px solid var(--border-color)',
-            padding: '1.75rem',
-            boxShadow: 'var(--shadow-sm)'
+            padding: '1.5rem',
+            boxShadow: 'var(--shadow-sm)',
+            minWidth: 0
           }}>
-            {/* Oferta de idiomas: Abreviaturas EN, FR, DE, IT */}
+            {/* Oferta de idiomas: Abreviaturas EN, FR, DE, IT (Grid responsivo 2 o 4 columnas) */}
             <div style={{ marginBottom: '1.5rem' }}>
               <h3 style={{
                 fontSize: '1rem',
@@ -180,12 +177,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 Oferta de idiomas
               </h3>
 
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(4, 1fr)',
-                gap: '0.75rem',
-                textAlign: 'center'
-              }}>
+              <div className="languages-grid">
                 <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                   <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>EN</div>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Inglés</div>

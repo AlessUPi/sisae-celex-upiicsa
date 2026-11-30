@@ -167,16 +167,24 @@ html {
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
   scroll-behavior: smooth;
   color-scheme: light dark;
+  overflow-x: hidden;
+  width: 100%;
 }
 
 body {
   background-color: var(--bg-main);
   color: var(--text-main);
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   transition: background-color var(--transition-normal), color var(--transition-normal);
   line-height: 1.5;
+}
+
+img, svg, video {
+  max-width: 100%;
 }
 
 #root {
@@ -239,14 +247,22 @@ input:disabled, select:disabled, textarea:disabled, button:disabled, .btn:disabl
   cursor: not-allowed !important;
 }
 
-/* Contenedor Principal */
+/* Contenedor Principal con Márgenes Adaptables */
 .container {
   width: 100%;
-  max-width: 1280px;
+  max-width: 1240px;
   margin-left: auto;
   margin-right: auto;
-  padding-left: 1.25rem;
-  padding-right: 1.25rem;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  box-sizing: border-box;
+}
+
+@media (min-width: 768px) {
+  .container {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
 }
 
 /* Botones con estilo institucional */
@@ -587,128 +603,327 @@ body.dark-theme .badge-danger {
 }
 
 /* ==========================================================
-   DISEÑO RESPONSIVO: MÓVILES (SMARTPHONES) Y TABLETS
+   DISEÑO RESPONSIVO (MOBILE FIRST): MÓVILES, TABLETS Y ESCRITORIO
    ========================================================== */
 
 /* Clases de Visibilidad por Dispositivo */
 .mobile-only {
-  display: none !important;
-}
-
-.desktop-only {
   display: flex !important;
 }
 
-/* Tablets y Pantallas Medianas (<= 992px) */
-@media (max-width: 992px) {
-  .container {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
+.desktop-only {
+  display: none !important;
+}
 
-  h1 {
-    font-size: 2rem !important;
+@media (min-width: 769px) {
+  .mobile-only {
+    display: none !important;
+  }
+  .desktop-only {
+    display: flex !important;
   }
 }
 
-/* Teléfonos y Tablets Pequeñas (<= 768px) */
+/* Tipografía Adaptable Fluida con clamp() */
+h1 {
+  font-size: clamp(1.75rem, 4vw + 0.5rem, 2.6rem);
+}
+
+h2 {
+  font-size: clamp(1.35rem, 3vw + 0.3rem, 2.2rem);
+}
+
+h3 {
+  font-size: clamp(1.1rem, 2vw + 0.2rem, 1.5rem);
+}
+
+/* Grids Institucionales Responsivos (Mobile First) */
+.portals-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .portals-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1025px) {
+  .portals-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.courses-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .courses-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1025px) {
+  .courses-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+  }
+}
+
+.announcements-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .announcements-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1025px) {
+  .announcements-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+}
+
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .footer-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1025px) {
+  .footer-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2.5rem;
+  }
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (min-width: 880px) {
+  .hero-grid {
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 2.5rem;
+  }
+}
+
+.languages-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.65rem;
+  text-align: center;
+}
+
+@media (min-width: 480px) {
+  .languages-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.75rem;
+  }
+}
+
+.filters-selectors-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 640px) {
+  .filters-selectors-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.portal-layout-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 600px;
+}
+
+@media (min-width: 860px) {
+  .portal-layout-grid {
+    grid-template-columns: 260px 1fr;
+  }
+}
+
+/* Controles e Interacción Táctil (Touch Targets >= 44px) */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 @media (max-width: 768px) {
-  .desktop-only {
-    display: none !important;
+  .btn {
+    min-height: 44px;
+    padding: 0.65rem 1.15rem;
+    font-size: 0.925rem;
   }
 
-  .mobile-only {
-    display: flex !important;
+  input, select, textarea, .input-field {
+    min-height: 44px;
+    font-size: 16px !important; /* Previene auto-zoom en Safari iOS */
   }
 
-  .container {
-    padding-left: 0.85rem;
-    padding-right: 0.85rem;
+  /* Botones principales de ancho completo en móvil */
+  .hero-buttons {
+    flex-direction: column !important;
+    width: 100%;
   }
 
-  /* Barra institucional compacta en móvil */
-  .navbar-top-bar {
-    font-size: 0.72rem !important;
-    padding: 0.25rem 0.75rem !important;
+  .hero-buttons .btn {
+    width: 100% !important;
+    justify-content: center;
   }
 
-  .navbar-top-bar .desktop-only {
-    display: none !important;
+  .banner-dinamico {
+    padding: 1.25rem 1rem !important;
   }
 
-  /* Navegación y botones adaptables */
-  .navbar-nav {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 0.35rem;
-    max-width: 100%;
-  }
-
-  /* Modales en móvil */
+  /* Modales en móvil: Casi pantalla completa y scroll vertical */
   .modal-overlay {
-    padding: 0.5rem;
-    align-items: flex-end;
+    padding: 0.75rem !important;
+    align-items: center !important;
   }
 
   .modal-content {
-    max-height: 92vh;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 94vh !important;
+    border-radius: var(--radius-md) !important;
   }
 
   .modal-header {
-    padding: 1rem 1.25rem;
+    padding: 1rem 1.15rem !important;
   }
 
   .modal-body {
-    padding: 1.15rem;
+    padding: 1.15rem 1rem !important;
   }
 
   .modal-footer {
-    padding: 1rem 1.25rem;
-    flex-direction: column-reverse;
+    padding: 1rem 1.15rem !important;
+    flex-direction: column !important;
   }
 
   .modal-footer .btn {
-    width: 100%;
-  }
-
-  /* Tipografía fluida en móviles */
-  h1 {
-    font-size: 1.75rem !important;
-  }
-
-  h2 {
-    font-size: 1.4rem !important;
-  }
-
-  h3 {
-    font-size: 1.15rem !important;
-  }
-
-  /* Formularios y botones táctiles */
-  .btn {
-    padding: 0.6rem 1rem;
-    font-size: 0.9rem;
-    min-height: 42px; /* Target táctil ergonómico */
-  }
-
-  .form-control {
-    font-size: 16px; /* Evita zoom automático en Safari iOS */
-    min-height: 42px;
+    width: 100% !important;
   }
 }
 
-/* Teléfonos Compactos (<= 480px) */
-@media (max-width: 480px) {
-  .btn-lg {
-    width: 100%;
-    font-size: 1rem;
-    padding: 0.75rem 1rem;
-  }
+/* ==========================================================
+   ESTILOS PARA EL MENÚ LATERAL DESPLEGABLE MÓVIL (DRAWER)
+   ========================================================== */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  animation: fadeIn 0.2s ease-out forwards;
+}
 
-  .card {
-    border-radius: var(--radius-md);
+.drawer-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(340px, 86vw);
+  background-color: var(--bg-card);
+  border-right: 1px solid var(--border-color);
+  box-shadow: var(--shadow-xl);
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideInLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
   }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.drawer-header {
+  padding: 1.15rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justifyContent: space-between;
+  background-color: var(--bg-alt);
+}
+
+.drawer-body {
+  padding: 1rem;
+  overflow-y: auto;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 1rem;
+  min-height: 46px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 0.925rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-decoration: none;
+  width: 100%;
+}
+
+.drawer-item:hover, .drawer-item:focus {
+  background-color: var(--bg-alt);
+  color: var(--nav-active-color);
+}
+
+.drawer-item.active {
+  background-color: var(--ipn-guinda-glow);
+  color: var(--nav-active-color);
+  font-weight: 700;
+}
+
+.drawer-footer {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 

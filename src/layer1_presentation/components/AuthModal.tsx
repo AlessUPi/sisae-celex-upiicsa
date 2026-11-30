@@ -9,7 +9,6 @@ import { authService } from '../../layer2_business/authService';
 import type { CareerUPIICSA, TurnoType, TipoAspirante } from '../../types';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
-import logoCelex from '../../assets/logo_celex.jpg';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -110,14 +109,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="modal-header" style={{
           backgroundColor: 'var(--ipn-guinda)',
           color: '#ffffff',
-          padding: '1.25rem 1.5rem',
+          padding: '1rem 1.25rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '1rem',
+          gap: '0.75rem',
           borderBottom: '1px solid var(--ipn-guinda-dark)'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
             <div style={{
               display: 'flex',
               alignItems: 'center',
@@ -127,17 +126,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               borderRadius: '6px',
               flexShrink: 0
             }}>
-              <img src={logoIpn} alt="IPN" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
-              <div style={{ width: '1px', height: '18px', backgroundColor: '#e2e8f0' }} />
-              <img src={logoUpiicsa} alt="UPIICSA" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
-              <div style={{ width: '1px', height: '18px', backgroundColor: '#e2e8f0' }} />
-              <img src={logoCelex} alt="CELEX" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
+              <img src={logoIpn} alt="IPN" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
+              <div style={{ width: '1px', height: '16px', backgroundColor: '#e2e8f0' }} />
+              <img src={logoUpiicsa} alt="UPIICSA" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
             </div>
-            <div>
-              <span style={{ fontSize: '0.75rem', color: '#fed7aa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                SISAE · Módulo CELEX UPIICSA
+            <div style={{ minWidth: 0 }}>
+              <span style={{ fontSize: '0.7rem', color: '#fed7aa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
+                SISAE · MÓDULO CELEX
               </span>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: '2px' }}>
+              <h3 style={{ fontSize: 'clamp(1.05rem, 2.5vw, 1.25rem)', fontWeight: 800, marginTop: '2px', lineHeight: 1.2 }}>
                 Autenticación Institucional
               </h3>
             </div>
@@ -145,7 +142,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button 
             onClick={onClose} 
             className="btn btn-secondary btn-sm" 
-            style={{ borderRadius: '50%', padding: '0.4rem', color: '#ffffff', backgroundColor: 'rgba(255,255,255,0.2)', border: 'none', flexShrink: 0 }}
+            aria-label="Cerrar modal de autenticación"
+            style={{ 
+              borderRadius: '50%', 
+              width: '40px', 
+              height: '40px', 
+              color: '#ffffff', 
+              backgroundColor: 'rgba(255,255,255,0.2)', 
+              border: 'none', 
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
           >
             <X size={18} />
           </button>

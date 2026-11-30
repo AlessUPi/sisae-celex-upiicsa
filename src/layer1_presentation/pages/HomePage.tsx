@@ -234,6 +234,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* 2. Servicios Escolares: 4 Portales Institucionales (Imagen 4) */}
       <PortalsSection
+        session={session}
         onSelectRolePortal={(role) => {
           if (onSelectRolePortal) {
             onSelectRolePortal(role);
@@ -263,7 +264,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {/* Barra de Filtros Avanzada */}
-          <div className="card" style={{ padding: '1.5rem', marginBottom: '2.5rem' }}>
+          <div className="card" style={{ padding: 'clamp(1rem, 2.5vw, 1.5rem)', marginBottom: '2.5rem' }}>
             {/* Buscador de texto */}
             <div style={{ position: 'relative', marginBottom: '1.25rem' }}>
               <Search
@@ -280,13 +281,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               />
             </div>
 
-            {/* Selectores de Filtro Distribuidos en 2 Columnas */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: '1rem',
-              marginBottom: '1rem'
-            }}>
+            {/* Selectores de Filtro Responsivos (1 col en móvil, 2 col en tablet/escritorio) */}
+            <div className="filters-selectors-grid">
               {/* Filtro Idioma */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
@@ -402,13 +398,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Grid de Cursos de Idiomas */}
+          {/* Grid de Cursos de Idiomas (1 col celular, 2 col tablet, 3 col computadora) */}
           {filteredActivities.length > 0 ? (
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-              gap: '2rem'
-            }}>
+            <div className="courses-grid">
               {filteredActivities.map(activity => (
                 <ActivityCard
                   key={activity.id}
@@ -487,9 +479,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
             </div>
 
-            {/* Banner Dinámico */}
-            <div style={{
-              padding: '2.25rem 2.5rem',
+            {/* Banner Dinámico Responsivo */}
+            <div className="banner-dinamico" style={{
+              padding: 'clamp(1.25rem, 3vw, 2.25rem)',
               borderRadius: '12px',
               backgroundColor: 'var(--ipn-guinda)',
               color: '#ffffff',
@@ -497,7 +489,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '1.5rem',
+              gap: '1.25rem',
               boxShadow: '0 4px 14px rgba(89, 21, 47, 0.25)',
               transition: 'all 0.25s ease'
             }}>
@@ -569,7 +561,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="container">
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
             gap: '1.5rem'
           }}>
             {/* Tarjeta Calendario */}

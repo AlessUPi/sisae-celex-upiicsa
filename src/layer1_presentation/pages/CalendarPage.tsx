@@ -109,9 +109,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
   return (
     <div style={{
-      backgroundColor: '#F4F5F7',
+      backgroundColor: 'var(--bg-main)',
+      color: 'var(--text-main)',
       minHeight: '100vh',
-      padding: '2.5rem 1rem 4rem'
+      padding: '2rem 1rem 4rem'
     }}>
       <div className="container" style={{ maxWidth: '980px', margin: '0 auto' }}>
         
@@ -131,14 +132,14 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.4rem',
-              backgroundColor: '#ffffff'
+              backgroundColor: 'var(--bg-card)'
             }}
           >
             <ChevronLeft size={16} />
             <span>Volver al inicio</span>
           </button>
 
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               onClick={() => window.print()}
               className="btn btn-secondary btn-sm"
@@ -146,7 +147,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.4rem',
-                backgroundColor: '#ffffff'
+                backgroundColor: 'var(--bg-card)'
               }}
             >
               <Printer size={15} />

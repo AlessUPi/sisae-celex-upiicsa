@@ -31,56 +31,64 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
         border: '1px solid var(--border-color)',
         width: '100%',
         maxWidth: '820px',
-        maxHeight: '90vh',
-        overflowY: 'auto',
+        maxHeight: '92vh',
         boxShadow: 'var(--shadow-xl)',
         display: 'flex',
-        flexDirection: 'column'
+        flexDirection: 'column',
+        overflow: 'hidden'
       }}>
-        {/* Cabecera */}
+        {/* Cabecera Sticky */}
         <div style={{
-          padding: '1.25rem 1.5rem',
+          padding: '1rem 1.25rem',
           borderBottom: '1px solid var(--border-color)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          backgroundColor: 'var(--bg-alt)'
+          backgroundColor: 'var(--bg-alt)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          flexShrink: 0
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
             <div style={{
               backgroundColor: 'var(--ipn-guinda)',
               color: '#ffffff',
               padding: '8px',
               borderRadius: 'var(--radius-md)',
-              display: 'flex'
+              display: 'flex',
+              flexShrink: 0
             }}>
-              <BookOpen size={22} />
+              <BookOpen size={20} />
             </div>
-            <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--header-title-color)' }}>
-                Manual de Usuario y Guía de Operación
+            <div style={{ minWidth: 0 }}>
+              <h3 style={{ fontSize: 'clamp(1rem, 2.5vw, 1.2rem)', fontWeight: 800, color: 'var(--header-title-color)', lineHeight: 1.2 }}>
+                Manual de Usuario y Operación
               </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Procedimientos y trámites en el Sistema de Administración Escolar (SISAE CELEX)
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                Procedimientos del SISAE CELEX UPIICSA
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Cerrar manual"
             className="btn btn-secondary btn-sm"
-            style={{ borderRadius: '50%', padding: '0.4rem', border: 'none' }}
+            style={{ borderRadius: '50%', width: '40px', height: '40px', padding: 0, border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* Selector de perfil */}
+        {/* Selector de perfil con soporte táctil */}
         <div style={{
-          padding: '0.75rem 1.5rem',
+          padding: '0.65rem 1rem',
           borderBottom: '1px solid var(--border-color)',
           display: 'flex',
           gap: '0.5rem',
-          backgroundColor: 'var(--bg-card)'
+          backgroundColor: 'var(--bg-card)',
+          overflowX: 'auto',
+          flexShrink: 0
         }}>
           <button
             onClick={() => setActiveTab('ALUMNO')}
@@ -108,8 +116,8 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
           </button>
         </div>
 
-        {/* Contenido según perfil */}
-        <div style={{ padding: '1.75rem' }}>
+        {/* Contenido según perfil con scroll vertical independiente */}
+        <div style={{ padding: 'clamp(1rem, 2.5vw, 1.75rem)', overflowY: 'auto', flexGrow: 1 }}>
           {activeTab === 'ALUMNO' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               <div style={{

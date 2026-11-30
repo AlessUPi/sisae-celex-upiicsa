@@ -76,12 +76,8 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
           </div>
         </div>
 
-        {/* Grid de Comunicados */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-          gap: '1.5rem'
-        }}>
+        {/* Grid de Comunicados: 1 col celular, 2 col tablet, 3 col computadora */}
+        <div className="announcements-grid">
           {filtered.map(ann => {
             const badge = getBadgeStyle(ann.prioridad);
             return (
