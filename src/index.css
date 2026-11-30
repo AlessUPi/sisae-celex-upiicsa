@@ -212,14 +212,28 @@ button, input, select, textarea {
 
 /* Campos de Formulario Institucionales */
 input, select, textarea, .input-field {
+  width: 100%;
+  box-sizing: border-box;
   background-color: var(--bg-card);
   color: var(--text-main);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  padding: 0.6rem 0.85rem;
+  padding: 0.65rem 0.85rem;
   outline: none;
   font-family: inherit;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.form-row-2col {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .form-row-2col {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 input::placeholder, select::placeholder, textarea::placeholder {

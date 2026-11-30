@@ -141,7 +141,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     if (!req) return;
     const course = activities.find(a => a.id === req.cursoId);
     const result = enrollmentService.approveAndAssignRequest(reqId, {
-      grupo: req.grupoAsignado || 'ING-B2-02',
+      grupo: req.grupoAsignado || course?.codigoGrupo || course?.subnivel || 'BAS-02',
       salon: req.salonAsignado || 'Edificio CELEX - Aula 102',
       profesorNombre: req.profesorAsignado || 'Lic. Brenda Morales Estrada',
       horarioTexto: req.horarioDeseado || `${course?.dias.join(', ')} ${course?.horaInicio} - ${course?.horaFin}`,
@@ -1023,23 +1023,29 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   }}>
                     <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Solicitudes recibidas</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>{requests.length || 12}</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>{requests.length}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Periodo escolar vigente 2026-2</div>
                     </div>
                     <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Pendientes de validación</div>
                       <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>
-                        {requests.filter(r => r.estado === 'REGISTRADA' || r.estado === 'EN_REVISION').length || 5}
+                        {requests.filter(r => r.estado === 'REGISTRADA' || r.estado === 'EN_REVISION').length}
                       </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>En revisión de pago y boleta</div>
                     </div>
                     <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Documentos observados</div>
                       <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>
-                        {requests.filter(r => r.estado === 'REQUIERE_CORRECCION').length || 3}
+                        {requests.filter(r => r.estado === 'REQUIERE_CORRECCION').length}
                       </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Requiere corrección del aspirante</div>
                     </div>
                     <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Inscripciones confirmadas</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.35rem' }}>24</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.35rem' }}>
+                        {_enrollments.length}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Periodo escolar vigente 2026-2</div>
                     </div>
                   </div>
 
@@ -1110,7 +1116,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           {filteredRequests.slice(0, 6).map((req) => (
                             <tr key={req.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
                               <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--header-sub-guinda)' }}>{req.folio}</td>
-                              <td style={{ padding: '10px 12px' }}>{req.idioma} ({req.nivel})</td>
+                              <td style={{ padding: '10px 12px' }}>
+                                <div style={{ fontWeight: 600 }}>{req.cursoNombre || `${req.idioma} Básico 2 (Regular)`}</div>
+                                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Nivel: {req.nivel || 'Básico 2'} · Grupo: {req.grupoAsignado || 'BAS-02'}</div>
+                              </td>
                               <td style={{ padding: '10px 12px' }}>
                                 <div>{req.aspiranteNombre}</div>
                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{req.identificador}</div>

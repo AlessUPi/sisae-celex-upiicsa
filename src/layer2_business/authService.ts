@@ -81,12 +81,18 @@ class AuthService {
     if (!cleanRfc) {
       return { valid: false, error: 'El RFC es obligatorio para el registro en CELEX.' };
     }
-    // Formato estándar de RFC mexicano (12 o 13 caracteres con homoclave)
-    const rfcRegex = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
-    if (!rfcRegex.test(cleanRfc)) {
+    // Como el aspirante a CELEX es una persona física, se valida una longitud de exactamente 13 caracteres
+    const rfcFisicaRegex = /^[A-ZÑ&]{4}\d{6}[A-Z0-9]{3}$/;
+    if (cleanRfc.length !== 13) {
       return {
         valid: false,
-        error: 'El RFC debe contener entre 12 y 13 caracteres alfanuméricos válidos (ej. HERA030415XX8).'
+        error: `El RFC del aspirante (persona física) debe contener exactamente 13 caracteres (se ingresaron ${cleanRfc.length}). Ej. HERA030415XX8.`
+      };
+    }
+    if (!rfcFisicaRegex.test(cleanRfc)) {
+      return {
+        valid: false,
+        error: 'Estructura de RFC inválida. Debe componerse de 4 letras iniciales, 6 dígitos de fecha (AAMMDD) y 3 caracteres alfanuméricos de homoclave (ej. HERA030415XX8).'
       };
     }
     return { valid: true };

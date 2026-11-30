@@ -225,11 +225,11 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
               <img src={logoUpiicsa} alt="UPIICSA" style={{ height: '30px', width: 'auto', objectFit: 'contain' }} />
             </div>
             <div style={{ minWidth: 0 }}>
-              <span style={{ fontSize: '0.7rem', color: '#fed7aa', fontWeight: 700, letterSpacing: '0.04em', display: 'block' }}>
-                MÓDULO CELEX UPIICSA
+              <span style={{ fontSize: '0.72rem', color: '#fed7aa', fontWeight: 700, letterSpacing: '0.04em', display: 'block' }}>
+                MÓDULO CELEX UPIICSA · TRÁMITE DIGITAL
               </span>
-              <h2 style={{ fontSize: 'clamp(1.05rem, 2.5vw, 1.35rem)', fontWeight: 800, marginTop: '2px', lineHeight: 1.2 }}>
-                Pre-Registro de Aspirantes
+              <h2 style={{ fontSize: 'clamp(1.05rem, 2.5vw, 1.35rem)', fontWeight: 800, marginTop: '2px', lineHeight: 1.2, color: '#ffffff' }}>
+                Prerregistro de Aspirantes a Lenguas Extranjeras
               </h2>
             </div>
           </div>
@@ -350,11 +350,12 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              {/* Fila 1: Boleta IPN y RFC */}
+              <div className="form-row-2col">
                 {tipoAspirante === 'INTERNO_IPN' && (
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                      Número de Boleta IPN (10 dígitos) *
+                      Número de boleta IPN *
                     </label>
                     <input
                       type="text"
@@ -363,14 +364,15 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                       maxLength={10}
                       value={boleta}
                       onChange={(e) => setBoleta(e.target.value.replace(/\D/g, ''))}
+                      style={{ width: '100%' }}
                       required
                     />
                   </div>
                 )}
 
-                <div style={{ gridColumn: tipoAspirante === 'INTERNO_IPN' ? 'auto' : 'span 2' }}>
+                <div style={{ gridColumn: tipoAspirante === 'INTERNO_IPN' ? 'auto' : '1 / -1' }}>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                    Registro Federal de Contribuyentes (RFC) *
+                    RFC *
                   </label>
                   <input
                     type="text"
@@ -379,43 +381,48 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                     maxLength={13}
                     value={rfc}
                     onChange={(e) => setRfc(e.target.value.toUpperCase())}
+                    style={{ width: '100%' }}
                     required
                   />
                 </div>
               </div>
 
+              {/* Fila 2: Nombre Completo (Ancho Completo) */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                  Nombre Completo del Aspirante *
+                  Nombre completo del aspirante *
                 </label>
                 <input
                   type="text"
                   className="input-field"
-                  placeholder="Nombre(s) y Apellidos"
+                  placeholder="Nombre(s) y apellidos"
                   value={nombreCompleto}
                   onChange={(e) => setNombreCompleto(e.target.value)}
+                  style={{ width: '100%' }}
                   required
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              {/* Fila 3: Correo Electrónico y Teléfono */}
+              <div className="form-row-2col">
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                    Correo Electrónico de Contacto *
+                    Correo electrónico *
                   </label>
                   <input
                     type="email"
                     className="input-field"
-                    placeholder="correo@alumno.ipn.mx"
+                    placeholder="correo@ejemplo.mx"
                     value={correo}
                     onChange={(e) => setCorreo(e.target.value)}
+                    style={{ width: '100%' }}
                     required
                   />
                 </div>
 
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                    Teléfono Móvil (WhatsApp para avisos) *
+                    Teléfono móvil *
                   </label>
                   <input
                     type="tel"
@@ -423,20 +430,23 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                     placeholder="55 1234 5678"
                     value={telefono}
                     onChange={(e) => setTelefono(e.target.value)}
+                    style={{ width: '100%' }}
                     required
                   />
                 </div>
               </div>
 
+              {/* Fila 4: Carrera o Programa Académico (Ancho Completo) */}
               {tipoAspirante === 'INTERNO_IPN' && (
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                    Carrera o Programa de la UPIICSA *
+                    Carrera o programa académico *
                   </label>
                   <select
                     className="input-field"
                     value={carrera}
                     onChange={(e) => setCarrera(e.target.value as CareerUPIICSA)}
+                    style={{ width: '100%' }}
                   >
                     {CAREERS.map(c => (
                       <option key={c} value={c}>{c}</option>
@@ -719,20 +729,28 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 </div>
               </div>
 
-              {/* Notificaciones simuladas */}
+              {/* Notificaciones y Validación (Aclaración de Simulación en Prototipo Académico) */}
               <div style={{
-                backgroundColor: 'var(--color-success-bg)',
-                border: '1px solid var(--color-success)',
+                backgroundColor: 'var(--color-info-bg, rgba(14, 165, 233, 0.1))',
+                border: '1px solid var(--color-info, #0284c7)',
                 borderRadius: 'var(--radius-md)',
-                padding: '1rem',
+                padding: '1.15rem',
                 textAlign: 'left',
                 fontSize: '0.85rem',
-                color: 'var(--color-success)',
+                color: 'var(--text-main)',
                 marginBottom: '1.75rem'
               }}>
-                <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>✓ Canales de Notificación Automatizados Activados:</div>
-                <div>• Correo electrónico de acuse enviado a: <strong>{createdRequest.correo}</strong></div>
-                <div>• Alerta por WhatsApp vinculada al teléfono: <strong>{createdRequest.telefono}</strong></div>
+                <div style={{ fontWeight: 700, marginBottom: '0.35rem', color: 'var(--color-info, #0284c7)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>ℹ</span> Canales de Notificación y Verificación (Simulación en Prototipo Académico):
+                </div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.825rem', margin: '0 0 0.5rem 0', lineHeight: 1.45 }}>
+                  Tu solicitud y folio quedaron registrados exitosamente en la base de datos del sistema SISAE. Los siguientes canales operan en modalidad de <strong>simulación académica controlada</strong>:
+                </p>
+                <div style={{ paddingLeft: '0.25rem', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.825rem' }}>
+                  <div>• <strong>Correo electrónico de acuse:</strong> Notificación simulada para <em>{createdRequest.correo}</em>.</div>
+                  <div>• <strong>Alerta móvil por WhatsApp:</strong> Envío simulado al teléfono <em>{createdRequest.telefono}</em>.</div>
+                  <div>• <strong>Validación bancaria automatizada:</strong> Conciliación simulada para el comprobante y referencia BBVA capturados.</div>
+                </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>

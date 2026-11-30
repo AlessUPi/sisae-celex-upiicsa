@@ -531,7 +531,7 @@ export const SEED_ENROLLMENTS: Enrollment[] = [
     actividadCategoria: 'Inglés',
     idioma: 'Inglés',
     nivel: 'Básico 2',
-    grupo: 'ING-B2-02',
+    grupo: 'BAS-02',
     profesorId: 'prof-02',
     profesorNombre: 'Lic. Brenda Morales Estrada',
     horarioTexto: 'Lun a Jue 13:00 - 15:00',

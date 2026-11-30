@@ -117,7 +117,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleOpenAssignModal = (req: PreRegistrationRequest) => {
     const course = activities.find(a => a.id === req.cursoId);
     setAssigningRequest(req);
-    setAssignGroup(`${req.idioma.substring(0, 3).toUpperCase()}-${req.nivel.substring(0, 2).replace(/\s/g, '')}-0${Math.floor(1 + Math.random() * 3)}`);
+    const subCode = course?.codigoGrupo || course?.subnivel || (req.nivel.toLowerCase().includes('básico 2') ? 'BAS-02' : 'BAS-01');
+    setAssignGroup(req.grupoAsignado || subCode);
     setAssignSalon(course?.salonOEspacio || 'Aula CELEX 102');
     setAssignTeacher(course?.profesorNombre || (teachers[0] ? teachers[0].nombreCompleto : 'Docente Asignado'));
   };
