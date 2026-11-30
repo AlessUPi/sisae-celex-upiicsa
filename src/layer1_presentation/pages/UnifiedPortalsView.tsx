@@ -46,6 +46,10 @@ interface UnifiedPortalsViewProps {
   onLogout: () => void;
   defaultRole?: UserRole;
   initialStudentTab?: 'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'constancias' | 'comprobantes' | 'notificaciones' | 'ayuda';
+  initialDocenteTab?: 'inicio' | 'grupos' | 'alumnos' | 'asistencias' | 'evaluaciones' | 'horarios' | 'actas' | 'calendario' | 'perfil';
+  initialAdminTab?: 'inicio' | 'solicitudes' | 'documentos' | 'inscripciones' | 'expedientes' | 'constancias';
+  initialCoordTab?: 'inicio' | 'oferta' | 'docentes' | 'grupos' | 'horarios' | 'convocatorias' | 'reportes' | 'auditoria';
+  onSubTabChange?: (role: SimulatedRole, subTab: string) => void;
   isDemoMode?: boolean;
 }
 
@@ -66,6 +70,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   onLogout,
   defaultRole,
   initialStudentTab,
+  initialDocenteTab,
+  initialAdminTab,
+  initialCoordTab,
+  onSubTabChange,
   isDemoMode = false
 }) => {
   // 1. Rol activo en la interfaz
@@ -100,15 +108,27 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
   const [activeMenuDocente, setActiveMenuDocente] = useState<
     'inicio' | 'grupos' | 'alumnos' | 'asistencias' | 'evaluaciones' | 'horarios' | 'actas' | 'calendario' | 'perfil'
-  >('inicio');
+  >(initialDocenteTab || 'inicio');
 
   const [activeMenuAdmin, setActiveMenuAdmin] = useState<
     'inicio' | 'solicitudes' | 'documentos' | 'inscripciones' | 'expedientes' | 'constancias'
-  >('inicio');
+  >(initialAdminTab || 'inicio');
 
   const [activeMenuCoord, setActiveMenuCoord] = useState<
     'inicio' | 'oferta' | 'docentes' | 'grupos' | 'horarios' | 'convocatorias' | 'reportes' | 'auditoria'
-  >('inicio');
+  >(initialCoordTab || 'inicio');
+
+  React.useEffect(() => {
+    if (initialDocenteTab) setActiveMenuDocente(initialDocenteTab);
+  }, [initialDocenteTab]);
+
+  React.useEffect(() => {
+    if (initialAdminTab) setActiveMenuAdmin(initialAdminTab);
+  }, [initialAdminTab]);
+
+  React.useEffect(() => {
+    if (initialCoordTab) setActiveMenuCoord(initialCoordTab);
+  }, [initialCoordTab]);
 
   // Filtros administrativos (Lámina 8 y 11)
   const [adminFilterIdioma, setAdminFilterIdioma] = useState('TODOS');
@@ -472,7 +492,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         {group.items.map((item) => (
                           <button
                             key={item.id}
-                            onClick={() => setActiveMenuAlumno(item.id as any)}
+                            onClick={() => {
+                              setActiveMenuAlumno(item.id as any);
+                              onSubTabChange?.('ALUMNO', item.id);
+                            }}
                             style={{
                               textAlign: 'left',
                               padding: '0.45rem 0.65rem',
@@ -511,7 +534,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   ].map(item => (
                     <button
                       key={item.id}
-                      onClick={() => setActiveMenuDocente(item.id as any)}
+                      onClick={() => {
+                        setActiveMenuDocente(item.id as any);
+                        onSubTabChange?.('DOCENTE', item.id);
+                      }}
                       style={{
                         textAlign: 'left',
                         padding: '0.5rem 0.75rem',
@@ -544,7 +570,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   ].map(item => (
                     <button
                       key={item.id}
-                      onClick={() => setActiveMenuAdmin(item.id as any)}
+                      onClick={() => {
+                        setActiveMenuAdmin(item.id as any);
+                        onSubTabChange?.('ADMINISTRATIVO', item.id);
+                      }}
                       style={{
                         textAlign: 'left',
                         padding: '0.5rem 0.75rem',
@@ -579,7 +608,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   ].map(item => (
                     <button
                       key={item.id}
-                      onClick={() => setActiveMenuCoord(item.id as any)}
+                      onClick={() => {
+                        setActiveMenuCoord(item.id as any);
+                        onSubTabChange?.('COORDINADOR', item.id);
+                      }}
                       style={{
                         textAlign: 'left',
                         padding: '0.5rem 0.75rem',

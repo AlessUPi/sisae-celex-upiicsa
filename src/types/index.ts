@@ -300,3 +300,22 @@ export interface AuthSession {
   token?: string;                // JWT institucional simulado
   isAuthenticated: boolean;
 }
+
+export interface PersistedSessionData {
+  session: AuthSession;
+  lastActivity: number;          // Unix timestamp de última interacción
+  createdAt: number;             // Unix timestamp de inicio de sesión
+  timeoutMs: number;             // Duración de inactividad configurada (ej. 30 min)
+  authEnvironment: 'ACADEMIC_DEMO_MOCK'; // Indicador explícito de persistencia de entorno académico
+}
+
+export interface NavigationState {
+  tab: string;                   // Pestaña principal ('inicio', 'portales', 'alumno', etc.)
+  subTab?: string;               // Subpestaña de alumno ('perfil', 'calificaciones', etc.)
+  docenteSubTab?: string;        // Subpestaña de docente ('grupos', 'evaluaciones', etc.)
+  adminSubTab?: string;          // Subpestaña de administrativo ('solicitudes', 'inscripciones', etc.)
+  coordSubTab?: string;          // Subpestaña de coordinación ('oferta', 'docentes', etc.)
+  studentDashboardTab?: string;  // Pestaña en StudentDashboard ('PERFIL', 'CALIFICACIONES', etc.)
+  role?: UserRole;
+  updatedAt: number;
+}

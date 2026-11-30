@@ -48,6 +48,8 @@ interface StudentDashboardProps {
   onRefreshData: () => void;
   onOpenPreRegister: () => void;
   onOpenSaes?: () => void;
+  initialTab?: 'SOLICITUDES' | 'MIS_CURSOS' | 'CALIFICACIONES' | 'REQUISITOS' | 'MI_HORARIO' | 'HISTORIAL' | 'PERFIL';
+  onTabChange?: (tab: string) => void;
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
@@ -57,9 +59,20 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onViewActivityDetails,
   onRefreshData,
   onOpenPreRegister,
-  onOpenSaes
+  onOpenSaes,
+  initialTab,
+  onTabChange
 }) => {
-  const [activeTab, setActiveTab] = useState<'SOLICITUDES' | 'MIS_CURSOS' | 'CALIFICACIONES' | 'REQUISITOS' | 'MI_HORARIO' | 'HISTORIAL' | 'PERFIL'>('SOLICITUDES');
+  const [activeTab, setActiveTabState] = useState<'SOLICITUDES' | 'MIS_CURSOS' | 'CALIFICACIONES' | 'REQUISITOS' | 'MI_HORARIO' | 'HISTORIAL' | 'PERFIL'>(initialTab || 'SOLICITUDES');
+
+  React.useEffect(() => {
+    if (initialTab) setActiveTabState(initialTab);
+  }, [initialTab]);
+
+  const setActiveTab = (tab: 'SOLICITUDES' | 'MIS_CURSOS' | 'CALIFICACIONES' | 'REQUISITOS' | 'MI_HORARIO' | 'HISTORIAL' | 'PERFIL') => {
+    setActiveTabState(tab);
+    onTabChange?.(tab);
+  };
   const [selectedReceipt, setSelectedReceipt] = useState<Enrollment | null>(null);
   const [selectedTeacherModal, setSelectedTeacherModal] = useState<Teacher | null>(null);
   const [selectedBoletaModal, setSelectedBoletaModal] = useState<Enrollment | null>(null);

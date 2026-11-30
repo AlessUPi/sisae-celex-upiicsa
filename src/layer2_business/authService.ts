@@ -6,9 +6,22 @@
 
 import { dbRepository } from '../layer3_data/dbRepository';
 import { layerLogger } from './layerLogger';
-import type { AuthSession, Student, CareerUPIICSA, TurnoType, TipoAspirante } from '../types';
+import type { 
+  AuthSession, 
+  Student, 
+  CareerUPIICSA, 
+  TurnoType, 
+  TipoAspirante, 
+  PersistedSessionData, 
+  UserRole 
+} from '../types';
 
-const SESSION_STORAGE_KEY = 'sisae_celex_auth_session';
+export const SESSION_STORAGE_KEY = 'sisae_celex_auth_session';
+export const NAV_STORAGE_KEY = 'sisae_celex_nav_state';
+
+// Configuración de inactividad institucional (30 minutos por defecto, 2 minutos de pre-aviso)
+export const DEFAULT_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+export const DEFAULT_WARNING_THRESHOLD_MS = 2 * 60 * 1000;
 
 class AuthService {
   private session: AuthSession = {
@@ -16,28 +29,182 @@ class AuthService {
     isAuthenticated: false
   };
 
+  private lastActivityTime: number = 0;
+  private createdAtTime: number = 0;
+  private inactivityTimeoutMs: number = DEFAULT_INACTIVITY_TIMEOUT_MS;
+  private warningThresholdMs: number = DEFAULT_WARNING_THRESHOLD_MS;
+  private lastRecordedThrottle: number = 0;
+  private sessionExpiredNotice: string | null = null;
+
   private listeners: ((session: AuthSession) => void)[] = [];
 
   constructor() {
     this.restoreSession();
+    this.initCrossTabSync();
   }
 
+  /**
+   * Sincronización en tiempo real entre pestañas del navegador (storage event).
+   * Si otra pestaña cierra sesión o renueva actividad, esta pestaña se sincroniza inmediatamente.
+   */
+  private initCrossTabSync() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event: StorageEvent) => {
+        if (event.key === SESSION_STORAGE_KEY) {
+          if (!event.newValue) {
+            // Cierre de sesión en otra pestaña
+            this.session = { user: null, isAuthenticated: false };
+            this.lastActivityTime = 0;
+            this.listeners.forEach(l => l(this.session));
+          } else {
+            try {
+              const parsed: PersistedSessionData = JSON.parse(event.newValue);
+              if (parsed && parsed.session) {
+                this.session = parsed.session;
+                this.lastActivityTime = parsed.lastActivity || Date.now();
+                this.listeners.forEach(l => l(this.session));
+              }
+            } catch {
+              // Ignorar payload no válido
+            }
+          }
+        }
+      });
+    }
+  }
+
+  /**
+   * Restaura la sesión desde localStorage validando su vigencia contra el temporizador de inactividad.
+   * Si la sesión ha superado los 30 minutos sin actividad, se invalida de inmediato.
+   */
   private restoreSession() {
     try {
       const stored = localStorage.getItem(SESSION_STORAGE_KEY);
-      if (stored) {
-        this.session = JSON.parse(stored);
+      if (!stored) {
+        this.session = { user: null, isAuthenticated: false };
+        return;
+      }
+
+      const parsed = JSON.parse(stored);
+      let sessionData: AuthSession | null = null;
+      let lastActivity: number = 0;
+      let createdAt: number = 0;
+
+      // Soporte para estructura extendida PersistedSessionData o versión legacy
+      if (parsed && parsed.session && typeof parsed.lastActivity === 'number') {
+        sessionData = parsed.session;
+        lastActivity = parsed.lastActivity;
+        createdAt = parsed.createdAt || lastActivity;
+        if (parsed.timeoutMs) {
+          this.inactivityTimeoutMs = parsed.timeoutMs;
+        }
+      } else if (parsed && parsed.isAuthenticated && parsed.user) {
+        sessionData = parsed;
+        lastActivity = Date.now();
+        createdAt = Date.now();
+      }
+
+      if (!sessionData || !sessionData.isAuthenticated || !sessionData.user) {
+        this.session = { user: null, isAuthenticated: false };
+        return;
+      }
+
+      // Validar vigencia temporal (Inactividad máxima de 30 minutos)
+      const now = Date.now();
+      const elapsed = now - lastActivity;
+
+      if (elapsed > this.inactivityTimeoutMs) {
+        // Sesión caducada por inactividad
+        const prevUserName = sessionData.user.nombre || sessionData.user.identificador;
+        const prevUserRole = sessionData.user.rol || 'ALUMNO';
+        
+        this.session = { user: null, isAuthenticated: false };
+        this.lastActivityTime = 0;
+        this.sessionExpiredNotice = 'Tu sesión en SISAE-CELEX ha expirado tras 30 minutos de inactividad por seguridad institucional.';
+        
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        localStorage.removeItem(NAV_STORAGE_KEY);
+
+        dbRepository.addAuditLog({
+          usuario: prevUserName,
+          rol: prevUserRole,
+          accion: 'SESION_EXPIRADA_INACTIVIDAD',
+          ipOrigen: '148.204.67.12',
+          detalles: `Expiración automática de sesión institucional por inactividad (${Math.round(elapsed / 60000)} min transcurridos).`,
+          modulo: 'CELEX',
+          nivelSeguridad: 'WARNING'
+        });
+
         layerLogger.addLog(
           'CAPA_2_NEGOCIO',
-          'RESTORE_SESSION',
-          `Sesión restaurada para: ${this.session.user?.nombre} (${this.session.user?.rol})`,
-          { userId: this.session.user?.id },
-          'SUCCESS',
+          'SESSION_EXPIRED',
+          `Sesión expirada por inactividad para ${prevUserName} (${prevUserRole}).`,
+          { elapsedMinutes: Math.round(elapsed / 60000) },
+          'WARNING',
           2
         );
+        return;
       }
+
+      // Sesión vigente: sanitizar y restaurar identidad, rol y permisos
+      const safeUser = { ...sessionData.user };
+      if ('password' in safeUser) {
+        delete (safeUser as any).password;
+      }
+
+      this.session = {
+        ...sessionData,
+        user: safeUser
+      };
+      this.lastActivityTime = now;
+      this.createdAtTime = createdAt;
+      this.savePersistedSession();
+
+      layerLogger.addLog(
+        'CAPA_2_NEGOCIO',
+        'RESTORE_SESSION',
+        `Sesión restaurada exitosamente para: ${this.session.user?.nombre} (${this.session.user?.rol})`,
+        { 
+          userId: this.session.user?.id,
+          rol: this.session.user?.rol,
+          lastActivity: new Date(lastActivity).toLocaleTimeString()
+        },
+        'SUCCESS',
+        2
+      );
     } catch {
       this.session = { user: null, isAuthenticated: false };
+    }
+  }
+
+  /**
+   * Persiste la sesión en localStorage con metadatos de entorno de demostración académica.
+   * NUNCA almacena contraseñas.
+   */
+  private savePersistedSession() {
+    try {
+      if (this.session.isAuthenticated && this.session.user) {
+        const safeUser = { ...this.session.user };
+        if ('password' in safeUser) {
+          delete (safeUser as any).password;
+        }
+
+        const data: PersistedSessionData = {
+          session: {
+            ...this.session,
+            user: safeUser
+          },
+          lastActivity: this.lastActivityTime || Date.now(),
+          createdAt: this.createdAtTime || Date.now(),
+          timeoutMs: this.inactivityTimeoutMs,
+          authEnvironment: 'ACADEMIC_DEMO_MOCK'
+        };
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(data));
+      } else {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } catch (e) {
+      console.warn('Error al persistir sesión en localStorage:', e);
     }
   }
 
@@ -54,8 +221,140 @@ class AuthService {
   }
 
   private notify() {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(this.session));
+    this.savePersistedSession();
     this.listeners.forEach(l => l(this.session));
+  }
+
+  // -------------------------------------------------------------------------
+  // CONTROL DE VIGENCIA, INACTIVIDAD Y RENOVACIÓN DE SESIÓN
+  // -------------------------------------------------------------------------
+  
+  /**
+   * Registra una interacción del usuario (clic, scroll, tecla) con estrangulamiento (throttle de 10s).
+   */
+  public recordActivity(): void {
+    if (!this.session.isAuthenticated) return;
+    const now = Date.now();
+    if (now - this.lastRecordedThrottle < 10000) {
+      return; // Estrangular escrituras redundantes a localStorage
+    }
+    this.lastRecordedThrottle = now;
+    this.lastActivityTime = now;
+    this.savePersistedSession();
+  }
+
+  /**
+   * Extiende la sesión activamente cuando el usuario confirma continuar en el modal de aviso.
+   */
+  public extendSession(): void {
+    if (!this.session.isAuthenticated) return;
+    const now = Date.now();
+    this.lastRecordedThrottle = now;
+    this.lastActivityTime = now;
+    this.savePersistedSession();
+    this.notify();
+
+    layerLogger.addLog(
+      'CAPA_2_NEGOCIO',
+      'SESSION_EXTENDED',
+      `Sesión extendida por interacción del usuario: ${this.session.user?.nombre}`,
+      { newExpiresAt: new Date(now + this.inactivityTimeoutMs).toLocaleTimeString() },
+      'SUCCESS',
+      2
+    );
+  }
+
+  /**
+   * Evalúa el tiempo restante de la sesión activa para el temporizador de inactividad.
+   */
+  public getSessionTimeRemaining(): {
+    isAuthenticated: boolean;
+    remainingMs: number;
+    remainingSeconds: number;
+    isWarning: boolean;
+    isExpired: boolean;
+    timeoutMinutes: number;
+  } {
+    if (!this.session.isAuthenticated) {
+      return {
+        isAuthenticated: false,
+        remainingMs: 0,
+        remainingSeconds: 0,
+        isWarning: false,
+        isExpired: false,
+        timeoutMinutes: Math.round(this.inactivityTimeoutMs / 60000)
+      };
+    }
+
+    const now = Date.now();
+    const elapsed = now - (this.lastActivityTime || now);
+    const remainingMs = Math.max(0, this.inactivityTimeoutMs - elapsed);
+    const remainingSeconds = Math.ceil(remainingMs / 1000);
+    const isExpired = remainingMs <= 0;
+    const isWarning = !isExpired && remainingMs <= this.warningThresholdMs;
+
+    return {
+      isAuthenticated: true,
+      remainingMs,
+      remainingSeconds,
+      isWarning,
+      isExpired,
+      timeoutMinutes: Math.round(this.inactivityTimeoutMs / 60000)
+    };
+  }
+
+  /**
+   * Configuración dinámica de inactividad (útil para auditoría o pruebas académicas).
+   */
+  public setInactivityConfig(timeoutMinutes: number, warningMinutes: number = 2) {
+    this.inactivityTimeoutMs = timeoutMinutes * 60 * 1000;
+    this.warningThresholdMs = warningMinutes * 60 * 1000;
+    this.savePersistedSession();
+  }
+
+  public getInactivityConfig() {
+    return {
+      timeoutMinutes: Math.round(this.inactivityTimeoutMs / 60000),
+      warningMinutes: Math.round(this.warningThresholdMs / 60000)
+    };
+  }
+
+  public getExpiredNotice(): string | null {
+    return this.sessionExpiredNotice;
+  }
+
+  public clearExpiredNotice(): void {
+    this.sessionExpiredNotice = null;
+  }
+
+  // -------------------------------------------------------------------------
+  // VALIDACIÓN DE AUTORIZACIÓN Y ROLES EN CAPA 2 (NO CONFIAR EN EL CLIENTE)
+  // -------------------------------------------------------------------------
+  public isAuthorized(allowedRoles: UserRole[]): boolean {
+    if (!this.session.isAuthenticated || !this.session.user) return false;
+    return allowedRoles.includes(this.session.user.rol);
+  }
+
+  public canAccessPortal(portal: string): boolean {
+    if (!this.session.isAuthenticated || !this.session.user) return false;
+    const rol = this.session.user.rol;
+
+    if (portal === 'alumno' || portal === 'saes') {
+      return rol === 'ALUMNO';
+    }
+    if (portal === 'docente') {
+      return rol === 'DOCENTE' || rol === 'COORDINADOR' || rol === 'ADMIN';
+    }
+    if (portal === 'administrativo') {
+      return rol === 'ADMINISTRATIVO' || rol === 'COORDINADOR' || rol === 'ADMIN';
+    }
+    if (portal === 'coordinador' || portal === 'admin') {
+      return rol === 'COORDINADOR' || rol === 'ADMIN';
+    }
+    if (portal === 'portales') {
+      return true; // Vista unificada con renderizado según rol
+    }
+    return true;
   }
 
   // -------------------------------------------------------------------------
@@ -153,6 +452,9 @@ class AuthService {
   // -------------------------------------------------------------------------
   public login(identificador: string, password?: string): { success: boolean; message: string; session?: AuthSession } {
     const cleanId = identificador.trim();
+    this.lastActivityTime = Date.now();
+    this.createdAtTime = Date.now();
+    this.clearExpiredNotice();
 
     layerLogger.addLog(
       'CAPA_2_NEGOCIO',
@@ -410,6 +712,9 @@ class AuthService {
       nivelSeguridad: 'SUCCESS'
     });
 
+    this.lastActivityTime = Date.now();
+    this.createdAtTime = Date.now();
+    this.clearExpiredNotice();
     this.notify();
     return { success: true, message: 'Registro institucional completado exitosamente.', student: newStudent };
   }
@@ -541,22 +846,34 @@ class AuthService {
     };
   }
 
-  public logout() {
+  public logout(reason: 'MANUAL' | 'INACTIVITY' | 'UNAUTHORIZED' = 'MANUAL') {
     const prevUser = this.session.user?.nombre || 'Usuario';
+    const prevRole = this.session.user?.rol || 'ALUMNO';
     this.session = { user: null, isAuthenticated: false };
-    localStorage.removeItem(SESSION_STORAGE_KEY);
+    this.lastActivityTime = 0;
+    this.createdAtTime = 0;
+
+    try {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      localStorage.removeItem(NAV_STORAGE_KEY);
+    } catch {
+      // Ignorar restricciones en sandbox
+    }
 
     dbRepository.addAuditLog({
       usuario: prevUser,
-      rol: 'ALUMNO',
-      accion: 'LOGOUT',
+      rol: prevRole,
+      accion: reason === 'INACTIVITY' ? 'LOGOUT_INACTIVIDAD' : 'LOGOUT',
       ipOrigen: '148.204.67.12',
-      detalles: 'Cierre de sesión de usuario en SISAE-CELEX.',
+      detalles: reason === 'INACTIVITY'
+        ? 'Cierre de sesión automático por inactividad prolongada (30 minutos).'
+        : 'Cierre de sesión voluntario en SISAE-CELEX.',
       modulo: 'CELEX',
       nivelSeguridad: 'INFO'
     });
 
-    this.notify();
+    // Notificar a todos los suscriptores
+    this.listeners.forEach(l => l(this.session));
   }
 }
 

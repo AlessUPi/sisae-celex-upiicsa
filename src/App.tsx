@@ -16,10 +16,11 @@ import { LayerInspectorModal } from './layer1_presentation/components/LayerInspe
 import { AcademicCalendarModal } from './layer1_presentation/components/AcademicCalendarModal';
 import { UserManualModal } from './layer1_presentation/components/UserManualModal';
 import { PrivacyPolicyModal } from './layer1_presentation/components/PrivacyPolicyModal';
+import { SessionInactivityModal } from './layer1_presentation/components/SessionInactivityModal';
 import { AnnouncementsSection } from './layer1_presentation/components/AnnouncementsSection';
 import { WeeklyScheduleView } from './layer1_presentation/components/WeeklyScheduleView';
 
-import { authService } from './layer2_business/authService';
+import { authService, NAV_STORAGE_KEY } from './layer2_business/authService';
 import { activityService } from './layer2_business/activityService';
 import { announcementService } from './layer2_business/announcementService';
 import { dbRepository } from './layer3_data/dbRepository';
@@ -33,6 +34,63 @@ import type {
   PreRegistrationRequest 
 } from './types';
 
+// Función para restaurar la vista y sub-pestaña navegada antes de recargar la página (F5)
+function getInitialNavState(): {
+  tab: string;
+  subTab?: string;
+  docenteSubTab?: string;
+  adminSubTab?: string;
+  coordSubTab?: string;
+  studentDashboardTab?: string;
+} {
+  try {
+    const curSession = authService.getSession();
+    const protectedTabs = ['alumno', 'portales', 'admin', 'docente', 'administrativo', 'coordinador', 'saes'];
+
+    // 1. Revisar URL hash primero (ej. #portales/perfil o #horarios)
+    const hash = typeof window !== 'undefined' ? window.location.hash.toLowerCase().replace('#', '') : '';
+    if (hash) {
+      const parts = hash.split('/');
+      const main = parts[0];
+      const sub = parts[1];
+      if (protectedTabs.includes(main)) {
+        if (curSession.isAuthenticated) {
+          return { tab: main, subTab: sub };
+        }
+      } else if (['inicio', 'convocatorias', 'horarios', 'calendario'].includes(main)) {
+        return { tab: main };
+      }
+    }
+
+    // 2. Revisar localStorage (sisae_celex_nav_state)
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(NAV_STORAGE_KEY) : null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.tab) {
+        if (protectedTabs.includes(parsed.tab)) {
+          if (curSession.isAuthenticated) {
+            return {
+              tab: parsed.tab,
+              subTab: parsed.subTab,
+              docenteSubTab: parsed.docenteSubTab,
+              adminSubTab: parsed.adminSubTab,
+              coordSubTab: parsed.coordSubTab,
+              studentDashboardTab: parsed.studentDashboardTab
+            };
+          } else {
+            localStorage.removeItem(NAV_STORAGE_KEY);
+            return { tab: 'inicio' };
+          }
+        }
+        return parsed;
+      }
+    }
+  } catch {
+    // fallback
+  }
+  return { tab: 'inicio' };
+}
+
 export default function App() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -43,8 +101,22 @@ export default function App() {
       return false;
     }
   });
+
   const [session, setSession] = useState<AuthSession>(authService.getSession());
-  const [activeTab, setActiveTab] = useState<string>('inicio');
+  
+  // Estado de Navegación Persistente
+  const initialNav = getInitialNavState();
+  const [activeTab, setActiveTabState] = useState<string>(initialNav.tab);
+  const [portalInitialSubTab, setPortalInitialSubTab] = useState<string | undefined>(initialNav.subTab);
+  const [docenteInitialSubTab, setDocenteInitialSubTab] = useState<string | undefined>(initialNav.docenteSubTab);
+  const [adminInitialSubTab, setAdminInitialSubTab] = useState<string | undefined>(initialNav.adminSubTab);
+  const [coordInitialSubTab, setCoordInitialSubTab] = useState<string | undefined>(initialNav.coordSubTab);
+  const [studentDashboardInitialTab, setStudentDashboardInitialTab] = useState<any>(initialNav.studentDashboardTab);
+
+  // Estados de control de inactividad institucional (30 min / aviso 2 min)
+  const [inactivityModalOpen, setInactivityModalOpen] = useState(false);
+  const [inactivityRemainingSeconds, setInactivityRemainingSeconds] = useState(120);
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(authService.getExpiredNotice());
 
   // Datos reactivos de Capa 3 (Repositorio)
   const [activities, setActivities] = useState<CelexCourse[]>(activityService.getAllActivities());
@@ -63,45 +135,122 @@ export default function App() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [selectedActivity, setSelectedActivity] = useState<CelexCourse | null>(null);
   const [receiptEnrollment, setReceiptEnrollment] = useState<Enrollment | null>(null);
-  const [portalInitialSubTab, setPortalInitialSubTab] = useState<string | undefined>(undefined);
+
+  // Función transversal de navegación persistente
+  const handleNavigation = (tab: string, sub?: string) => {
+    setActiveTabState(tab);
+    if (sub) {
+      setPortalInitialSubTab(sub);
+    }
+    try {
+      localStorage.setItem(NAV_STORAGE_KEY, JSON.stringify({
+        tab,
+        subTab: sub || (tab === 'portales' ? portalInitialSubTab : undefined),
+        docenteSubTab: docenteInitialSubTab,
+        adminSubTab: adminInitialSubTab,
+        coordSubTab: coordInitialSubTab,
+        studentDashboardTab: studentDashboardInitialTab,
+        updatedAt: Date.now()
+      }));
+    } catch {
+      // ignore
+    }
+
+    const hashStr = sub ? `#${tab}/${sub}` : (tab === 'inicio' ? '' : `#${tab}`);
+    window.history.replaceState(null, '', hashStr || window.location.pathname);
+  };
+
+  // Subpestañas por rol dentro de UnifiedPortalsView
+  const handleSubTabChange = (role: string, subTab: string) => {
+    if (role === 'ALUMNO') {
+      setPortalInitialSubTab(subTab);
+      handleNavigation('portales', subTab);
+    } else if (role === 'DOCENTE') {
+      setDocenteInitialSubTab(subTab);
+      handleNavigation('portales', `docente/${subTab}`);
+    } else if (role === 'ADMINISTRATIVO') {
+      setAdminInitialSubTab(subTab);
+      handleNavigation('portales', `admin/${subTab}`);
+    } else if (role === 'COORDINADOR') {
+      setCoordInitialSubTab(subTab);
+      handleNavigation('portales', `coord/${subTab}`);
+    }
+  };
+
+  // Cierre de sesión seguro: invalida memoria, storage y bloquea historial (botón Atrás)
+  const handleLogout = (reason: 'MANUAL' | 'INACTIVITY' | 'UNAUTHORIZED' = 'MANUAL') => {
+    authService.logout(reason);
+    setActiveTabState('inicio');
+    setPortalInitialSubTab(undefined);
+    setDocenteInitialSubTab(undefined);
+    setAdminInitialSubTab(undefined);
+    setCoordInitialSubTab(undefined);
+    setStudentDashboardInitialTab(undefined);
+    setInactivityModalOpen(false);
+
+    try {
+      localStorage.removeItem(NAV_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+
+    window.history.replaceState(null, '', window.location.pathname);
+    if (reason === 'INACTIVITY') {
+      setSessionExpiredNotice('Tu sesión institucional ha finalizado automáticamente tras 30 minutos de inactividad.');
+    }
+  };
 
   // Protección de rutas: impide el acceso a portales y paneles privados sin sesión activa
   useEffect(() => {
     const protectedTabs = ['alumno', 'portales', 'admin', 'docente', 'administrativo', 'coordinador', 'saes'];
     if (protectedTabs.includes(activeTab) && !session.isAuthenticated) {
-      setActiveTab('inicio');
+      setActiveTabState('inicio');
+      window.history.replaceState(null, '', window.location.pathname);
       setIsAuthModalOpen(true);
     }
   }, [activeTab, session.isAuthenticated]);
 
-  // Subscripciones a servicios y sincronización de URL celex
+  // Temporizador de inactividad institucional (30 minutos) con preaviso visual (2 minutos)
   useEffect(() => {
-    // Sincronizar ruta inicial si contiene /celex/ o hash
-    const path = window.location.pathname.toLowerCase();
-    const hash = window.location.hash.toLowerCase().replace('#', '');
-    
-    if (hash === 'alumno' || path.endsWith('/alumno')) {
-      setActiveTab('alumno');
-    } else if (hash === 'saes' || path.endsWith('/saes')) {
-      setActiveTab('saes');
-    } else if (hash === 'portales' || path.endsWith('/portales')) {
-      setActiveTab('portales');
-    } else if (hash === 'administrativo' || path.endsWith('/administrativo')) {
-      setActiveTab('administrativo');
-    } else if (hash === 'coordinador' || path.endsWith('/coordinador')) {
-      setActiveTab('coordinador');
-    } else if (hash === 'docente' || path.endsWith('/docente')) {
-      setActiveTab('docente');
-    } else if (hash === 'admin' || path.endsWith('/admin')) {
-      setActiveTab('admin');
-    } else if (hash === 'horarios' || path.endsWith('/horarios')) {
-      setActiveTab('horarios');
-    } else if (hash === 'convocatorias' || path.endsWith('/convocatorias')) {
-      setActiveTab('convocatorias');
-    } else if (hash === 'registro' || path.endsWith('/registro')) {
-      setIsPreRegisterModalOpen(true);
+    if (!session.isAuthenticated) {
+      setInactivityModalOpen(false);
+      return;
     }
 
+    const onUserInteraction = () => {
+      authService.recordActivity();
+    };
+
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
+    events.forEach(evt => window.addEventListener(evt, onUserInteraction, { passive: true }));
+
+    // Verificación regular por segundo del estado de inactividad
+    const intervalId = setInterval(() => {
+      const status = authService.getSessionTimeRemaining();
+      if (!status.isAuthenticated) {
+        setInactivityModalOpen(false);
+        return;
+      }
+
+      if (status.isExpired) {
+        setInactivityModalOpen(false);
+        handleLogout('INACTIVITY');
+      } else if (status.isWarning) {
+        setInactivityRemainingSeconds(status.remainingSeconds);
+        setInactivityModalOpen(true);
+      } else {
+        setInactivityModalOpen(false);
+      }
+    }, 1000);
+
+    return () => {
+      events.forEach(evt => window.removeEventListener(evt, onUserInteraction));
+      clearInterval(intervalId);
+    };
+  }, [session.isAuthenticated]);
+
+  // Subscripciones a servicios y control del botón Atrás/Adelante (popstate)
+  useEffect(() => {
     const unsubAuth = authService.subscribe(setSession);
     const unsubDb = dbRepository.subscribe(() => {
       setActivities(activityService.getAllActivities());
@@ -113,8 +262,21 @@ export default function App() {
     });
 
     const handlePopState = () => {
+      const curSession = authService.getSession();
       const h = window.location.hash.toLowerCase().replace('#', '');
-      if (h) setActiveTab(h);
+      const main = h.split('/')[0] || 'inicio';
+      const sub = h.split('/')[1];
+      const protectedTabs = ['alumno', 'portales', 'admin', 'docente', 'administrativo', 'coordinador', 'saes'];
+
+      // Bloquear navegación hacia atrás a vistas protegidas si la sesión ya fue cerrada
+      if (protectedTabs.includes(main) && !curSession.isAuthenticated) {
+        window.history.replaceState(null, '', window.location.pathname);
+        setActiveTabState('inicio');
+        setIsAuthModalOpen(true);
+      } else if (main) {
+        setActiveTabState(main);
+        if (sub) setPortalInitialSubTab(sub);
+      }
     };
     window.addEventListener('popstate', handlePopState);
 
@@ -161,34 +323,28 @@ export default function App() {
     setIsPreRegisterModalOpen(true);
   };
 
-  const handleLogout = () => {
-    authService.logout();
-    setActiveTab('inicio');
-    setPortalInitialSubTab(undefined);
-  };
-
   const handleOpenProfile = () => {
     if (!session.isAuthenticated) {
       setIsAuthModalOpen(true);
       return;
     }
     setPortalInitialSubTab('perfil');
-    setActiveTab('portales');
+    handleNavigation('portales', 'perfil');
   };
 
   const handleQuickDemoStudent = () => {
     authService.quickDemoLogin('ALUMNO_INTERNO');
-    setActiveTab('alumno');
+    handleNavigation('portales', 'inicio');
   };
 
   const handleQuickDemoExterno = () => {
     authService.quickDemoLogin('ALUMNO_EXTERNO');
-    setActiveTab('alumno');
+    handleNavigation('portales', 'inicio');
   };
 
   const handleQuickDemoAdmin = () => {
     authService.quickDemoLogin('ADMIN');
-    setActiveTab('admin');
+    handleNavigation('portales', 'inicio');
   };
 
   // IDs de actividades en las que el usuario actual está inscrito
@@ -206,18 +362,59 @@ export default function App() {
         darkMode={darkMode}
         setDarkMode={setDarkMode}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={(t) => handleNavigation(t)}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onOpenPreRegister={() => handleStartPreRegister()}
         onOpenCalendar={() => setIsCalendarModalOpen(true)}
         onOpenProfile={handleOpenProfile}
-        onLogout={handleLogout}
+        onLogout={() => handleLogout('MANUAL')}
       />
+
+      {/* Aviso Institucional de Sesión Caducada por Inactividad (30 min) */}
+      {sessionExpiredNotice && (
+        <div style={{
+          backgroundColor: 'rgba(220, 38, 38, 0.12)',
+          borderBottom: '1px solid rgba(220, 38, 38, 0.3)',
+          color: 'var(--text-main)',
+          padding: '0.65rem 1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          fontSize: '0.85rem',
+          fontWeight: 600,
+          zIndex: 50
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <span style={{ color: '#DC2626', fontSize: '1rem' }}>⚠️</span>
+            <span>{sessionExpiredNotice}</span>
+          </div>
+          <button
+            onClick={() => {
+              authService.clearExpiredNotice();
+              setSessionExpiredNotice(null);
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--text-secondary)',
+              fontSize: '1.1rem',
+              fontWeight: 700,
+              padding: '0 4px',
+              lineHeight: 1
+            }}
+            title="Cerrar aviso"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Franja Institucional de Avisos Académicos Vigentes (Conforme a Propuesta SISAE) */}
       <div 
         onClick={() => {
-          if (activeTab !== 'inicio') setActiveTab('inicio');
+          if (activeTab !== 'inicio') handleNavigation('inicio');
           setTimeout(() => {
             document.getElementById('convocatorias')?.scrollIntoView({ behavior: 'smooth' });
           }, 120);
@@ -253,12 +450,12 @@ export default function App() {
             onViewActivityDetails={(act) => setSelectedActivity(act)}
             onEnrollDirectly={(act) => handleStartPreRegister(act)}
             onOpenPreRegister={() => handleStartPreRegister()}
-            onOpenPortales={() => setActiveTab('portales')}
+            onOpenPortales={() => handleNavigation('portales')}
             onSelectRolePortal={(role) => {
-              if (role === 'ADMINISTRATIVO') setActiveTab('administrativo');
-              else if (role === 'COORDINADOR') setActiveTab('coordinador');
-              else if (role === 'DOCENTE') setActiveTab('docente');
-              else setActiveTab('portales');
+              if (role === 'ADMINISTRATIVO') handleNavigation('portales', 'admin/inicio');
+              else if (role === 'COORDINADOR') handleNavigation('portales', 'coord/inicio');
+              else if (role === 'DOCENTE') handleNavigation('portales', 'docente/inicio');
+              else handleNavigation('portales');
             }}
             onOpenAuth={() => setIsAuthModalOpen(true)}
             onOpenCalendar={() => setIsCalendarModalOpen(true)}
@@ -301,7 +498,12 @@ export default function App() {
             onViewActivityDetails={(act) => setSelectedActivity(act)}
             onRefreshData={refreshData}
             onOpenPreRegister={() => handleStartPreRegister()}
-            onOpenSaes={() => setActiveTab('saes')}
+            onOpenSaes={() => handleNavigation('saes')}
+            initialTab={studentDashboardInitialTab}
+            onTabChange={(tab) => {
+              setStudentDashboardInitialTab(tab as any);
+              handleNavigation('alumno', tab.toLowerCase());
+            }}
           />
         )}
 
@@ -310,7 +512,7 @@ export default function App() {
             session={session}
             enrollments={enrollments}
             students={students}
-            onBackToSisae={() => setActiveTab('alumno')}
+            onBackToSisae={() => handleNavigation('portales')}
             onSelectCourseDetails={(courseId) => {
               const act = activities.find(a => a.id === courseId);
               if (act) setSelectedActivity(act);
@@ -320,7 +522,7 @@ export default function App() {
 
         {activeTab === 'calendario' && (
           <CalendarPage
-            onBack={() => setActiveTab('inicio')}
+            onBack={() => handleNavigation('inicio')}
             onOpenPreRegister={() => handleStartPreRegister()}
           />
         )}
@@ -357,10 +559,14 @@ export default function App() {
             requests={requests}
             onRefreshData={refreshData}
             onOpenPreRegister={(course) => handleStartPreRegister(course)}
-            onOpenSaes={() => setActiveTab('saes')}
+            onOpenSaes={() => handleNavigation('saes')}
             onOpenLayerInspector={() => setIsLayerInspectorOpen(true)}
-            onLogout={handleLogout}
+            onLogout={() => handleLogout('MANUAL')}
             initialStudentTab={portalInitialSubTab as any}
+            initialDocenteTab={docenteInitialSubTab as any}
+            initialAdminTab={adminInitialSubTab as any}
+            initialCoordTab={coordInitialSubTab as any}
+            onSubTabChange={handleSubTabChange}
             defaultRole={
               activeTab === 'administrativo' 
                 ? 'ADMINISTRATIVO' 
@@ -376,6 +582,17 @@ export default function App() {
         onOpenManual={() => setIsManualModalOpen(true)}
         onOpenCalendar={() => setIsCalendarModalOpen(true)}
         onOpenLayerInspector={() => setIsLayerInspectorOpen(true)}
+      />
+
+      {/* MODAL DE ADVERTENCIA DE INACTIVIDAD DE SESIÓN (30 MINUTOS) */}
+      <SessionInactivityModal
+        isOpen={inactivityModalOpen}
+        remainingSeconds={inactivityRemainingSeconds}
+        onExtend={() => {
+          authService.extendSession();
+          setInactivityModalOpen(false);
+        }}
+        onLogout={() => handleLogout('MANUAL')}
       />
 
       {/* MODAL DE CALENDARIO ESCOLAR OFICIAL */}
@@ -404,13 +621,13 @@ export default function App() {
           const sess = authService.getSession();
           // Redirección inteligente al portal correspondiente según el rol identificado
           if (sess.user?.rol === 'COORDINADOR' || sess.user?.rol === 'ADMIN') {
-            setActiveTab('portales');
+            handleNavigation('portales');
           } else if (sess.user?.rol === 'ADMINISTRATIVO') {
-            setActiveTab('portales');
+            handleNavigation('portales');
           } else if (sess.user?.rol === 'DOCENTE') {
-            setActiveTab('portales');
+            handleNavigation('portales');
           } else if (sess.user?.rol === 'ALUMNO') {
-            setActiveTab('portales');
+            handleNavigation('portales');
           }
         }}
       />
@@ -425,7 +642,7 @@ export default function App() {
         onSuccess={() => {
           refreshData();
           if (session.isAuthenticated) {
-            setActiveTab('alumno');
+            handleNavigation('portales', 'solicitudes');
           }
         }}
       />

@@ -12,6 +12,7 @@
 
 import { dbRepository } from '../layer3_data/dbRepository';
 import { layerLogger } from './layerLogger';
+import { authService } from './authService';
 import type { 
   Enrollment, 
   EvaluationRecord, 
@@ -134,6 +135,14 @@ class GradesService {
     },
     docenteNombre?: string
   ): { success: boolean; message: string; updatedEnrollment?: Enrollment } {
+    // Control estricto de autorización en Capa de Negocio
+    const currentSession = authService.getSession();
+    if (currentSession.isAuthenticated && currentSession.user) {
+      const allowedRoles = ['DOCENTE', 'COORDINADOR', 'ADMIN'];
+      if (!allowedRoles.includes(currentSession.user.rol)) {
+        return { success: false, message: 'Operación denegada: Se requiere perfil docente o de coordinación para asentar calificaciones.' };
+      }
+    }
     const enrollment = dbRepository.getEnrollmentById(enrollmentId);
     if (!enrollment) {
       return { success: false, message: 'Inscripción no encontrada en el sistema.' };
@@ -240,6 +249,14 @@ class GradesService {
     message: string;
     totalUpdated: number;
   } {
+    // Control estricto de autorización en Capa de Negocio
+    const currentSession = authService.getSession();
+    if (currentSession.isAuthenticated && currentSession.user) {
+      const allowedRoles = ['DOCENTE', 'COORDINADOR', 'ADMIN'];
+      if (!allowedRoles.includes(currentSession.user.rol)) {
+        return { success: false, message: 'Operación denegada: Se requiere perfil docente o de coordinación para publicar calificaciones.', totalUpdated: 0 };
+      }
+    }
     const enrollments = dbRepository.getEnrollments().filter(e => e.grupo === grupo);
     if (enrollments.length === 0) {
       return { success: false, message: `No se encontraron alumnos en el grupo ${grupo}.`, totalUpdated: 0 };

@@ -8,6 +8,7 @@
 
 import { dbRepository } from '../layer3_data/dbRepository';
 import { layerLogger } from './layerLogger';
+import { authService } from './authService';
 import type { 
   Enrollment, 
   Student, 
@@ -194,6 +195,14 @@ class EnrollmentService {
       dias: string[];
     }
   ): { success: boolean; message: string; enrollment?: Enrollment } {
+    // Control estricto de autorización en Capa de Negocio
+    const currentSession = authService.getSession();
+    if (currentSession.isAuthenticated && currentSession.user) {
+      const allowedRoles = ['ADMINISTRATIVO', 'COORDINADOR', 'ADMIN'];
+      if (!allowedRoles.includes(currentSession.user.rol)) {
+        return { success: false, message: 'Operación no autorizada: Se requiere perfil administrativo o de coordinación.' };
+      }
+    }
     const request = dbRepository.getRequestById(requestId);
     if (!request) {
       return { success: false, message: 'Solicitud no encontrada.' };
@@ -284,6 +293,14 @@ class EnrollmentService {
   // PASO 3B: SOLICITAR CORRECCIÓN / OBSERVAR EXPEDIENTE
   // -------------------------------------------------------------------------
   public requestCorrection(requestId: string, observaciones: string): { success: boolean; message: string } {
+    // Control estricto de autorización en Capa de Negocio
+    const currentSession = authService.getSession();
+    if (currentSession.isAuthenticated && currentSession.user) {
+      const allowedRoles = ['ADMINISTRATIVO', 'COORDINADOR', 'ADMIN'];
+      if (!allowedRoles.includes(currentSession.user.rol)) {
+        return { success: false, message: 'Operación no autorizada: Se requiere perfil administrativo o de coordinación.' };
+      }
+    }
     const request = dbRepository.getRequestById(requestId);
     if (!request) return { success: false, message: 'Solicitud no encontrada.' };
 
