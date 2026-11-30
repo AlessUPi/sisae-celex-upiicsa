@@ -63,43 +63,33 @@ export const Navbar: React.FC<NavbarProps> = ({
       }
 
       // 2. Si está en el encabezado/hero inicial -> Inicio
-      if (scrollY < 250) {
+      if (scrollY < 220) {
         setActiveSection('inicio');
         return;
       }
 
-      // 3. Evaluar secciones principales mediante máxima área visible en viewport
-      const catalogoEl = document.getElementById('catalogo-cursos');
-      const convocatoriasEl = document.getElementById('convocatorias');
-      const serviciosEl = document.getElementById('servicios-escolares');
+      // 3. Evaluar secciones principales mediante línea de lectura activa (offset de 220px bajo el navbar)
+      const sections: Array<{ id: string; name: 'inicio' | 'oferta' | 'convocatorias' | 'servicios' | 'contacto' }> = [
+        { id: 'servicios-escolares', name: 'servicios' },
+        { id: 'convocatorias', name: 'convocatorias' },
+        { id: 'catalogo-cursos', name: 'oferta' },
+      ];
 
-      const getVisibleHeight = (el: HTMLElement | null) => {
-        if (!el) return 0;
-        const rect = el.getBoundingClientRect();
-        const visibleTop = Math.max(100, rect.top); // Descontar navbar
-        const visibleBottom = Math.min(windowHeight, rect.bottom);
-        return Math.max(0, visibleBottom - visibleTop);
-      };
+      const readOffset = 220;
+      let matched: 'inicio' | 'oferta' | 'convocatorias' | 'servicios' | 'contacto' | null = null;
 
-      const visOferta = getVisibleHeight(catalogoEl);
-      const visConvocatorias = getVisibleHeight(convocatoriasEl);
-      const visServicios = getVisibleHeight(serviciosEl);
-
-      const maxVis = Math.max(visOferta, visConvocatorias, visServicios);
-
-      if (maxVis > 100) {
-        if (maxVis === visOferta) {
-          setActiveSection('oferta');
-        } else if (maxVis === visConvocatorias) {
-          setActiveSection('convocatorias');
-        } else if (maxVis === visServicios) {
-          setActiveSection('servicios');
+      for (const s of sections) {
+        const el = document.getElementById(s.id);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= readOffset) {
+            matched = s.name;
+          }
         }
-      } else {
-        // Si ninguna sección tiene al menos 100px visibles
-        if (scrollY < 400) {
-          setActiveSection('inicio');
-        }
+      }
+
+      if (matched) {
+        setActiveSection(matched);
       }
     };
 
@@ -714,7 +704,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Panel Lateral Drawer */}
           <div className="drawer-panel" role="dialog" aria-modal="true" aria-label="Menú principal de navegación">
             {/* Cabecera del Drawer */}
-            <div className="drawer-header">
+            <div className="drawer-header" style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              width: '100%',
+              boxSizing: 'border-box'
+            }}>
               <div>
                 <div style={{
                   fontSize: '1.1rem',
@@ -742,7 +738,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                   border: '1px solid var(--border-color)',
                   background: 'var(--bg-card)',
                   color: 'var(--text-main)',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '38px',
+                  height: '38px',
+                  minWidth: '38px',
+                  minHeight: '38px',
+                  flexShrink: 0
                 }}
               >
                 <X size={20} />

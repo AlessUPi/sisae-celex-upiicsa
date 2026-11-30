@@ -238,28 +238,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
               return (
                 <div
                   key={index}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '180px 1fr auto',
-                    gap: '1.5rem',
-                    alignItems: 'center',
-                    padding: '1.25rem 1.5rem',
-                    backgroundColor: '#f9fafb',
-                    borderRadius: '8px',
-                    border: '1px solid #e5e7eb',
-                    transition: 'all 0.2s'
-                  }}
+                  className="calendar-page-event-card"
+                  style={{ transition: 'all 0.2s' }}
                 >
                   {/* Fecha / Periodo */}
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.65rem',
-                    color: '#111827',
+                    color: 'var(--text-main)',
                     fontWeight: 700,
                     fontSize: '0.95rem'
                   }}>
-                    <Calendar size={18} color="var(--ipn-guinda)" style={{ flexShrink: 0 }} />
+                    <Calendar size={18} color="var(--header-sub-guinda)" style={{ flexShrink: 0 }} />
                     <span>{item.periodo}</span>
                   </div>
 
@@ -268,14 +259,14 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     <h3 style={{
                       fontSize: '1.05rem',
                       fontWeight: 700,
-                      color: '#111827',
+                      color: 'var(--text-main)',
                       margin: '0 0 0.25rem 0'
                     }}>
                       {item.actividad}
                     </h3>
                     <p style={{
                       fontSize: '0.85rem',
-                      color: '#4b5563',
+                      color: 'var(--text-secondary)',
                       margin: 0,
                       lineHeight: 1.45
                     }}>
@@ -283,7 +274,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     </p>
                     <div style={{
                       fontSize: '0.75rem',
-                      color: '#6b7280',
+                      color: 'var(--text-muted)',
                       marginTop: '0.35rem'
                     }}>
                       Responsable: <strong>{item.responsable}</strong>

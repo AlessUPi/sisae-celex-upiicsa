@@ -766,6 +766,74 @@ h3 {
   }
 }
 
+/* Eventos del Calendario Oficial: Vertical en Móvil y Horizontal en Escritorio (Prioridad Alta) */
+.calendar-event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card);
+  transition: border-color var(--transition-fast);
+}
+
+.calendar-event-date {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  background-color: var(--bg-alt);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-size: 0.825rem;
+  font-weight: 700;
+  color: var(--header-sub-guinda);
+  border: 1px solid var(--border-color);
+  box-sizing: border-box;
+}
+
+.calendar-event-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+@media (min-width: 640px) {
+  .calendar-event-card {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .calendar-event-date {
+    width: 140px;
+    min-width: 140px;
+    flex-shrink: 0;
+  }
+}
+
+.calendar-page-event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.15rem;
+  background-color: var(--bg-card);
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+@media (min-width: 768px) {
+  .calendar-page-event-card {
+    display: grid;
+    grid-template-columns: 180px 1fr auto;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.25rem 1.5rem;
+  }
+}
+
 /* Controles e Interacción Táctil (Touch Targets >= 44px) */
 .touch-target {
   min-height: 44px;
@@ -871,11 +939,13 @@ h3 {
 }
 
 .drawer-header {
-  padding: 1.15rem 1.25rem;
+  padding: 1.25rem 1.5rem;
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
-  justifyContent: space-between;
+  justify-content: space-between;
+  width: 100%;
+  box-sizing: border-box;
   background-color: var(--bg-alt);
 }
 
@@ -926,4 +996,33 @@ h3 {
   flex-direction: column;
   gap: 0.75rem;
 }
+
+/* Optimización de Espacios y Títulos en Móvil (Prioridad Baja) */
+@media (max-width: 768px) {
+  #catalogo-cursos {
+    padding: 2.25rem 0 !important;
+  }
+  #catalogo-cursos h2 {
+    font-size: clamp(1.4rem, 4.5vw, 1.8rem) !important;
+  }
+  #catalogo-cursos .container > div:first-child {
+    margin-bottom: 1.5rem !important;
+  }
+  #catalogo-cursos .card:first-of-type {
+    margin-bottom: 1.5rem !important;
+  }
+  #servicios-escolares {
+    padding: 2rem 0 2.25rem !important;
+  }
+  #servicios-escolares h2 {
+    font-size: 1.5rem !important;
+  }
+  #convocatorias {
+    padding: 2rem 0 !important;
+  }
+  #convocatorias h2 {
+    font-size: 1.5rem !important;
+  }
+}
+
 

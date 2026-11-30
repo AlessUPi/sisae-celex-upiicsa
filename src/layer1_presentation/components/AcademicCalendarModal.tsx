@@ -164,34 +164,13 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({ is
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {CALENDAR_EVENTS.map((evt, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '1rem',
-                  padding: '1rem',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-card)'
-                }}
-              >
-                <div style={{
-                  minWidth: '130px',
-                  padding: '0.45rem 0.65rem',
-                  backgroundColor: 'var(--bg-alt)',
-                  borderRadius: 'var(--radius-sm)',
-                  textAlign: 'center',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  color: 'var(--header-sub-guinda)',
-                  border: '1px solid var(--border-color)'
-                }}>
+              <div key={idx} className="calendar-event-card">
+                <div className="calendar-event-date">
                   {evt.periodo}
                 </div>
-                <div style={{ flexGrow: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                    <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                <div style={{ flexGrow: 1, minWidth: 0 }}>
+                  <div className="calendar-event-header">
+                    <h4 style={{ fontSize: '0.975rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                       {evt.actividad}
                     </h4>
                     <span style={{
@@ -200,12 +179,13 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({ is
                       padding: '2px 8px',
                       borderRadius: '12px',
                       backgroundColor: evt.tipo === 'EVALUACION' ? 'var(--color-warning-bg)' : 'var(--color-info-bg)',
-                      color: evt.tipo === 'EVALUACION' ? 'var(--color-warning)' : 'var(--color-info)'
+                      color: evt.tipo === 'EVALUACION' ? 'var(--color-warning)' : 'var(--color-info)',
+                      whiteSpace: 'nowrap'
                     }}>
                       {evt.tipo}
                     </span>
                   </div>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.45, margin: 0 }}>
                     {evt.descripcion}
                   </p>
                 </div>

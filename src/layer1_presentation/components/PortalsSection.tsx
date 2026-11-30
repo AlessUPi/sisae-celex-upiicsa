@@ -4,7 +4,8 @@ import {
   BookOpen, 
   ClipboardList, 
   ShieldCheck,
-  Lock
+  Lock,
+  CheckCircle2
 } from 'lucide-react';
 import type { AuthSession } from '../../types';
 
@@ -49,6 +50,49 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
       reqAuth: true
     }
   ];
+
+  const getAccessStatus = (targetRole: 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR') => {
+    if (!session?.isAuthenticated || !session?.user) {
+      return {
+        label: 'Requiere iniciar sesión',
+        icon: Lock,
+        color: 'var(--text-muted)',
+        bg: 'transparent',
+        border: 'var(--border-color)'
+      };
+    }
+
+    const userRole = session.user.rol;
+    let isAuthorized = false;
+
+    if (targetRole === 'ALUMNO') {
+      isAuthorized = true;
+    } else if (targetRole === 'COORDINADOR') {
+      isAuthorized = (userRole === 'COORDINADOR' || userRole === 'ADMIN');
+    } else if (targetRole === 'ADMINISTRATIVO') {
+      isAuthorized = (userRole === 'ADMINISTRATIVO' || userRole === 'ADMIN' || userRole === 'COORDINADOR');
+    } else if (targetRole === 'DOCENTE') {
+      isAuthorized = (userRole === 'DOCENTE' || userRole === 'ADMIN');
+    }
+
+    if (isAuthorized) {
+      return {
+        label: 'Acceso disponible',
+        icon: CheckCircle2,
+        color: '#16a34a',
+        bg: 'rgba(22, 163, 74, 0.1)',
+        border: 'rgba(22, 163, 74, 0.25)'
+      };
+    } else {
+      return {
+        label: 'Acceso restringido',
+        icon: Lock,
+        color: 'var(--color-warning, #d97706)',
+        bg: 'var(--color-warning-bg, rgba(217, 119, 6, 0.1))',
+        border: 'rgba(217, 119, 6, 0.25)'
+      };
+    }
+  };
 
   const handlePortalAccess = (targetRole: 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR') => {
     // Si no está autenticado, solicitar autenticación institucional
@@ -121,6 +165,9 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
           <div className="portals-grid">
             {portals.map((p) => {
               const Icon = p.icono;
+              const status = getAccessStatus(p.role);
+              const StatusIcon = status.icon;
+
               return (
                 <div
                   key={p.role}
@@ -155,12 +202,23 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
                       }}>
                         <Icon size={24} strokeWidth={2} />
                       </div>
-                      {p.reqAuth && (!session?.isAuthenticated || !session?.user) && (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
-                          <Lock size={12} />
-                          <span>Requiere acceso</span>
-                        </span>
-                      )}
+                      
+                      <span style={{
+                        fontSize: '0.72rem',
+                        color: status.color,
+                        backgroundColor: status.bg,
+                        border: `1px solid ${status.border}`,
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap'
+                      }}>
+                        <StatusIcon size={12} />
+                        <span>{status.label}</span>
+                      </span>
                     </div>
 
                     <h3 style={{
