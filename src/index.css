@@ -30,6 +30,17 @@
   --checkbox-accent: #59152F;
   --focus-ring-color: rgba(89, 21, 47, 0.18);
 
+  /* Tokens de Footer Institucional SISAE CELEX (Modo Claro - WCAG 2.2 AA) */
+  --footer-bg: #FFFFFF;
+  --footer-heading: #58152D;
+  --footer-text: #374151;
+  --footer-muted: #4B5563;
+  --footer-gold: #85652F;
+  --footer-border: #D1D5DB;
+  --footer-lema-bg: #58152D;
+  --footer-lema-border: #58152D;
+  --footer-lema-text: #FDE68A;
+
   /* Tema Claro (Default) */
   --bg-main: #FFFFFF;
   --bg-card: #FFFFFF;
@@ -117,6 +128,17 @@ body.dark-theme, html.dark-theme {
   --lang-siglas-bg: rgba(230, 154, 181, 0.1);
   --checkbox-accent: #E69AB5;
   --focus-ring-color: rgba(212, 170, 101, 0.28);
+
+  /* Tokens de Footer Institucional SISAE CELEX (Modo Oscuro - WCAG 2.2 AA) */
+  --footer-bg: #131B2C;
+  --footer-heading: #F8FAFC;
+  --footer-text: #E2E8F0;
+  --footer-muted: #94A3B8;
+  --footer-gold: #D4AA65;
+  --footer-border: #2D3B50;
+  --footer-lema-bg: #59152E;
+  --footer-lema-border: #59152E;
+  --footer-lema-text: #D4AA65;
 
   /* Estados y Badges Optimizados */
   --color-success: #34D399;
