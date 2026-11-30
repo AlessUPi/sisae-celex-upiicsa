@@ -134,8 +134,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span style={{ fontSize: '0.7rem', color: '#fed7aa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
                 SISAE · MÓDULO CELEX
               </span>
-              <h3 style={{ fontSize: 'clamp(1.05rem, 2.5vw, 1.25rem)', fontWeight: 800, marginTop: '2px', lineHeight: 1.2 }}>
-                Autenticación Institucional
+              <h3 style={{ fontSize: 'clamp(1.05rem, 2.5vw, 1.25rem)', fontWeight: 800, marginTop: '2px', lineHeight: 1.2, color: '#ffffff' }}>
+                Autenticación institucional
               </h3>
             </div>
           </div>
@@ -311,15 +311,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <span style={{ color: 'var(--nav-active-color)', fontWeight: 700 }}>Aviso de Privacidad Integral del IPN</span>.
               </div>
 
-              {/* Botones de Prueba Rápida Institucional */}
+              {/* Botones de Prueba Rápida Institucional (Exclusivos para Entorno de Demostración Académica) */}
               <div style={{
                 marginTop: '1.25rem',
-                paddingTop: '1rem',
-                borderTop: '1px solid var(--border-color)',
+                padding: '0.85rem 1rem',
+                backgroundColor: 'var(--bg-alt)',
+                borderRadius: '8px',
+                border: '1px solid var(--border-color)',
                 textAlign: 'center'
               }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.65rem' }}>
-                  Accesos Directos de Evaluación (Simulación sin Contraseña):
+                <div style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: 'var(--header-sub-oro)',
+                  marginBottom: '0.25rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em'
+                }}>
+                  <span>Entorno de demostración académica</span>
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: 1.35 }}>
+                  Accesos directos de evaluación para simulación de roles sin contraseña. Esta funcionalidad no está habilitada en el entorno de producción.
                 </div>
                 <div style={{
                   display: 'grid',

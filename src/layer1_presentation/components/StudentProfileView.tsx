@@ -10,8 +10,7 @@ import {
   Mail, 
   Building2, 
   Info, 
-  X, 
-  ChevronRight
+  X
 } from 'lucide-react';
 import type { AuthSession, Student } from '../../types';
 import { authService } from '../../layer2_business/authService';
@@ -25,7 +24,7 @@ interface StudentProfileViewProps {
 export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   session,
   onRefreshData,
-  onNavigateTab
+  onNavigateTab: _onNavigateTab
 }) => {
   const [student, setStudent] = useState<Student | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -130,38 +129,20 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     );
   }
 
-  const isExterno = student?.tipoAspirante === 'EXTERNO';
+  const isExterno = (student?.tipoAspirante || session.user?.tipoAspirante) === 'EXTERNO';
+
+  // Datos dinámicos vinculados a la identidad autenticada
+  const nombreCompleto = student?.nombreCompleto || session.user?.nombre || '';
+  const boletaOIdentificador = isExterno
+    ? (student?.rfc || student?.boleta || session.user?.rfc || session.user?.identificador || '')
+    : (student?.boleta || session.user?.identificador || '');
+  const tipoAlumno = isExterno ? 'Público Externo' : 'Comunidad IPN';
+  const unidadAcademica = student?.unidadAcademica || session.user?.unidadAcademica || (isExterno ? 'CELEX UPIICSA' : 'UPIICSA');
+  const programaAcademico = student?.carrera || session.user?.carrera || '';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-      {/* 1. Miga de Pan (Breadcrumbs) */}
-      <div style={{
-        fontSize: '0.825rem',
-        color: 'var(--text-muted)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.35rem'
-      }}>
-        <button
-          onClick={() => onNavigateTab ? onNavigateTab('inicio') : null}
-          style={{ background: 'none', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer', font: 'inherit' }}
-        >
-          Inicio
-        </button>
-        <ChevronRight size={14} />
-        <button
-          onClick={() => onNavigateTab ? onNavigateTab('alumno') : null}
-          style={{ background: 'none', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer', font: 'inherit' }}
-        >
-          Portal del alumno
-        </button>
-        <ChevronRight size={14} />
-        <span style={{ fontWeight: 600, color: 'var(--nav-active-color)' }}>
-          Mi perfil
-        </span>
-      </div>
-
-      {/* 2. Título y Subtítulo de Sección */}
+      {/* 1. Título y Subtítulo de Sección (La ruta de navegación se gestiona en la vista institucional unificada) */}
       <div>
         <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, letterSpacing: '-0.01em' }}>
           Mi perfil
@@ -171,7 +152,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         </p>
       </div>
 
-      {/* 3. Encabezado de Perfil: Avatar + Datos Generales */}
+      {/* 2. Encabezado de Perfil: Avatar + Datos Generales */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
@@ -193,15 +174,21 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           flexShrink: 0,
-          boxShadow: '0 2px 8px rgba(89, 21, 46, 0.3)'
+          boxShadow: '0 2px 8px rgba(89, 21, 46, 0.3)',
+          fontWeight: 800,
+          fontSize: '1.2rem'
         }}>
-          <User size={28} />
+          {nombreCompleto ? nombreCompleto.charAt(0).toUpperCase() : <User size={28} />}
         </div>
 
         {/* Info */}
         <div style={{ flexGrow: 1, minWidth: 0 }}>
           <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, lineHeight: 1.25 }}>
-            {student?.nombreCompleto || session.user?.nombre}
+            {nombreCompleto || (
+              <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '1rem' }}>
+                Nombre no registrado en el sistema
+              </span>
+            )}
           </h3>
           <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
             {isExterno ? 'Público Externo · Registro CELEX' : 'Comunidad IPN · Alumno Oficial'}
@@ -226,7 +213,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         </div>
       </div>
 
-      {/* 4. Tarjeta 1: Información Institucional (Solo lectura) */}
+      {/* 3. Tarjeta 1: Información Institucional (Solo lectura, datos dinámicos) */}
       <div style={{
         backgroundColor: 'var(--bg-card)',
         borderRadius: '10px',
@@ -257,11 +244,22 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <input
                 type="text"
                 className="input-field"
-                value={student?.boleta || session.user?.identificador || ''}
+                value={boletaOIdentificador || 'Boleta no registrada'}
                 disabled
                 readOnly
-                style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}
+                style={{
+                  backgroundColor: 'var(--bg-alt)',
+                  opacity: 0.85,
+                  cursor: 'not-allowed',
+                  color: boletaOIdentificador ? 'inherit' : 'var(--text-muted)'
+                }}
               />
+              {!boletaOIdentificador && (
+                <div style={{ fontSize: '0.75rem', color: 'var(--header-sub-oro)', marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Info size={13} />
+                  <span>Sin número de boleta registrado en el expediente.</span>
+                </div>
+              )}
             </div>
 
             {/* Tipo de alumno */}
@@ -272,7 +270,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <input
                 type="text"
                 className="input-field"
-                value="Comunidad IPN"
+                value={tipoAlumno}
                 disabled
                 readOnly
                 style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}
@@ -287,11 +285,22 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <input
                 type="text"
                 className="input-field"
-                value="UPIICSA"
+                value={unidadAcademica || 'Unidad académica no registrada'}
                 disabled
                 readOnly
-                style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}
+                style={{
+                  backgroundColor: 'var(--bg-alt)',
+                  opacity: 0.85,
+                  cursor: 'not-allowed',
+                  color: unidadAcademica ? 'inherit' : 'var(--text-muted)'
+                }}
               />
+              {!unidadAcademica && (
+                <div style={{ fontSize: '0.75rem', color: 'var(--header-sub-oro)', marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Info size={13} />
+                  <span>Sin unidad académica registrada en el expediente escolar.</span>
+                </div>
+              )}
             </div>
 
             {/* Programa Académico */}
@@ -302,11 +311,22 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <input
                 type="text"
                 className="input-field"
-                value={student?.carrera || session.user?.carrera || 'Licenciatura en Ciencias de la Informática'}
+                value={programaAcademico || 'Programa académico no asignado'}
                 disabled
                 readOnly
-                style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}
+                style={{
+                  backgroundColor: 'var(--bg-alt)',
+                  opacity: 0.85,
+                  cursor: 'not-allowed',
+                  color: programaAcademico ? 'inherit' : 'var(--text-muted)'
+                }}
               />
+              {!programaAcademico && (
+                <div style={{ fontSize: '0.75rem', color: 'var(--header-sub-oro)', marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Info size={13} />
+                  <span>Sin programa académico registrado. Consulta con control escolar para actualizar tu expediente.</span>
+                </div>
+              )}
             </div>
           </div>
         ) : (
@@ -319,11 +339,22 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <input
                 type="text"
                 className="input-field"
-                value={student?.rfc || student?.boleta || session.user?.identificador || ''}
+                value={boletaOIdentificador || 'RFC no registrado'}
                 disabled
                 readOnly
-                style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}
+                style={{
+                  backgroundColor: 'var(--bg-alt)',
+                  opacity: 0.85,
+                  cursor: 'not-allowed',
+                  color: boletaOIdentificador ? 'inherit' : 'var(--text-muted)'
+                }}
               />
+              {!boletaOIdentificador && (
+                <div style={{ fontSize: '0.75rem', color: 'var(--header-sub-oro)', marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Info size={13} />
+                  <span>Sin identificador oficial registrado.</span>
+                </div>
+              )}
             </div>
 
             {/* Tipo de alumno */}
@@ -334,14 +365,14 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <input
                 type="text"
                 className="input-field"
-                value="Público Externo"
+                value={tipoAlumno}
                 disabled
                 readOnly
                 style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}
               />
             </div>
 
-            {/* Modalidad */}
+            {/* Modalidad / Adscripción */}
             <div style={{ gridColumn: '1 / -1' }}>
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
                 Adscripción del programa
@@ -349,7 +380,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <input
                 type="text"
                 className="input-field"
-                value="Centro de Lenguas Extranjeras (CELEX UPIICSA)"
+                value={unidadAcademica || 'Centro de Lenguas Extranjeras (CELEX UPIICSA)'}
                 disabled
                 readOnly
                 style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}

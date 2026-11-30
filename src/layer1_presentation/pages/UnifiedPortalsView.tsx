@@ -630,23 +630,52 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
             {/* CONTENIDO PRINCIPAL DEL PORTAL */}
             <main style={{ padding: '1.75rem 2rem', overflowY: 'auto' }}>
 
-              {/* Breadcrumb de Navegación Institucional */}
+              {/* Breadcrumb de Navegación Institucional Reutilizable */}
               <div style={{
-                fontSize: '0.8rem',
+                fontSize: '0.825rem',
                 color: 'var(--text-muted)',
-                marginBottom: '1rem',
+                marginBottom: '1.25rem',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.35rem'
               }}>
-                <span>Inicio</span>
+                <button
+                  onClick={() => {
+                    window.location.hash = 'inicio';
+                    window.dispatchEvent(new Event('popstate'));
+                  }}
+                  style={{ background: 'none', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer', font: 'inherit' }}
+                >
+                  Inicio
+                </button>
+                <ChevronRight size={14} />
+                <button
+                  onClick={() => {
+                    if (selectedRole === 'ALUMNO') setActiveMenuAlumno('inicio');
+                    else if (selectedRole === 'DOCENTE') setActiveMenuDocente('inicio');
+                    else if (selectedRole === 'ADMINISTRATIVO') setActiveMenuAdmin('inicio');
+                    else setActiveMenuCoord('inicio');
+                  }}
+                  style={{ background: 'none', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer', font: 'inherit' }}
+                >
+                  {userRoleTitle}
+                </button>
                 <ChevronRight size={14} />
                 <span style={{ fontWeight: 600, color: 'var(--nav-active-color)' }}>
-                  {userRoleTitle}
-                </span>
-                <ChevronRight size={14} />
-                <span style={{ textTransform: 'capitalize' }}>
-                  {selectedRole === 'ALUMNO' ? activeMenuAlumno : selectedRole === 'DOCENTE' ? activeMenuDocente : selectedRole === 'ADMINISTRATIVO' ? activeMenuAdmin : activeMenuCoord}
+                  {selectedRole === 'ALUMNO' && activeMenuAlumno === 'perfil'
+                    ? 'Mi perfil'
+                    : (selectedRole === 'ALUMNO'
+                        ? (activeMenuAlumno === 'prerregistro' ? 'Prerregistro' :
+                           activeMenuAlumno === 'solicitudes' ? 'Mis solicitudes' :
+                           activeMenuAlumno === 'cursos' ? 'Mis cursos' :
+                           activeMenuAlumno === 'calificaciones' ? 'Calificaciones' :
+                           activeMenuAlumno === 'horarios' ? 'Horarios' :
+                           activeMenuAlumno === 'constancias' ? 'Constancias' :
+                           activeMenuAlumno === 'comprobantes' ? 'Comprobantes' :
+                           activeMenuAlumno === 'historial' ? 'Historial académico' :
+                           activeMenuAlumno === 'ayuda' ? 'Ayuda' : activeMenuAlumno)
+                        : (selectedRole === 'DOCENTE' ? activeMenuDocente : selectedRole === 'ADMINISTRATIVO' ? activeMenuAdmin : activeMenuCoord)
+                      )}
                 </span>
               </div>
 

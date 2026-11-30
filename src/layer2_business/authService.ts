@@ -292,6 +292,7 @@ class AuthService {
           rol: 'ALUMNO',
           tipoAspirante: student.tipoAspirante,
           carrera: student.carrera,
+          unidadAcademica: student.unidadAcademica || (student.tipoAspirante === 'INTERNO_IPN' ? 'UPIICSA' : 'CELEX UPIICSA'),
           semestre: student.semestre,
           turno: student.turno
         },
@@ -369,6 +370,7 @@ class AuthService {
       telefono: data.telefono.trim(),
       tipoAspirante: data.tipoAspirante,
       carrera: data.carrera,
+      unidadAcademica: data.tipoAspirante === 'INTERNO_IPN' ? 'UPIICSA' : 'CELEX UPIICSA',
       semestre: data.semestre || 1,
       turno: data.turno,
       nivelesAcreditados: [],
@@ -390,6 +392,7 @@ class AuthService {
         rol: 'ALUMNO',
         tipoAspirante: newStudent.tipoAspirante,
         carrera: newStudent.carrera,
+        unidadAcademica: newStudent.unidadAcademica,
         semestre: newStudent.semestre,
         turno: newStudent.turno
       },

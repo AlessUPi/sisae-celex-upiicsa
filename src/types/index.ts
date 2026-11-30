@@ -68,6 +68,7 @@ export interface Student {
   telefono: string;
   tipoAspirante: TipoAspirante;
   carrera: CareerUPIICSA;
+  unidadAcademica?: string;  // Unidad académica IPN (ej. "UPIICSA") o institución externa
   semestre?: number;      // 1 al 10 si es interno
   turno: TurnoType;
   nivelesAcreditados?: string[]; // ej. ["Inglés B1", "Inglés B2"]
@@ -288,6 +289,7 @@ export interface AuthSession {
     rol: UserRole;
     tipoAspirante?: TipoAspirante;
     carrera?: CareerUPIICSA;
+    unidadAcademica?: string;
     semestre?: number;
     turno?: TurnoType;
     teacherId?: string;
