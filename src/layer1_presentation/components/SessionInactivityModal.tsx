@@ -162,7 +162,7 @@ export const SessionInactivityModal: React.FC<SessionInactivityModalProps> = ({
             borderRadius: '6px',
             borderLeft: '3px solid var(--ipn-oro)'
           }}>
-            ¿Deseas continuar navegando? Pulsa <strong>«Mantener sesión activa»</strong> para renovar tu periodo de trabajo por 30 minutos adicionales.
+            ¿Deseas continuar navegando? Pulsa <strong>«Mantener sesión activa»</strong> para renovar tu periodo de trabajo por 10 minutos adicionales.
           </p>
 
           {/* Botones de Acción */}

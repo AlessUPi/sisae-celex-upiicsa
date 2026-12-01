@@ -19,8 +19,8 @@ import type {
 export const SESSION_STORAGE_KEY = 'sisae_celex_auth_session';
 export const NAV_STORAGE_KEY = 'sisae_celex_nav_state';
 
-// Configuración de inactividad institucional (30 minutos por defecto, 2 minutos de pre-aviso)
-export const DEFAULT_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+// Configuración de inactividad institucional (10 minutos por defecto, 2 minutos de pre-aviso)
+export const DEFAULT_INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
 export const DEFAULT_WARNING_THRESHOLD_MS = 2 * 60 * 1000;
 
 class AuthService {
@@ -75,7 +75,7 @@ class AuthService {
 
   /**
    * Restaura la sesión desde localStorage validando su vigencia contra el temporizador de inactividad.
-   * Si la sesión ha superado los 30 minutos sin actividad, se invalida de inmediato.
+   * Si la sesión ha superado los 10 minutos sin actividad, se invalida de inmediato.
    */
   private restoreSession() {
     try {
@@ -95,7 +95,7 @@ class AuthService {
         sessionData = parsed.session;
         lastActivity = parsed.lastActivity;
         createdAt = parsed.createdAt || lastActivity;
-        if (parsed.timeoutMs) {
+        if (parsed.timeoutMs && parsed.timeoutMs < this.inactivityTimeoutMs) {
           this.inactivityTimeoutMs = parsed.timeoutMs;
         }
       } else if (parsed && parsed.isAuthenticated && parsed.user) {
@@ -109,9 +109,10 @@ class AuthService {
         return;
       }
 
-      // Validar vigencia temporal (Inactividad máxima de 30 minutos)
+      // Validar vigencia temporal (Inactividad máxima de 10 minutos)
       const now = Date.now();
       const elapsed = now - lastActivity;
+      const timeoutMin = Math.round(this.inactivityTimeoutMs / 60000);
 
       if (elapsed > this.inactivityTimeoutMs) {
         // Sesión caducada por inactividad
@@ -120,7 +121,7 @@ class AuthService {
         
         this.session = { user: null, isAuthenticated: false };
         this.lastActivityTime = 0;
-        this.sessionExpiredNotice = 'Tu sesión en SISAE-CELEX ha expirado tras 30 minutos de inactividad por seguridad institucional.';
+        this.sessionExpiredNotice = `Tu sesión en SISAE-CELEX ha expirado tras ${timeoutMin} minutos de inactividad por seguridad institucional.`;
         
         localStorage.removeItem(SESSION_STORAGE_KEY);
         localStorage.removeItem(NAV_STORAGE_KEY);
@@ -866,7 +867,7 @@ class AuthService {
       accion: reason === 'INACTIVITY' ? 'LOGOUT_INACTIVIDAD' : 'LOGOUT',
       ipOrigen: '148.204.67.12',
       detalles: reason === 'INACTIVITY'
-        ? 'Cierre de sesión automático por inactividad prolongada (30 minutos).'
+        ? `Cierre de sesión automático por inactividad prolongada (${Math.round(this.inactivityTimeoutMs / 60000)} minutos).`
         : 'Cierre de sesión voluntario en SISAE-CELEX.',
       modulo: 'CELEX',
       nivelSeguridad: 'INFO'

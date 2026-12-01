@@ -113,7 +113,7 @@ export default function App() {
   const [coordInitialSubTab, setCoordInitialSubTab] = useState<string | undefined>(initialNav.coordSubTab);
   const [studentDashboardInitialTab, setStudentDashboardInitialTab] = useState<any>(initialNav.studentDashboardTab);
 
-  // Estados de control de inactividad institucional (30 min / aviso 2 min)
+  // Estados de control de inactividad institucional (10 min / aviso 2 min)
   const [inactivityModalOpen, setInactivityModalOpen] = useState(false);
   const [inactivityRemainingSeconds, setInactivityRemainingSeconds] = useState(120);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(authService.getExpiredNotice());
@@ -196,7 +196,8 @@ export default function App() {
 
     window.history.replaceState(null, '', window.location.pathname);
     if (reason === 'INACTIVITY') {
-      setSessionExpiredNotice('Tu sesión institucional ha finalizado automáticamente tras 30 minutos de inactividad.');
+      const timeoutMin = authService.getInactivityConfig().timeoutMinutes;
+      setSessionExpiredNotice(`Tu sesión institucional ha finalizado automáticamente tras ${timeoutMin} minutos de inactividad.`);
     }
   };
 
@@ -210,7 +211,7 @@ export default function App() {
     }
   }, [activeTab, session.isAuthenticated]);
 
-  // Temporizador de inactividad institucional (30 minutos) con preaviso visual (2 minutos)
+  // Temporizador de inactividad institucional (10 minutos) con preaviso visual (2 minutos)
   useEffect(() => {
     if (!session.isAuthenticated) {
       setInactivityModalOpen(false);
@@ -370,7 +371,7 @@ export default function App() {
         onLogout={() => handleLogout('MANUAL')}
       />
 
-      {/* Aviso Institucional de Sesión Caducada por Inactividad (30 min) */}
+      {/* Aviso Institucional de Sesión Caducada por Inactividad (10 min) */}
       {sessionExpiredNotice && (
         <div style={{
           backgroundColor: 'rgba(220, 38, 38, 0.12)',
@@ -584,7 +585,7 @@ export default function App() {
         onOpenLayerInspector={() => setIsLayerInspectorOpen(true)}
       />
 
-      {/* MODAL DE ADVERTENCIA DE INACTIVIDAD DE SESIÓN (30 MINUTOS) */}
+      {/* MODAL DE ADVERTENCIA DE INACTIVIDAD DE SESIÓN (10 MINUTOS) */}
       <SessionInactivityModal
         isOpen={inactivityModalOpen}
         remainingSeconds={inactivityRemainingSeconds}

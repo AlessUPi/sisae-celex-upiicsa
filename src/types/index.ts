@@ -305,7 +305,7 @@ export interface PersistedSessionData {
   session: AuthSession;
   lastActivity: number;          // Unix timestamp de última interacción
   createdAt: number;             // Unix timestamp de inicio de sesión
-  timeoutMs: number;             // Duración de inactividad configurada (ej. 30 min)
+  timeoutMs: number;             // Duración de inactividad configurada (ej. 10 min)
   authEnvironment: 'ACADEMIC_DEMO_MOCK'; // Indicador explícito de persistencia de entorno académico
 }
 
