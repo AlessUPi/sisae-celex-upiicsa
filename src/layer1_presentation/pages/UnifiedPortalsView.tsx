@@ -1726,7 +1726,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               )}
 
               {/* VISTAS DE OTRAS SUB-PESTAÑAS */}
-              {((selectedRole === 'ALUMNO' && activeMenuAlumno === 'calificaciones') || (selectedRole === 'DOCENTE' && activeMenuDocente === 'evaluaciones')) && (
+              {selectedRole === 'DOCENTE' && activeMenuDocente === 'evaluaciones' && (
                 <div style={{ backgroundColor: 'var(--bg-card)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                     <div>

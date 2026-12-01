@@ -15,9 +15,13 @@ import {
   BookOpen,
   FileText,
   ArrowRight,
-  Info
+  Info,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle
 } from 'lucide-react';
 import {
+  CELEX_DEFAULT_EVALUATION_SCHEMA,
   gradeService,
   type EvaluationConceptualStatus,
   type StudentGradeItem
@@ -108,6 +112,36 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
 
   const [selectedItem, setSelectedItem] = useState<StudentGradeItem | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [showCriteriaGuide, setShowCriteriaGuide] = useState(false);
+
+  const referenceSchema = CELEX_DEFAULT_EVALUATION_SCHEMA;
+
+  const schemaTotals = useMemo(() => {
+    const mtDepMax = referenceSchema.mtCriteria
+      .filter((c) => c.block === 'PRIMER_DEPARTAMENTAL')
+      .reduce((s, c) => s + c.maxPoints, 0);
+    const mtContMax = referenceSchema.mtCriteria
+      .filter((c) => c.block === 'EVALUACION_CONTINUA_MT')
+      .reduce((s, c) => s + c.maxPoints, 0);
+    const fnDepMax = referenceSchema.fnCriteria
+      .filter((c) => c.block === 'SEGUNDO_DEPARTAMENTAL')
+      .reduce((s, c) => s + c.maxPoints, 0);
+    const fnTiMax = referenceSchema.fnCriteria
+      .filter((c) => c.block === 'EVIDENCIAS_TI')
+      .reduce((s, c) => s + c.maxPoints, 0);
+    const fnContMax = referenceSchema.fnCriteria
+      .filter((c) => c.block === 'EVALUACION_CONTINUA_FN')
+      .reduce((s, c) => s + c.maxPoints, 0);
+    return {
+      mtDepMax,
+      mtContMax,
+      mtTotalMax: mtDepMax + mtContMax,
+      fnDepMax,
+      fnTiMax,
+      fnContMax,
+      fnTotalMax: fnDepMax + fnTiMax + fnContMax
+    };
+  }, [referenceSchema]);
 
   useEffect(() => {
     const unsub = dbRepository.subscribe(() => {
@@ -233,19 +267,22 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
 
       {/* 4 Indicadores principales */}
       <div className="requests-stats-grid">
-        <div className="requests-stat-card">
+        <div className="requests-stat-card" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Promedio general
             </span>
             <Award size={16} style={{ color: 'var(--portal-icon-color)', flexShrink: 0 }} aria-hidden="true" />
           </div>
-          <div style={{ fontSize: 'clamp(1.25rem, 3.2vw, 1.65rem)', fontWeight: 800, color: 'var(--text-main)' }}>
-            {indicators.averageScore !== null ? formatScore(indicators.averageScore) : 'No disponible'}
+          <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--text-main)' }}>
+            {indicators.averageScore !== null ? formatScore(indicators.averageScore) : '—'}
           </div>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            {indicators.averageScore !== null ? 'Evaluaciones completas' : 'Sin evaluaciones completas'}
+          </span>
         </div>
 
-        <div className="requests-stat-card">
+        <div className="requests-stat-card" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Cursos evaluados
@@ -255,9 +292,12 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
           <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-info)' }}>
             {indicators.evaluatedCount}
           </div>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            Resultados publicados
+          </span>
         </div>
 
-        <div className="requests-stat-card">
+        <div className="requests-stat-card" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Cursos acreditados
@@ -267,9 +307,12 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
           <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-success)' }}>
             {indicators.accreditedCount}
           </div>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            Calificación mínima: {referenceSchema.passingScore}
+          </span>
         </div>
 
-        <div className="requests-stat-card">
+        <div className="requests-stat-card" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Pendientes de evaluación
@@ -279,6 +322,9 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
           <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-warning)' }}>
             {indicators.pendingCount}
           </div>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            Inscripciones por evaluar
+          </span>
         </div>
       </div>
 
@@ -503,7 +549,7 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
               Aún no tienes calificaciones registradas.
             </h3>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '0.4rem 0 0 0' }}>
-              Tus resultados académicos aparecerán aquí cuando cuentes con una inscripción confirmada y tus evaluaciones hayan sido publicadas.
+              Podrás consultar tus resultados cuando tus evaluaciones hayan sido publicadas por tu docente.
             </p>
           </div>
           {onNavigateStudentTab && (
@@ -740,6 +786,203 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
           })}
         </div>
       )}
+
+      {/* Sección informativa permanente: ¿Cómo se calcula mi calificación? */}
+      <section
+        aria-label="¿Cómo se calcula mi calificación?"
+        className="portal-section-card"
+        style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <HelpCircle size={18} style={{ color: 'var(--portal-icon-color)', flexShrink: 0 }} aria-hidden="true" />
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                ¿Cómo se calcula mi calificación?
+              </h3>
+              <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                {referenceSchema.name} · Esquema {referenceSchema.id} (v{referenceSchema.version}) · Idiomas:{' '}
+                {referenceSchema.supportedLanguages.join(', ')}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowCriteriaGuide((prev) => !prev)}
+            aria-expanded={showCriteriaGuide}
+            aria-controls="evaluation-criteria-panel"
+            className="btn btn-secondary btn-sm"
+          >
+            <span>Consultar criterios de evaluación</span>
+            {showCriteriaGuide ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+          </button>
+        </div>
+
+        {/* Dos tarjetas diferenciadas: MT y FN */}
+        <div className="requests-detail-grid">
+          <div
+            style={{
+              backgroundColor: 'var(--bg-alt)',
+              border: '1px solid var(--border-color)',
+              borderTop: '3px solid var(--ipn-guinda)',
+              borderRadius: 'var(--radius-md)',
+              padding: '0.95rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.45rem'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+              <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                Medio curso (MT)
+              </h4>
+              <span
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  padding: '0.18rem 0.55rem',
+                  borderRadius: '999px',
+                  backgroundColor: 'var(--portal-icon-bg)',
+                  color: 'var(--nav-active-color)'
+                }}
+              >
+                Ponderación: {Math.round(referenceSchema.mtWeight * 100)}%
+              </span>
+            </div>
+            <ul style={{ margin: '0.2rem 0 0 1.1rem', padding: 0, fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+              <li>Primer departamental: <strong style={{ color: 'var(--text-main)' }}>{schemaTotals.mtDepMax} puntos</strong></li>
+              <li>Evaluación continua: <strong style={{ color: 'var(--text-main)' }}>{schemaTotals.mtContMax} puntos</strong></li>
+              <li>Total: <strong style={{ color: 'var(--text-main)' }}>{schemaTotals.mtTotalMax} puntos</strong></li>
+            </ul>
+          </div>
+
+          <div
+            style={{
+              backgroundColor: 'var(--bg-alt)',
+              border: '1px solid var(--border-color)',
+              borderTop: '3px solid var(--ipn-oro)',
+              borderRadius: 'var(--radius-md)',
+              padding: '0.95rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.45rem'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+              <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                Fin de curso (FN)
+              </h4>
+              <span
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  padding: '0.18rem 0.55rem',
+                  borderRadius: '999px',
+                  backgroundColor: 'var(--color-warning-bg)',
+                  color: 'var(--header-sub-oro)'
+                }}
+              >
+                Ponderación: {Math.round(referenceSchema.fnWeight * 100)}%
+              </span>
+            </div>
+            <ul style={{ margin: '0.2rem 0 0 1.1rem', padding: 0, fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+              <li>Segundo departamental: <strong style={{ color: 'var(--text-main)' }}>{schemaTotals.fnDepMax} puntos</strong></li>
+              <li>Evidencias finales de la tarea integradora: <strong style={{ color: 'var(--text-main)' }}>{schemaTotals.fnTiMax} puntos</strong></li>
+              <li>Evaluación continua: <strong style={{ color: 'var(--text-main)' }}>{schemaTotals.fnContMax} puntos</strong></li>
+              <li>Total: <strong style={{ color: 'var(--text-main)' }}>{schemaTotals.fnTotalMax} puntos</strong></li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Fórmula y calificación mínima aprobatoria */}
+        <div
+          style={{
+            backgroundColor: 'var(--bg-alt)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--radius-sm)',
+            padding: '0.75rem 0.95rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.6rem',
+            fontSize: '0.84rem'
+          }}
+        >
+          <div style={{ color: 'var(--text-main)' }}>
+            <strong>Fórmula:</strong> Calificación final = (MT + FN) / 2
+          </div>
+          <div style={{ color: 'var(--color-success)', fontWeight: 700 }}>
+            Calificación mínima aprobatoria: {referenceSchema.passingScore}/100
+          </div>
+        </div>
+
+        {/* Sección desplegable: Consultar criterios de evaluación */}
+        {showCriteriaGuide && (
+          <div
+            id="evaluation-criteria-panel"
+            style={{
+              borderTop: '1px solid var(--border-color)',
+              paddingTop: '0.9rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.85rem'
+            }}
+          >
+            <div className="requests-detail-grid">
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-alt)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.85rem 1rem'
+                }}
+              >
+                <h5 style={{ margin: '0 0 0.55rem 0', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  Criterios de Medio curso (MT)
+                </h5>
+                <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem' }}>
+                  {referenceSchema.mtCriteria.map((c) => (
+                    <li key={c.key} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <span style={{ color: 'var(--text-secondary)' }}>{c.label}</span>
+                      <strong style={{ color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{c.maxPoints} puntos</strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-alt)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.85rem 1rem'
+                }}
+              >
+                <h5 style={{ margin: '0 0 0.55rem 0', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  Criterios de Fin de curso (FN)
+                </h5>
+                <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem' }}>
+                  {referenceSchema.fnCriteria.map((c) => (
+                    <li key={c.key} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <span style={{ color: 'var(--text-secondary)' }}>{c.label}</span>
+                      <strong style={{ color: 'var(--text-main)', whiteSpace: 'nowrap' }}>{c.maxPoints} puntos</strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+              <Info size={14} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+              <span>
+                Los puntos de evaluación continua y tarea integradora no están condicionados por el resultado de los exámenes. Esta sección es informativa y no representa calificaciones obtenidas por el alumno.
+              </span>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Modal de desglose de evaluación */}
       {selectedItem && (
