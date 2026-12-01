@@ -19,7 +19,8 @@ import {
   UserCheck,
   Info,
   Inbox,
-  ArrowRight
+  ArrowRight,
+  SlidersHorizontal
 } from 'lucide-react';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { dbRepository } from '../../layer3_data/dbRepository';
@@ -317,149 +318,164 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minWidth: 0 }}>
       {/* Encabezado */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--text-main)' }}>
-            Mis solicitudes
-          </h2>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Consulta el estado actual, folio institucional, observaciones y detalles de tus trámites de inscripción CELEX.
-          </p>
-        </div>
+      <div>
+        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+          Mis solicitudes
+        </h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', margin: '4px 0 0 0' }}>
+          Consulta el estado actual, folio institucional, observaciones y detalles de tus trámites de inscripción CELEX.
+        </p>
       </div>
 
       {/* 4 Indicadores dinámicos */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div
-          className="rounded-xl p-4 border transition-colors"
-          style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+      <div className="requests-stats-grid">
+        <div className="requests-stat-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Total de solicitudes
             </span>
-            <FileText className="w-4 h-4" style={{ color: 'var(--ipn-guinda)' }} />
+            <FileText size={16} style={{ color: 'var(--portal-icon-color)', flexShrink: 0 }} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold" style={{ color: 'var(--text-main)' }}>
+          <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--text-main)' }}>
             {indicators.total}
-          </p>
+          </div>
         </div>
 
-        <div
-          className="rounded-xl p-4 border transition-colors"
-          style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+        <div className="requests-stat-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               En proceso
             </span>
-            <Clock className="w-4 h-4" style={{ color: 'var(--color-info)' }} />
+            <Clock size={16} style={{ color: 'var(--color-info)', flexShrink: 0 }} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold" style={{ color: 'var(--color-info)' }}>
+          <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-info)' }}>
             {indicators.enProceso}
-          </p>
+          </div>
         </div>
 
-        <div
-          className="rounded-xl p-4 border transition-colors"
-          style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+        <div className="requests-stat-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Requieren corrección
             </span>
-            <AlertTriangle className="w-4 h-4" style={{ color: 'var(--color-warning)' }} />
+            <AlertTriangle size={16} style={{ color: 'var(--color-warning)', flexShrink: 0 }} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold" style={{ color: 'var(--color-warning)' }}>
+          <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-warning)' }}>
             {indicators.requierenCorreccion}
-          </p>
+          </div>
         </div>
 
-        <div
-          className="rounded-xl p-4 border transition-colors"
-          style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+        <div className="requests-stat-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Aprobadas
             </span>
-            <CheckCircle2 className="w-4 h-4" style={{ color: 'var(--color-success)' }} />
+            <CheckCircle2 size={16} style={{ color: 'var(--color-success)', flexShrink: 0 }} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold" style={{ color: 'var(--color-success)' }}>
+          <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-success)' }}>
             {indicators.aprobadas}
-          </p>
+          </div>
         </div>
       </div>
 
       {/* Mensaje de error de autorización si existiera */}
       {detailError && (
         <div
-          className="rounded-xl p-4 border flex items-center justify-between gap-3"
-          style={{
-            background: 'var(--color-danger-bg)',
-            borderColor: 'var(--color-danger)',
-            color: 'var(--color-danger)'
-          }}
           role="alert"
+          style={{
+            borderRadius: 'var(--radius-md)',
+            padding: '0.85rem 1rem',
+            border: '1px solid var(--color-danger)',
+            backgroundColor: 'var(--color-danger-bg)',
+            color: 'var(--color-danger)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem'
+          }}
         >
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <XCircle className="w-4 h-4 shrink-0" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 600 }}>
+            <XCircle size={16} style={{ flexShrink: 0 }} aria-hidden="true" />
             <span>{detailError}</span>
           </div>
           <button
             type="button"
             onClick={() => setDetailError(null)}
-            className="p-1 rounded-lg hover:opacity-80"
             aria-label="Cerrar aviso"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--color-danger)',
+              cursor: 'pointer',
+              padding: '0.25rem',
+              display: 'inline-flex',
+              alignItems: 'center'
+            }}
           >
-            <X className="w-4 h-4" />
+            <X size={16} />
           </button>
         </div>
       )}
 
-      {/* Barra de búsqueda y filtros */}
+      {/* Contenedor visual independiente de Búsqueda y filtros */}
       {studentRequests.length > 0 && (
-        <div
-          className="rounded-xl p-4 border space-y-4"
-          style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+        <section
+          aria-label="Búsqueda y filtros de solicitudes"
+          className="portal-section-card"
+          style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
         >
-          <div className="flex flex-col lg:flex-row gap-3">
-            {/* Buscador por folio o nombre del curso */}
-            <div className="relative flex-1">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+              Búsqueda y filtros
+            </h3>
+            <SlidersHorizontal size={16} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+          </div>
+
+          {/* Fila principal: Buscador + Ordenamiento */}
+          <div className="requests-search-row">
+            <div style={{ position: 'relative', flex: '1 1 0%', minWidth: 0 }}>
               <Search
-                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--text-muted)' }}
+                size={16}
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: '0.75rem',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                  pointerEvents: 'none'
+                }}
               />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar por folio (ej. SISAE-CELEX-...) o nombre del curso..."
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border outline-none transition-colors"
-                style={{
-                  background: 'var(--bg-alt)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--text-main)'
-                }}
                 aria-label="Buscar solicitudes por folio o curso"
+                style={{ paddingLeft: '2.25rem', backgroundColor: 'var(--bg-alt)' }}
               />
             </div>
 
-            {/* Ordenamiento */}
-            <div className="flex items-center gap-2">
-              <ArrowUpDown className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+            <div style={{ position: 'relative', minWidth: '215px' }}>
+              <ArrowUpDown
+                size={15}
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: '0.75rem',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                  pointerEvents: 'none'
+                }}
+              />
               <select
                 value={sortOrder}
                 onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-                className="px-3 py-2 text-sm rounded-lg border outline-none"
-                style={{
-                  background: 'var(--bg-alt)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--text-main)'
-                }}
                 aria-label="Ordenar solicitudes"
+                style={{ paddingLeft: '2.2rem', backgroundColor: 'var(--bg-alt)' }}
               >
                 <option value="NEWEST">Más recientes primero</option>
                 <option value="OLDEST">Más antiguas primero</option>
@@ -467,20 +483,27 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-            {/* Filtro por estado */}
+          {/* Cuadrícula responsiva de filtros */}
+          <div className="requests-filters-grid">
             <div>
               <label
                 htmlFor="filter-status"
-                className="block text-xs font-medium mb-1"
-                style={{ color: 'var(--text-secondary)' }}
+                style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}
               >
                 Estado de solicitud
               </label>
-              <div className="relative">
+              <div style={{ position: 'relative' }}>
                 <Filter
-                  className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  style={{ color: 'var(--text-muted)' }}
+                  size={14}
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: '0.75rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-muted)',
+                    pointerEvents: 'none'
+                  }}
                 />
                 <select
                   id="filter-status"
@@ -488,12 +511,7 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                   onChange={(e) =>
                     setStatusFilter(e.target.value as 'ALL' | PreRegistrationStatus)
                   }
-                  className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border outline-none"
-                  style={{
-                    background: 'var(--bg-alt)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--text-main)'
-                  }}
+                  style={{ paddingLeft: '2.1rem', backgroundColor: 'var(--bg-alt)' }}
                 >
                   <option value="ALL">Todos los estados</option>
                   <option value="REGISTRADA">Registrada</option>
@@ -505,12 +523,10 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
               </div>
             </div>
 
-            {/* Filtro por idioma */}
             <div>
               <label
                 htmlFor="filter-language"
-                className="block text-xs font-medium mb-1"
-                style={{ color: 'var(--text-secondary)' }}
+                style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}
               >
                 Idioma
               </label>
@@ -518,12 +534,7 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                 id="filter-language"
                 value={languageFilter}
                 onChange={(e) => setLanguageFilter(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border outline-none"
-                style={{
-                  background: 'var(--bg-alt)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--text-main)'
-                }}
+                style={{ backgroundColor: 'var(--bg-alt)' }}
               >
                 <option value="ALL">Todos los idiomas</option>
                 {availableLanguages.map((lang) => (
@@ -534,128 +545,144 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
               </select>
             </div>
 
-            {/* Fecha desde */}
             <div>
               <label
                 htmlFor="filter-date-from"
-                className="block text-xs font-medium mb-1"
-                style={{ color: 'var(--text-secondary)' }}
+                style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}
               >
                 Desde
               </label>
-              <div className="relative">
+              <div style={{ position: 'relative' }}>
                 <Calendar
-                  className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  style={{ color: 'var(--text-muted)' }}
+                  size={14}
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: '0.75rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-muted)',
+                    pointerEvents: 'none'
+                  }}
                 />
                 <input
                   id="filter-date-from"
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border outline-none"
-                  style={{
-                    background: 'var(--bg-alt)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--text-main)'
-                  }}
+                  style={{ paddingLeft: '2.1rem', backgroundColor: 'var(--bg-alt)' }}
                 />
               </div>
             </div>
 
-            {/* Fecha hasta + limpiar */}
-            <div className="flex gap-2 items-end">
-              <div className="flex-1">
-                <label
-                  htmlFor="filter-date-to"
-                  className="block text-xs font-medium mb-1"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Hasta
-                </label>
+            <div>
+              <label
+                htmlFor="filter-date-to"
+                style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}
+              >
+                Hasta
+              </label>
+              <div style={{ position: 'relative' }}>
+                <Calendar
+                  size={14}
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: '0.75rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-muted)',
+                    pointerEvents: 'none'
+                  }}
+                />
                 <input
                   id="filter-date-to"
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border outline-none"
-                  style={{
-                    background: 'var(--bg-alt)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--text-main)'
-                  }}
+                  style={{ paddingLeft: '2.1rem', backgroundColor: 'var(--bg-alt)' }}
                 />
               </div>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="px-3 py-2 text-sm font-medium rounded-lg border flex items-center gap-1.5 shrink-0 hover:opacity-80 transition-opacity"
-                  style={{
-                    background: 'var(--bg-alt)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--text-main)'
-                  }}
-                  title="Limpiar filtros"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Limpiar</span>
-                </button>
-              )}
             </div>
           </div>
 
-          <div className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-            {filteredRequests.length === 1
-              ? '1 solicitud encontrada'
-              : `${filteredRequests.length} solicitudes encontradas`}
+          {/* Contador y botón limpiar filtros */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.65rem',
+              paddingTop: '0.6rem',
+              borderTop: '1px solid var(--border-color)'
+            }}
+          >
+            <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              {filteredRequests.length === 1
+                ? '1 solicitud encontrada'
+                : `${filteredRequests.length} solicitudes encontradas`}
+            </span>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="btn btn-secondary btn-sm"
+                title="Limpiar filtros"
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>Limpiar filtros</span>
+              </button>
+            )}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Estado vacío: sin solicitudes registradas */}
       {studentRequests.length === 0 ? (
         <div
-          className="rounded-xl p-8 border text-center space-y-4"
-          style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+          className="portal-section-card"
+          style={{ textAlign: 'center', padding: '2.25rem 1.25rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}
         >
           <div
-            className="w-12 h-12 rounded-full mx-auto flex items-center justify-center"
-            style={{ background: 'var(--bg-alt)' }}
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '999px',
+              backgroundColor: 'var(--bg-alt)',
+              border: '1px solid var(--border-color)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
           >
-            <Inbox className="w-6 h-6" style={{ color: 'var(--text-muted)' }} />
+            <Inbox size={22} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
           </div>
-          <div className="space-y-1 max-w-md mx-auto">
-            <h3 className="text-base font-semibold" style={{ color: 'var(--text-main)' }}>
+          <div style={{ maxWidth: '420px' }}>
+            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
               Aún no tienes solicitudes registradas
             </h3>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '0.35rem 0 0 0' }}>
               Explora la oferta académica disponible o inicia un nuevo trámite desde el módulo de Prerregistro.
             </p>
           </div>
           {onNavigateStudentTab && (
-            <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.65rem', marginTop: '0.35rem' }}>
               <button
                 type="button"
                 onClick={() => onNavigateStudentTab('prerregistro')}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-white inline-flex items-center gap-2 transition-opacity hover:opacity-90"
-                style={{ background: 'var(--ipn-guinda)' }}
+                className="btn btn-primary btn-sm"
               >
                 <span>Ir a Prerregistro</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateStudentTab('oferta')}
-                className="px-4 py-2 rounded-lg text-sm font-medium border inline-flex items-center gap-2 transition-opacity hover:opacity-80"
-                style={{
-                  background: 'var(--bg-alt)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--text-main)'
-                }}
+                className="btn btn-secondary btn-sm"
               >
-                <BookOpen className="w-4 h-4" />
+                <BookOpen size={15} aria-hidden="true" />
                 <span>Ver Oferta académica</span>
               </button>
             </div>
@@ -664,40 +691,43 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
       ) : filteredRequests.length === 0 ? (
         /* Estado vacío: sin coincidencias tras filtrar */
         <div
-          className="rounded-xl p-8 border text-center space-y-4"
-          style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+          className="portal-section-card"
+          style={{ textAlign: 'center', padding: '2.25rem 1.25rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}
         >
           <div
-            className="w-12 h-12 rounded-full mx-auto flex items-center justify-center"
-            style={{ background: 'var(--bg-alt)' }}
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '999px',
+              backgroundColor: 'var(--bg-alt)',
+              border: '1px solid var(--border-color)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
           >
-            <Search className="w-6 h-6" style={{ color: 'var(--text-muted)' }} />
+            <Search size={22} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
           </div>
-          <div className="space-y-1 max-w-md mx-auto">
-            <h3 className="text-base font-semibold" style={{ color: 'var(--text-main)' }}>
+          <div style={{ maxWidth: '420px' }}>
+            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
               No se encontraron solicitudes con los filtros aplicados
             </h3>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '0.35rem 0 0 0' }}>
               Intenta ajustar los criterios de búsqueda o limpia los filtros para ver todas tus solicitudes.
             </p>
           </div>
           <button
             type="button"
             onClick={clearFilters}
-            className="px-4 py-2 rounded-lg text-sm font-medium border inline-flex items-center gap-2 hover:opacity-80 transition-opacity"
-            style={{
-              background: 'var(--bg-alt)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--text-main)'
-            }}
+            className="btn btn-secondary btn-sm"
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw size={14} aria-hidden="true" />
             <span>Limpiar filtros</span>
           </button>
         </div>
       ) : (
         /* Listado de tarjetas de solicitudes */
-        <div className="space-y-4">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           {filteredRequests.map((req) => {
             const badge = getStatusBadge(req.estado);
             const BadgeIcon = badge.icon;
@@ -706,97 +736,140 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
             });
 
             return (
-              <article
-                key={req.id}
-                className="rounded-xl p-5 border transition-colors space-y-4"
-                style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md border"
-                        style={{
-                          background: 'var(--bg-alt)',
-                          borderColor: 'var(--border-color)',
-                          color: 'var(--text-main)'
-                        }}
-                      >
-                        {req.folio}
-                      </span>
-                      <span
-                        className="text-xs px-2 py-0.5 rounded-md font-medium"
-                        style={{
-                          background: 'var(--bg-alt)',
-                          color: 'var(--text-secondary)'
-                        }}
-                      >
-                        {req.idioma}
-                      </span>
-                    </div>
-                    <h3 className="text-base sm:text-lg font-bold" style={{ color: 'var(--text-main)' }}>
-                      {req.cursoNombre}
-                    </h3>
-                    <p className="text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
-                      Nivel: {req.nivel} · Modalidad: {req.modalidad}
-                    </p>
+              <article key={req.id} className="requests-card">
+                {/* Encabezado de tarjeta: Folio a la izquierda, Estado a la derecha */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '0.5rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem', minWidth: 0 }}>
+                    <span
+                      style={{
+                        fontFamily: 'monospace',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        padding: '0.2rem 0.55rem',
+                        borderRadius: '6px',
+                        backgroundColor: 'var(--bg-alt)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-main)',
+                        wordBreak: 'break-word'
+                      }}
+                    >
+                      {req.folio}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        padding: '0.2rem 0.5rem',
+                        borderRadius: '6px',
+                        backgroundColor: 'var(--portal-icon-bg)',
+                        color: 'var(--nav-active-color)'
+                      }}
+                    >
+                      {req.idioma}
+                    </span>
                   </div>
 
                   <span
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 self-start"
-                    style={{ background: badge.bg, color: badge.color }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.25rem 0.7rem',
+                      borderRadius: '999px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      backgroundColor: badge.bg,
+                      color: badge.color,
+                      flexShrink: 0
+                    }}
                   >
-                    <BadgeIcon className="w-3.5 h-3.5" />
+                    <BadgeIcon size={13} aria-hidden="true" />
                     <span>{badge.label}</span>
                   </span>
                 </div>
 
-                <div
-                  className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t text-sm"
-                  style={{ borderColor: 'var(--border-color)' }}
-                >
+                {/* Información principal */}
+                <div>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                    {req.cursoNombre}
+                  </h3>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
+                    {req.idioma} · Nivel: {req.nivel} · Modalidad: {req.modalidad}
+                  </p>
+                </div>
+
+                {/* Información complementaria */}
+                <div className="requests-meta-grid">
                   <div>
-                    <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>
+                    <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                       Fecha y hora de registro
                     </span>
-                    <span className="font-medium" style={{ color: 'var(--text-main)' }}>
+                    <span style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '0.15rem' }}>
                       {formattedDate}
                     </span>
                   </div>
 
                   <div>
-                    <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>
+                    <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                       Cuota registrada
                     </span>
-                    <span className="font-semibold" style={{ color: 'var(--text-main)' }}>
+                    <span style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.15rem' }}>
                       {formatMxnCurrency(req.montoPago)}
                     </span>
                   </div>
 
                   <div>
-                    <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>
+                    <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                       Referencia bancaria
                     </span>
-                    <span className="font-mono text-xs sm:text-sm" style={{ color: 'var(--text-main)' }}>
+                    <span
+                      style={{
+                        display: 'block',
+                        fontFamily: 'monospace',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        color: 'var(--text-main)',
+                        marginTop: '0.15rem',
+                        wordBreak: 'break-word'
+                      }}
+                    >
                       {req.numeroReferenciaPago || 'No registrada'}
                     </span>
                   </div>
                 </div>
 
+                {/* Alerta visual de observación administrativa */}
                 {req.estado === 'REQUIERE_CORRECCION' && (
                   <div
-                    className="rounded-lg p-3 border flex items-start gap-2.5 text-xs sm:text-sm"
                     style={{
-                      background: 'var(--color-warning-bg)',
-                      borderColor: 'var(--color-warning)',
-                      color: 'var(--color-warning)'
+                      borderRadius: 'var(--radius-sm)',
+                      padding: '0.75rem 0.9rem',
+                      border: '1px solid var(--color-warning)',
+                      backgroundColor: 'var(--color-warning-bg)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.55rem'
                     }}
                   >
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Observación administrativa pendiente</p>
+                    <AlertTriangle
+                      size={16}
+                      style={{ color: 'var(--color-warning)', flexShrink: 0, marginTop: '2px' }}
+                      aria-hidden="true"
+                    />
+                    <div style={{ fontSize: '0.82rem' }}>
+                      <p style={{ margin: 0, fontWeight: 700, color: 'var(--color-warning)' }}>
+                        Observación administrativa pendiente
+                      </p>
                       {req.observacionesAdmin && (
-                        <p className="mt-0.5" style={{ color: 'var(--text-main)' }}>
+                        <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-main)' }}>
                           {req.observacionesAdmin}
                         </p>
                       )}
@@ -804,18 +877,14 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                   </div>
                 )}
 
-                <div className="flex justify-end pt-1">
+                {/* Acciones */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.25rem' }}>
                   <button
                     type="button"
                     onClick={() => handleOpenDetails(req.id)}
-                    className="px-4 py-2 rounded-lg text-sm font-medium border inline-flex items-center gap-2 hover:opacity-85 transition-opacity"
-                    style={{
-                      background: 'var(--bg-alt)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--text-main)'
-                    }}
+                    className="btn btn-primary btn-sm"
                   >
-                    <Eye className="w-4 h-4" />
+                    <Eye size={15} aria-hidden="true" />
                     <span>Consultar detalles</span>
                   </button>
                 </div>
@@ -828,29 +897,30 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
       {/* Modal accesible de detalle de solicitud */}
       {selectedRequest && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          className="modal-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="request-detail-title"
           onClick={() => setSelectedRequest(null)}
         >
           <div
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border shadow-2xl p-6 space-y-6"
-            style={{ background: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+            className="modal-content"
+            style={{ maxWidth: '760px' }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Encabezado del modal */}
-            <div
-              className="flex items-start justify-between gap-4 pb-4 border-b"
-              style={{ borderColor: 'var(--border-color)' }}
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="modal-header" style={{ alignItems: 'flex-start', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
                   <span
-                    className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md border"
                     style={{
-                      background: 'var(--bg-alt)',
-                      borderColor: 'var(--border-color)',
+                      fontFamily: 'monospace',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      padding: '0.2rem 0.55rem',
+                      borderRadius: '6px',
+                      backgroundColor: 'var(--bg-alt)',
+                      border: '1px solid var(--border-color)',
                       color: 'var(--text-main)'
                     }}
                   >
@@ -861,10 +931,19 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                     const BadgeIcon = badge.icon;
                     return (
                       <span
-                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                        style={{ background: badge.bg, color: badge.color }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          padding: '0.2rem 0.65rem',
+                          borderRadius: '999px',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          backgroundColor: badge.bg,
+                          color: badge.color
+                        }}
                       >
-                        <BadgeIcon className="w-3.5 h-3.5" />
+                        <BadgeIcon size={13} aria-hidden="true" />
                         <span>{badge.label}</span>
                       </span>
                     );
@@ -872,12 +951,11 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                 </div>
                 <h3
                   id="request-detail-title"
-                  className="text-lg sm:text-xl font-bold"
-                  style={{ color: 'var(--text-main)' }}
+                  style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}
                 >
                   {selectedRequest.cursoNombre}
                 </h3>
-                <p className="text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0 }}>
                   Registrada el{' '}
                   {formatDateTimeMexicoCity(selectedRequest.fechaRegistro, {
                     assumeUtcForNaiveServiceFormat: isLegacyServiceUtcFormat(
@@ -892,332 +970,367 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedRequest(null)}
-                className="p-2 rounded-lg border hover:opacity-80 transition-opacity"
-                style={{
-                  background: 'var(--bg-alt)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--text-main)'
-                }}
+                className="btn btn-secondary btn-sm"
                 aria-label="Cerrar detalle de solicitud"
+                style={{ padding: '0.4rem', flexShrink: 0 }}
               >
-                <X className="w-4 h-4" />
+                <X size={16} />
               </button>
             </div>
 
-            {/* Seguimiento visual del estado actual */}
-            <section
-              className="rounded-xl p-4 border space-y-3"
-              style={{ background: 'var(--bg-alt)', borderColor: 'var(--border-color)' }}
-            >
-              <h4 className="text-sm font-semibold" style={{ color: 'var(--text-main)' }}>
-                Seguimiento del estado actual
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {buildStatusTrackerSteps(selectedRequest.estado).map((step, index) => {
-                  const isCompleted = step.state === 'completed';
-                  const isCurrent = step.state === 'current';
-                  const isWarning = step.state === 'warning';
-                  const isRejected = step.state === 'rejected';
-
-                  let borderColor = 'var(--border-color)';
-                  let textColor = 'var(--text-muted)';
-                  let bg = 'var(--bg-card)';
-
-                  if (isCompleted) {
-                    borderColor = 'var(--color-success)';
-                    textColor = 'var(--color-success)';
-                    bg = 'var(--color-success-bg)';
-                  } else if (isCurrent) {
-                    borderColor =
-                      selectedRequest.estado === 'APROBADA'
-                        ? 'var(--color-success)'
-                        : 'var(--color-info)';
-                    textColor =
-                      selectedRequest.estado === 'APROBADA'
-                        ? 'var(--color-success)'
-                        : 'var(--color-info)';
-                    bg =
-                      selectedRequest.estado === 'APROBADA'
-                        ? 'var(--color-success-bg)'
-                        : 'var(--color-info-bg)';
-                  } else if (isWarning) {
-                    borderColor = 'var(--color-warning)';
-                    textColor = 'var(--color-warning)';
-                    bg = 'var(--color-warning-bg)';
-                  } else if (isRejected) {
-                    borderColor = 'var(--color-danger)';
-                    textColor = 'var(--color-danger)';
-                    bg = 'var(--color-danger-bg)';
-                  }
-
-                  return (
-                    <div
-                      key={step.key}
-                      className="rounded-lg p-3 border flex items-center gap-2.5"
-                      style={{ background: bg, borderColor }}
-                    >
-                      <span
-                        className="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 border"
-                        style={{ borderColor, color: textColor }}
-                      >
-                        {index + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold truncate" style={{ color: textColor }}>
-                          {step.label}
-                        </p>
-                        <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                          {isCompleted
-                            ? 'Completado'
-                            : isCurrent || isWarning || isRejected
-                            ? 'Estado actual'
-                            : 'Pendiente'}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Observaciones administrativas */}
-            {(selectedRequest.observacionesAdmin ||
-              selectedRequest.estado === 'REQUIERE_CORRECCION') && (
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {/* Seguimiento visual del estado actual */}
               <section
-                className="rounded-xl p-4 border space-y-2"
                 style={{
-                  background:
-                    selectedRequest.estado === 'REQUIERE_CORRECCION'
-                      ? 'var(--color-warning-bg)'
-                      : 'var(--bg-alt)',
-                  borderColor:
-                    selectedRequest.estado === 'REQUIERE_CORRECCION'
-                      ? 'var(--color-warning)'
-                      : 'var(--border-color)'
+                  backgroundColor: 'var(--bg-alt)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '0.95rem 1rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.75rem'
                 }}
               >
-                <div className="flex items-center gap-2">
-                  <AlertTriangle
-                    className="w-4 h-4 shrink-0"
-                    style={{
-                      color:
-                        selectedRequest.estado === 'REQUIERE_CORRECCION'
-                          ? 'var(--color-warning)'
-                          : 'var(--text-secondary)'
-                    }}
-                  />
-                  <h4 className="text-sm font-semibold" style={{ color: 'var(--text-main)' }}>
-                    Observaciones administrativas
-                  </h4>
-                </div>
-                <p className="text-sm" style={{ color: 'var(--text-main)' }}>
-                  {selectedRequest.observacionesAdmin ||
-                    'Se solicitó revisión adicional de la información o comprobante registrado.'}
-                </p>
-                {selectedRequest.estado === 'REQUIERE_CORRECCION' && (
-                  <div
-                    className="pt-2 border-t flex items-start gap-2 text-xs"
-                    style={{
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--text-secondary)'
-                    }}
-                  >
-                    <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
-                      La actualización de comprobantes y el reenvío a revisión se gestionarán en el apartado{' '}
-                      <strong>Seguimiento de comprobantes</strong>.
-                    </span>
-                  </div>
-                )}
-              </section>
-            )}
+                <h4 style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                  Seguimiento del estado actual
+                </h4>
+                <div className="requests-tracker-grid">
+                  {buildStatusTrackerSteps(selectedRequest.estado).map((step, index) => {
+                    const isCompleted = step.state === 'completed';
+                    const isCurrent = step.state === 'current';
+                    const isWarning = step.state === 'warning';
+                    const isRejected = step.state === 'rejected';
 
-            {/* Información del curso y pago */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <section
-                className="rounded-xl p-4 border space-y-3"
-                style={{ background: 'var(--bg-alt)', borderColor: 'var(--border-color)' }}
-              >
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4" style={{ color: 'var(--ipn-guinda)' }} />
-                  <h4 className="text-sm font-semibold" style={{ color: 'var(--text-main)' }}>
-                    Datos académicos del curso
-                  </h4>
+                    let borderColor = 'var(--border-color)';
+                    let textColor = 'var(--text-muted)';
+                    let bg = 'var(--bg-card)';
+
+                    if (isCompleted) {
+                      borderColor = 'var(--color-success)';
+                      textColor = 'var(--color-success)';
+                      bg = 'var(--color-success-bg)';
+                    } else if (isCurrent) {
+                      borderColor =
+                        selectedRequest.estado === 'APROBADA'
+                          ? 'var(--color-success)'
+                          : 'var(--color-info)';
+                      textColor =
+                        selectedRequest.estado === 'APROBADA'
+                          ? 'var(--color-success)'
+                          : 'var(--color-info)';
+                      bg =
+                        selectedRequest.estado === 'APROBADA'
+                          ? 'var(--color-success-bg)'
+                          : 'var(--color-info-bg)';
+                    } else if (isWarning) {
+                      borderColor = 'var(--color-warning)';
+                      textColor = 'var(--color-warning)';
+                      bg = 'var(--color-warning-bg)';
+                    } else if (isRejected) {
+                      borderColor = 'var(--color-danger)';
+                      textColor = 'var(--color-danger)';
+                      bg = 'var(--color-danger-bg)';
+                    }
+
+                    return (
+                      <div
+                        key={step.key}
+                        style={{
+                          backgroundColor: bg,
+                          border: `1px solid ${borderColor}`,
+                          borderRadius: 'var(--radius-sm)',
+                          padding: '0.65rem 0.75rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.6rem',
+                          minWidth: 0
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '24px',
+                            height: '24px',
+                            borderRadius: '999px',
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                            border: `1px solid ${borderColor}`,
+                            color: textColor
+                          }}
+                        >
+                          {index + 1}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 700, color: textColor }}>
+                            {step.label}
+                          </p>
+                          <p style={{ margin: '0.1rem 0 0 0', fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                            {isCompleted
+                              ? 'Completado'
+                              : isCurrent || isWarning || isRejected
+                              ? 'Estado actual'
+                              : 'Pendiente'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <dl className="space-y-2 text-sm">
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Idioma y nivel
-                    </dt>
-                    <dd className="font-medium" style={{ color: 'var(--text-main)' }}>
-                      {selectedRequest.idioma} · {selectedRequest.nivel}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Modalidad
-                    </dt>
-                    <dd className="font-medium" style={{ color: 'var(--text-main)' }}>
-                      {selectedRequest.modalidad}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Horario solicitado
-                    </dt>
-                    <dd className="font-medium" style={{ color: 'var(--text-main)' }}>
-                      {selectedRequest.horarioDeseado || 'Por definir'}
-                    </dd>
-                  </div>
-                </dl>
               </section>
 
-              <section
-                className="rounded-xl p-4 border space-y-3"
-                style={{ background: 'var(--bg-alt)', borderColor: 'var(--border-color)' }}
-              >
-                <div className="flex items-center gap-2">
-                  <CreditCard className="w-4 h-4" style={{ color: 'var(--ipn-guinda)' }} />
-                  <h4 className="text-sm font-semibold" style={{ color: 'var(--text-main)' }}>
-                    Información de cuota y pago
-                  </h4>
-                </div>
-                <dl className="space-y-2 text-sm">
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Tipo de aspirante registrado
-                    </dt>
-                    <dd className="font-medium" style={{ color: 'var(--text-main)' }}>
-                      {selectedRequest.tipoAspirante === 'INTERNO_IPN'
-                        ? 'Comunidad IPN'
-                        : 'Público externo'}
-                    </dd>
+              {/* Observaciones administrativas */}
+              {(selectedRequest.observacionesAdmin ||
+                selectedRequest.estado === 'REQUIERE_CORRECCION') && (
+                <section
+                  style={{
+                    backgroundColor:
+                      selectedRequest.estado === 'REQUIERE_CORRECCION'
+                        ? 'var(--color-warning-bg)'
+                        : 'var(--bg-alt)',
+                    border: `1px solid ${
+                      selectedRequest.estado === 'REQUIERE_CORRECCION'
+                        ? 'var(--color-warning)'
+                        : 'var(--border-color)'
+                    }`,
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.95rem 1rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <AlertTriangle
+                      size={16}
+                      style={{
+                        color:
+                          selectedRequest.estado === 'REQUIERE_CORRECCION'
+                            ? 'var(--color-warning)'
+                            : 'var(--text-secondary)',
+                        flexShrink: 0
+                      }}
+                      aria-hidden="true"
+                    />
+                    <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      Observaciones administrativas
+                    </h4>
                   </div>
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Cuota registrada
-                    </dt>
-                    <dd className="font-semibold" style={{ color: 'var(--text-main)' }}>
-                      {formatMxnCurrency(selectedRequest.montoPago)}
-                    </dd>
+                  <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-main)' }}>
+                    {selectedRequest.observacionesAdmin ||
+                      'Se solicitó revisión adicional de la información o comprobante registrado.'}
+                  </p>
+                  {selectedRequest.estado === 'REQUIERE_CORRECCION' && (
+                    <div
+                      style={{
+                        paddingTop: '0.5rem',
+                        borderTop: '1px solid var(--border-color)',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '0.45rem',
+                        fontSize: '0.78rem',
+                        color: 'var(--text-secondary)'
+                      }}
+                    >
+                      <Info size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+                      <span>
+                        La actualización de comprobantes y el reenvío a revisión se gestionarán en el apartado{' '}
+                        <strong>Seguimiento de comprobantes</strong>.
+                      </span>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Información del curso y pago */}
+              <div className="requests-detail-grid">
+                <section
+                  style={{
+                    backgroundColor: 'var(--bg-alt)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.95rem 1rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <BookOpen size={16} style={{ color: 'var(--portal-icon-color)' }} aria-hidden="true" />
+                    <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      Datos académicos del curso
+                    </h4>
                   </div>
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Referencia bancaria
-                    </dt>
-                    <dd className="font-mono text-xs sm:text-sm" style={{ color: 'var(--text-main)' }}>
-                      {selectedRequest.numeroReferenciaPago || 'No registrada'}
-                    </dd>
+                  <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.85rem' }}>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Idioma y nivel</dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {selectedRequest.idioma} · {selectedRequest.nivel}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Modalidad</dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {selectedRequest.modalidad}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Horario solicitado</dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {selectedRequest.horarioDeseado || 'Por definir'}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section
+                  style={{
+                    backgroundColor: 'var(--bg-alt)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.95rem 1rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <CreditCard size={16} style={{ color: 'var(--portal-icon-color)' }} aria-hidden="true" />
+                    <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      Información de cuota y pago
+                    </h4>
                   </div>
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Convenio bancario
-                    </dt>
-                    <dd className="font-medium" style={{ color: 'var(--text-main)' }}>
-                      {selectedRequest.bancoConvenio || 'BBVA Convenio CIE IPN'}
-                    </dd>
+                  <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.85rem' }}>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Tipo de aspirante registrado</dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {selectedRequest.tipoAspirante === 'INTERNO_IPN'
+                          ? 'Comunidad IPN'
+                          : 'Público externo'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Cuota registrada</dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 700, color: 'var(--text-main)' }}>
+                        {formatMxnCurrency(selectedRequest.montoPago)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Referencia bancaria</dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontFamily: 'monospace', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {selectedRequest.numeroReferenciaPago || 'No registrada'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Convenio bancario</dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {selectedRequest.bancoConvenio || 'BBVA Convenio CIE IPN'}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+              </div>
+
+              {/* Estado de documentos y asignación escolar */}
+              <div className="requests-detail-grid">
+                <section
+                  style={{
+                    backgroundColor: 'var(--bg-alt)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.95rem 1rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <FileCheck2 size={16} style={{ color: 'var(--portal-icon-color)' }} aria-hidden="true" />
+                    <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      Estado de documentos
+                    </h4>
                   </div>
-                </dl>
-              </section>
+                  <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.82rem' }}>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Comprobante de pago</dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {describeDocumentStatus(selectedRequest.comprobantePagoUrl).status}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        Identificación oficial / Credencial
+                      </dt>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                        {describeDocumentStatus(selectedRequest.identificacionUrl).status}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section
+                  style={{
+                    backgroundColor: 'var(--bg-alt)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.95rem 1rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <MapPin size={16} style={{ color: 'var(--portal-icon-color)' }} aria-hidden="true" />
+                    <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      Asignación escolar
+                    </h4>
+                  </div>
+                  {(() => {
+                    const fallbackLabel =
+                      selectedRequest.estado === 'RECHAZADA'
+                        ? 'No disponible'
+                        : 'Pendiente de asignación';
+                    return (
+                      <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.85rem' }}>
+                        <div>
+                          <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Grupo asignado</dt>
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                            {selectedRequest.grupoAsignado || fallbackLabel}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Salón o aula</dt>
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                            {selectedRequest.salonAsignado || fallbackLabel}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Profesor asignado</dt>
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <UserCheck size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden="true" />
+                            <span>{selectedRequest.profesorAsignado || fallbackLabel}</span>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Horario asignado</dt>
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                            {selectedRequest.horarioAsignado || fallbackLabel}
+                          </dd>
+                        </div>
+                      </dl>
+                    );
+                  })()}
+                </section>
+              </div>
             </div>
 
-            {/* Estado de documentos y asignación escolar */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <section
-                className="rounded-xl p-4 border space-y-3"
-                style={{ background: 'var(--bg-alt)', borderColor: 'var(--border-color)' }}
-              >
-                <div className="flex items-center gap-2">
-                  <FileCheck2 className="w-4 h-4" style={{ color: 'var(--ipn-guinda)' }} />
-                  <h4 className="text-sm font-semibold" style={{ color: 'var(--text-main)' }}>
-                    Estado de documentos
-                  </h4>
-                </div>
-                <dl className="space-y-2.5 text-sm">
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Comprobante de pago
-                    </dt>
-                    <dd className="text-xs sm:text-sm font-medium" style={{ color: 'var(--text-main)' }}>
-                      {describeDocumentStatus(selectedRequest.comprobantePagoUrl).status}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      Identificación oficial / Credencial
-                    </dt>
-                    <dd className="text-xs sm:text-sm font-medium" style={{ color: 'var(--text-main)' }}>
-                      {describeDocumentStatus(selectedRequest.identificacionUrl).status}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section
-                className="rounded-xl p-4 border space-y-3"
-                style={{ background: 'var(--bg-alt)', borderColor: 'var(--border-color)' }}
-              >
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4" style={{ color: 'var(--ipn-guinda)' }} />
-                  <h4 className="text-sm font-semibold" style={{ color: 'var(--text-main)' }}>
-                    Asignación escolar
-                  </h4>
-                </div>
-                {(() => {
-                  const fallbackLabel =
-                    selectedRequest.estado === 'RECHAZADA'
-                      ? 'No disponible'
-                      : 'Pendiente de asignación';
-                  return (
-                    <dl className="space-y-2 text-sm">
-                      <div>
-                        <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                          Grupo asignado
-                        </dt>
-                        <dd className="font-medium" style={{ color: 'var(--text-main)' }}>
-                          {selectedRequest.grupoAsignado || fallbackLabel}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                          Salón o aula
-                        </dt>
-                        <dd className="font-medium" style={{ color: 'var(--text-main)' }}>
-                          {selectedRequest.salonAsignado || fallbackLabel}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                          Profesor asignado
-                        </dt>
-                        <dd className="font-medium flex items-center gap-1.5" style={{ color: 'var(--text-main)' }}>
-                          <UserCheck className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
-                          <span>{selectedRequest.profesorAsignado || fallbackLabel}</span>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                          Horario asignado
-                        </dt>
-                        <dd className="font-medium" style={{ color: 'var(--text-main)' }}>
-                          {selectedRequest.horarioAsignado || fallbackLabel}
-                        </dd>
-                      </div>
-                    </dl>
-                  );
-                })()}
-              </section>
-            </div>
-
-            <div
-              className="flex justify-end pt-3 border-t"
-              style={{ borderColor: 'var(--border-color)' }}
-            >
+            <div className="modal-footer">
               <button
                 type="button"
                 onClick={() => setSelectedRequest(null)}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90 transition-opacity"
-                style={{ background: 'var(--ipn-guinda)' }}
+                className="btn btn-primary btn-sm"
               >
                 Cerrar
               </button>
