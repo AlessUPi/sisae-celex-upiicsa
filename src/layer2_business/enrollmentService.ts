@@ -125,8 +125,8 @@ class EnrollmentService {
       numeroReferenciaPago: data.numeroReferenciaPago.trim(),
       montoPago: monto,
       bancoConvenio: 'BBVA Convenio CIE IPN 1849201',
-      comprobantePagoUrl: data.comprobantePagoUrl || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400&auto=format&fit=crop&q=80',
-      identificacionUrl: data.identificacionUrl || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=400&auto=format&fit=crop&q=80',
+      comprobantePagoUrl: data.comprobantePagoUrl || '',
+      identificacionUrl: data.identificacionUrl || '',
       fechaRegistro: new Date().toISOString().replace('T', ' ').substring(0, 16),
       estado: 'EN_REVISION',
       notificacionEnviada: {

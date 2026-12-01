@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   X, 
   FileCheck2, 
@@ -11,8 +11,11 @@ import {
   Landmark,
   ArrowRight,
   ArrowLeft,
-  Camera,
-  Eye
+  Eye,
+  Trash2,
+  RefreshCw,
+  FileText,
+  ExternalLink
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
@@ -26,6 +29,67 @@ import type {
   CareerUPIICSA, 
   PreRegistrationRequest 
 } from '../../types';
+
+interface SelectedDocument {
+  file: File;
+  name: string;
+  size: number;
+  mimeType: string;
+  typeLabel: 'PDF' | 'JPG' | 'JPEG' | 'PNG';
+  objectUrl: string;
+}
+
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024; // 5 MB
+
+const formatFileSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const validateSelectedFile = (
+  file: File
+): { valid: true; typeLabel: 'PDF' | 'JPG' | 'JPEG' | 'PNG'; mimeType: string } | { valid: false; error: string } => {
+  if (!file || file.size <= 0) {
+    return { valid: false, error: 'El archivo seleccionado está vacío o no se puede leer.' };
+  }
+
+  if (file.size > MAX_DOCUMENT_BYTES) {
+    return {
+      valid: false,
+      error: `El archivo "${file.name}" supera el tamaño máximo permitido de 5 MB (${formatFileSize(file.size)}).`
+    };
+  }
+
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const mime = (file.type || '').toLowerCase();
+
+  const isPdf = mime === 'application/pdf' || (ext === 'pdf' && (!mime || mime === 'application/octet-stream'));
+  const isPng = mime === 'image/png' || (ext === 'png' && (!mime || mime === 'application/octet-stream'));
+  const isJpeg =
+    mime === 'image/jpeg' ||
+    mime === 'image/jpg' ||
+    ((ext === 'jpg' || ext === 'jpeg') && (!mime || mime === 'application/octet-stream'));
+
+  if (!isPdf && !isPng && !isJpeg) {
+    return {
+      valid: false,
+      error: `Formato no permitido para "${file.name}". Solo se aceptan archivos PDF, JPG, JPEG o PNG.`
+    };
+  }
+
+  const typeLabel: 'PDF' | 'JPG' | 'JPEG' | 'PNG' = isPdf
+    ? 'PDF'
+    : isPng
+    ? 'PNG'
+    : ext === 'jpeg'
+    ? 'JPEG'
+    : 'JPG';
+
+  const normalizedMime = isPdf ? 'application/pdf' : isPng ? 'image/png' : 'image/jpeg';
+
+  return { valid: true, typeLabel, mimeType: normalizedMime };
+};
 
 interface PreRegistrationModalProps {
   isOpen: boolean;
@@ -102,18 +166,34 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   // Paso 2: Curso seleccionado
   const [selectedCourseId, setSelectedCourseId] = useState<string>(initialDefaults.courseId);
 
-  // Paso 3: Pago y Documentos (sin datos residuales entre solicitudes)
+  // Paso 3: Pago y Documentos reales (sin datos residuales ni simulación)
   const [referenciaPago, setReferenciaPago] = useState('');
-  const [voucherUrl, setVoucherUrl] = useState('');
-  const [identificacionUrl, setIdentificacionUrl] = useState('');
-  const [voucherFileName, setVoucherFileName] = useState('');
-  const [idFileName, setIdFileName] = useState('');
+  const [voucherDoc, setVoucherDoc] = useState<SelectedDocument | null>(null);
+  const [idDoc, setIdDoc] = useState<SelectedDocument | null>(null);
+  const [voucherError, setVoucherError] = useState<string | null>(null);
+  const [idError, setIdError] = useState<string | null>(null);
+  const [previewModal, setPreviewModal] = useState<{ title: string; doc: SelectedDocument } | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  const voucherInputRef = useRef<HTMLInputElement>(null);
+  const idInputRef = useRef<HTMLInputElement>(null);
+  const voucherUrlRef = useRef<string | null>(null);
+  const idUrlRef = useRef<string | null>(null);
 
   // Paso 4: Resultado
   const [createdRequest, setCreatedRequest] = useState<PreRegistrationRequest | null>(null);
 
+  const revokeDocumentUrl = useCallback((urlRef: React.MutableRefObject<string | null>) => {
+    if (urlRef.current) {
+      URL.revokeObjectURL(urlRef.current);
+      urlRef.current = null;
+    }
+  }, []);
+
   const resetFormState = useCallback(() => {
     const defaults = getInitialDefaults();
+    revokeDocumentUrl(voucherUrlRef);
+    revokeDocumentUrl(idUrlRef);
     setStep(1);
     setErrorMessage(null);
     setIsSubmitting(false);
@@ -127,12 +207,33 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     setCarrera(defaults.userCarrera);
     setSelectedCourseId(defaults.courseId);
     setReferenciaPago('');
-    setVoucherUrl('');
-    setIdentificacionUrl('');
-    setVoucherFileName('');
-    setIdFileName('');
+    setVoucherDoc(null);
+    setIdDoc(null);
+    setVoucherError(null);
+    setIdError(null);
+    setPreviewModal(null);
+    setPreviewError(null);
     setCreatedRequest(null);
-  }, [getInitialDefaults]);
+  }, [getInitialDefaults, revokeDocumentUrl]);
+
+  // Liberar URLs temporales al desmontar el componente
+  useEffect(() => {
+    return () => {
+      revokeDocumentUrl(voucherUrlRef);
+      revokeDocumentUrl(idUrlRef);
+    };
+  }, [revokeDocumentUrl]);
+
+  // Limpiar documentos si el usuario cierra sesión
+  useEffect(() => {
+    if (!session.isAuthenticated) {
+      revokeDocumentUrl(voucherUrlRef);
+      revokeDocumentUrl(idUrlRef);
+      setVoucherDoc(null);
+      setIdDoc(null);
+      setPreviewModal(null);
+    }
+  }, [session.isAuthenticated, revokeDocumentUrl]);
 
   // Reiniciar completamente el formulario cada vez que se abre una nueva solicitud
   useEffect(() => {
@@ -148,7 +249,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     const defaults = getInitialDefaults();
     if (step > 1) return true;
     if (referenciaPago.trim() !== '') return true;
-    if (voucherFileName !== '' || idFileName !== '' || voucherUrl !== '' || identificacionUrl !== '') return true;
+    if (voucherDoc !== null || idDoc !== null) return true;
     if (
       tipoAspirante !== defaults.userTipo ||
       boleta !== defaults.userBoleta ||
@@ -187,7 +288,9 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showCancelConfirm) {
+        if (previewModal) {
+          setPreviewModal(null);
+        } else if (showCancelConfirm) {
           setShowCancelConfirm(false);
         } else {
           handleAttemptClose();
@@ -196,7 +299,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, showCancelConfirm, handleAttemptClose]);
+  }, [isOpen, previewModal, showCancelConfirm, handleAttemptClose]);
 
   if (!isOpen) return null;
 
@@ -247,14 +350,75 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     setStep(3);
   };
 
-  const handleSimulatedFileUpload = (type: 'voucher' | 'id') => {
-    if (type === 'voucher') {
-      setVoucherUrl('https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80');
-      setVoucherFileName(`comprobante_banco_${Date.now().toString().slice(-4)}.pdf`);
-    } else {
-      setIdentificacionUrl('https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600&auto=format&fit=crop&q=80');
-      setIdFileName(`identificacion_oficial_${Date.now().toString().slice(-4)}.pdf`);
+  const handleRealFileChange = (type: 'voucher' | 'id', e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Resetear input para permitir reseleccionar el mismo archivo tras eliminarlo
+    e.target.value = '';
+
+    // Si el usuario cancela el explorador de archivos, conservar el documento previo
+    if (!file) {
+      return;
     }
+
+    const validation = validateSelectedFile(file);
+    if (!validation.valid) {
+      if (type === 'voucher') {
+        setVoucherError(validation.error);
+      } else {
+        setIdError(validation.error);
+      }
+      return;
+    }
+
+    const newObjectUrl = URL.createObjectURL(file);
+    const nextDoc: SelectedDocument = {
+      file,
+      name: file.name,
+      size: file.size,
+      mimeType: validation.mimeType,
+      typeLabel: validation.typeLabel,
+      objectUrl: newObjectUrl
+    };
+
+    if (type === 'voucher') {
+      revokeDocumentUrl(voucherUrlRef);
+      voucherUrlRef.current = newObjectUrl;
+      setVoucherDoc(nextDoc);
+      setVoucherError(null);
+    } else {
+      revokeDocumentUrl(idUrlRef);
+      idUrlRef.current = newObjectUrl;
+      setIdDoc(nextDoc);
+      setIdError(null);
+    }
+    setErrorMessage(null);
+  };
+
+  const handleRemoveDocument = (type: 'voucher' | 'id') => {
+    if (type === 'voucher') {
+      revokeDocumentUrl(voucherUrlRef);
+      setVoucherDoc(null);
+      setVoucherError(null);
+      if (previewModal?.doc === voucherDoc) {
+        setPreviewModal(null);
+      }
+    } else {
+      revokeDocumentUrl(idUrlRef);
+      setIdDoc(null);
+      setIdError(null);
+      if (previewModal?.doc === idDoc) {
+        setPreviewModal(null);
+      }
+    }
+  };
+
+  const handleOpenPreview = (title: string, doc: SelectedDocument) => {
+    if (!doc.objectUrl) {
+      setErrorMessage('No se pudo visualizar el archivo seleccionado.');
+      return;
+    }
+    setPreviewError(null);
+    setPreviewModal({ title, doc });
   };
 
   const handleSubmitPreRegistration = () => {
@@ -266,9 +430,23 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       return;
     }
 
+    if (!voucherDoc) {
+      setVoucherError('El comprobante bancario de pago es obligatorio.');
+      setErrorMessage('Adjunta el comprobante bancario de pago (PDF, JPG, JPEG o PNG) antes de enviar.');
+      return;
+    }
+
+    if (!idDoc) {
+      setIdError('La identificación oficial o credencial IPN es obligatoria.');
+      setErrorMessage('Adjunta tu identificación oficial o credencial IPN (PDF, JPG, JPEG o PNG) antes de enviar.');
+      return;
+    }
+
     setIsSubmitting(true);
     const identificador = tipoAspirante === 'INTERNO_IPN' ? boleta.trim() : rfc.trim().toUpperCase();
 
+    // No se persisten URLs temporales blob: ni archivos completos en localStorage;
+    // se envía únicamente la referencia documental local del entorno académico.
     const result = enrollmentService.submitPreRegistration({
       aspiranteNombre: nombreCompleto.trim(),
       tipoAspirante,
@@ -279,8 +457,8 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       carrera,
       cursoId: currentCourse.id,
       numeroReferenciaPago: referenciaPago.trim(),
-      comprobantePagoUrl: voucherUrl,
-      identificacionUrl
+      comprobantePagoUrl: `archivo-local://${encodeURIComponent(voucherDoc.name)} (${formatFileSize(voucherDoc.size)})`,
+      identificacionUrl: `archivo-local://${encodeURIComponent(idDoc.name)} (${formatFileSize(idDoc.size)})`
     });
 
     setIsSubmitting(false);
@@ -714,75 +892,236 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 </span>
               </div>
 
-              {/* Subida digital del Voucher */}
+              {/* Subida real del Voucher Bancario */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.35rem' }}>
                   Copia Digital / Fotografía del Voucher de Pago *
                 </label>
-                <div style={{
-                  border: '2px dashed var(--border-color)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '1.25rem',
-                  textAlign: 'center',
-                  backgroundColor: 'var(--bg-alt)'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-                    <Upload size={22} color="var(--portal-icon-color)" />
-                    <span style={{ fontWeight: 600, fontSize: '0.9rem', color: voucherFileName ? 'var(--text-main)' : 'var(--text-muted)' }}>
-                      {voucherFileName || 'Ningún archivo seleccionado'}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <input
+                  ref={voucherInputRef}
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleRealFileChange('voucher', e)}
+                />
+
+                {!voucherDoc ? (
+                  <div style={{
+                    border: `2px dashed ${voucherError ? 'var(--color-danger)' : 'var(--border-color)'}`,
+                    borderRadius: 'var(--radius-md)',
+                    padding: '1.25rem',
+                    textAlign: 'center',
+                    backgroundColor: 'var(--bg-alt)'
+                  }}>
+                    <Upload size={24} color="var(--portal-icon-color)" style={{ margin: '0 auto 0.5rem', display: 'block' }} />
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                      Selecciona un comprobante de pago
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem', marginBottom: '0.85rem' }}>
+                      PDF, JPG, JPEG o PNG · Máximo 5 MB
+                    </div>
                     <button
                       type="button"
-                      onClick={() => handleSimulatedFileUpload('voucher')}
-                      className="btn btn-sm btn-secondary"
+                      onClick={() => voucherInputRef.current?.click()}
+                      className="btn btn-sm btn-primary"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                     >
-                      <Camera size={14} />
-                      <span>{voucherFileName ? 'Reemplazar Archivo' : 'Cargar Comprobante'}</span>
+                      <Upload size={14} />
+                      <span>Seleccionar archivo</span>
                     </button>
-                    {voucherUrl && (
-                      <a
-                        href={voucherUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                  </div>
+                ) : (
+                  <div style={{
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.95rem 1rem',
+                    backgroundColor: 'var(--bg-alt)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', minWidth: 0 }}>
+                      <div style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--portal-icon-bg)',
+                        color: 'var(--portal-icon-color)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}>
+                        <FileText size={18} />
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)', wordBreak: 'break-word' }}>
+                          {voucherDoc.name}
+                        </div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                          {voucherDoc.typeLabel} · {formatFileSize(voucherDoc.size)}
+                        </div>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem', fontWeight: 600, color: 'var(--color-success)', marginTop: '4px' }}>
+                          <CheckCircle2 size={13} />
+                          <span>Archivo seleccionado correctamente</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPreview('Vista previa: Comprobante bancario', voucherDoc)}
                         className="btn btn-sm btn-secondary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
                       >
                         <Eye size={14} />
-                        <span>Ver Vista Previa</span>
-                      </a>
-                    )}
+                        <span>Ver vista previa</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => voucherInputRef.current?.click()}
+                        className="btn btn-sm btn-secondary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                      >
+                        <RefreshCw size={14} />
+                        <span>Reemplazar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDocument('voucher')}
+                        className="btn btn-sm btn-secondary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--color-danger)' }}
+                      >
+                        <Trash2 size={14} />
+                        <span>Eliminar</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {voucherError && (
+                  <div role="alert" style={{ marginTop: '0.4rem', fontSize: '0.78rem', color: 'var(--color-danger)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                    <span>{voucherError}</span>
+                  </div>
+                )}
               </div>
 
-              {/* Subida de Identificación */}
+              {/* Subida real de Identificación Oficial */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.35rem' }}>
                   Identificación Oficial (INE o Credencial IPN) *
                 </label>
-                <div style={{
-                  border: '2px dashed var(--border-color)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem',
-                  flexWrap: 'wrap',
-                  backgroundColor: 'var(--bg-alt)'
-                }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 500, color: idFileName ? 'var(--text-main)' : 'var(--text-muted)' }}>
-                    {idFileName || 'Ningún documento adjunto'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleSimulatedFileUpload('id')}
-                    className="btn btn-sm btn-secondary"
-                  >
-                    <span>{idFileName ? 'Reemplazar Documento' : 'Cargar Documento'}</span>
-                  </button>
-                </div>
+                <input
+                  ref={idInputRef}
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleRealFileChange('id', e)}
+                />
+
+                {!idDoc ? (
+                  <div style={{
+                    border: `2px dashed ${idError ? 'var(--color-danger)' : 'var(--border-color)'}`,
+                    borderRadius: 'var(--radius-md)',
+                    padding: '1.25rem',
+                    textAlign: 'center',
+                    backgroundColor: 'var(--bg-alt)'
+                  }}>
+                    <FileText size={24} color="var(--portal-icon-color)" style={{ margin: '0 auto 0.5rem', display: 'block' }} />
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                      Selecciona un documento de identificación
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem', marginBottom: '0.85rem' }}>
+                      PDF, JPG, JPEG o PNG · Máximo 5 MB
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => idInputRef.current?.click()}
+                      className="btn btn-sm btn-primary"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                    >
+                      <Upload size={14} />
+                      <span>Cargar documento</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.95rem 1rem',
+                    backgroundColor: 'var(--bg-alt)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', minWidth: 0 }}>
+                      <div style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--portal-icon-bg)',
+                        color: 'var(--portal-icon-color)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}>
+                        <FileText size={18} />
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)', wordBreak: 'break-word' }}>
+                          {idDoc.name}
+                        </div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                          {idDoc.typeLabel} · {formatFileSize(idDoc.size)}
+                        </div>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem', fontWeight: 600, color: 'var(--color-success)', marginTop: '4px' }}>
+                          <CheckCircle2 size={13} />
+                          <span>Archivo seleccionado correctamente</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPreview('Vista previa: Identificación oficial', idDoc)}
+                        className="btn btn-sm btn-secondary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                      >
+                        <Eye size={14} />
+                        <span>Ver vista previa</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => idInputRef.current?.click()}
+                        className="btn btn-sm btn-secondary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                      >
+                        <RefreshCw size={14} />
+                        <span>Reemplazar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDocument('id')}
+                        className="btn btn-sm btn-secondary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--color-danger)' }}
+                      >
+                        <Trash2 size={14} />
+                        <span>Eliminar</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {idError && (
+                  <div role="alert" style={{ marginTop: '0.4rem', fontSize: '0.78rem', color: 'var(--color-danger)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                    <span>{idError}</span>
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem' }}>
@@ -882,6 +1221,119 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Modal nativo de vista previa para imágenes y PDF */}
+      {previewModal && (
+        <div
+          className="modal-overlay"
+          style={{ zIndex: 10040 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setPreviewModal(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="doc-preview-title"
+        >
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '760px',
+              width: '100%',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '10px',
+              overflow: 'hidden',
+              color: 'var(--text-main)'
+            }}
+          >
+            <div style={{
+              backgroundColor: 'var(--ipn-guinda)',
+              color: '#ffffff',
+              padding: '0.9rem 1.2rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              borderBottom: '3px solid var(--ipn-oro)'
+            }}>
+              <div style={{ minWidth: 0 }}>
+                <div id="doc-preview-title" style={{ fontWeight: 800, fontSize: '1rem', color: '#ffffff' }}>
+                  {previewModal.title}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#FDE68A', wordBreak: 'break-word' }}>
+                  {previewModal.doc.name} · {previewModal.doc.typeLabel} · {formatFileSize(previewModal.doc.size)}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar vista previa"
+                onClick={() => setPreviewModal(null)}
+                style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', padding: '4px', flexShrink: 0 }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {previewError ? (
+                <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--color-danger)', fontSize: '0.9rem', fontWeight: 600 }}>
+                  {previewError}
+                </div>
+              ) : previewModal.doc.typeLabel === 'PDF' ? (
+                <iframe
+                  src={previewModal.doc.objectUrl}
+                  title={previewModal.doc.name}
+                  style={{
+                    width: '100%',
+                    height: '60vh',
+                    minHeight: '320px',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '6px',
+                    backgroundColor: '#ffffff'
+                  }}
+                />
+              ) : (
+                <div style={{ textAlign: 'center', maxHeight: '65vh', overflow: 'auto' }}>
+                  <img
+                    src={previewModal.doc.objectUrl}
+                    alt={previewModal.doc.name}
+                    onError={() => setPreviewError('No se pudo visualizar el archivo seleccionado. Verifica que sea una imagen válida.')}
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '60vh',
+                      objectFit: 'contain',
+                      borderRadius: '6px',
+                      border: '1px solid var(--border-color)'
+                    }}
+                  />
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
+                <a
+                  href={previewModal.doc.objectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary btn-sm"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', textDecoration: 'none' }}
+                >
+                  <ExternalLink size={14} />
+                  <span>Abrir en pestaña nueva</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewModal(null)}
+                  className="btn btn-primary btn-sm"
+                >
+                  Cerrar vista previa
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Confirmación de cancelación cuando hay cambios sin guardar */}
       {showCancelConfirm && (
