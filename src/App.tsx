@@ -134,6 +134,7 @@ export default function App() {
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [selectedActivity, setSelectedActivity] = useState<CelexCourse | null>(null);
+  const [preRegisterCourse, setPreRegisterCourse] = useState<CelexCourse | null>(null);
   const [receiptEnrollment, setReceiptEnrollment] = useState<Enrollment | null>(null);
 
   // Función transversal de navegación persistente
@@ -318,9 +319,10 @@ export default function App() {
     setRequests(dbRepository.getRequests());
   };
 
-  // Manejo de Pre-registro directo desde catálogo
+  // Manejo de Pre-registro directo desde catálogo o ficha de curso
   const handleStartPreRegister = (course?: CelexCourse) => {
-    setSelectedActivity(course || null);
+    setSelectedActivity(null);
+    setPreRegisterCourse(course || null);
     setIsPreRegisterModalOpen(true);
   };
 
@@ -636,8 +638,11 @@ export default function App() {
       {/* MODAL DE PRE-REGISTRO EN LÍNEA (4 PASOS CON VALIDACIÓN BANCARIA) */}
       <PreRegistrationModal
         isOpen={isPreRegisterModalOpen}
-        onClose={() => setIsPreRegisterModalOpen(false)}
-        preSelectedCourse={selectedActivity}
+        onClose={() => {
+          setIsPreRegisterModalOpen(false);
+          setPreRegisterCourse(null);
+        }}
+        preSelectedCourse={preRegisterCourse}
         courses={activities}
         session={session}
         onSuccess={() => {

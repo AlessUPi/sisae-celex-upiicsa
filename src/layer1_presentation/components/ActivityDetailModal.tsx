@@ -186,7 +186,7 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Datos Bancarios de Depósito (Documento p. 20, 24) */}
+          {/* Datos Bancarios Simulados de Demostración Académica */}
           <div style={{
             backgroundColor: 'rgba(197, 155, 39, 0.08)',
             border: '1px solid var(--ipn-oro)',
@@ -196,16 +196,16 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: 'var(--header-sub-oro)', marginBottom: '0.5rem' }}>
               <Landmark size={18} />
-              <span>Instrucciones Bancarias Oficiales para el Pago</span>
+              <span>Instrucciones Bancarias de Referencia (Entorno Simulado)</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', fontSize: '0.85rem' }}>
-              <div><strong>Banco:</strong> BBVA México</div>
-              <div><strong>Convenio CIE IPN:</strong> 1849201</div>
+              <div><strong>Banco (simulado):</strong> BBVA México</div>
+              <div><strong>Convenio CIE (demo):</strong> 1849201</div>
               <div><strong>Concepto:</strong> CELEX UPIICSA 2026-2</div>
               <div><strong>Referencia:</strong> Tu Boleta o RFC</div>
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.6rem' }}>
-              * Al realizar el pago en cajero o practicaja, conserva el voucher físico. Deberás capturar el número de autorización bancaria y adjuntar la fotografía en el pre-registro.
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.65rem', lineHeight: 1.45 }}>
+              <strong>Aviso de prototipo académico:</strong> Estos datos bancarios son simulados exclusivamente para fines de demostración. <strong>No realices pagos ni transferencias reales</strong> a estas referencias.
             </div>
           </div>
 
