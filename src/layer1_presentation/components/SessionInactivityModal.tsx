@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock, ShieldAlert, LogOut, CheckCircle2 } from 'lucide-react';
+import { authService } from '../../layer2_business/authService';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
@@ -21,6 +22,7 @@ export const SessionInactivityModal: React.FC<SessionInactivityModalProps> = ({
   const minutes = Math.floor(remainingSeconds / 60);
   const seconds = remainingSeconds % 60;
   const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  const configuredTimeoutMinutes = authService.getInactivityConfig().timeoutMinutes;
 
   return (
     <div 
@@ -125,14 +127,14 @@ export const SessionInactivityModal: React.FC<SessionInactivityModalProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: 'var(--bg-alt)',
-            border: '2px dashed var(--ipn-guinda)',
+            border: '2px dashed var(--inactivity-timer-accent)',
             borderRadius: '10px',
             padding: '1.1rem 1rem',
             marginBottom: '1.25rem',
             textAlign: 'center'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
-              <Clock size={20} color="var(--ipn-guinda)" />
+              <Clock size={20} color="var(--inactivity-timer-accent)" />
               <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 Tiempo Restante
               </span>
@@ -140,7 +142,7 @@ export const SessionInactivityModal: React.FC<SessionInactivityModalProps> = ({
             <div style={{
               fontSize: '2.5rem',
               fontWeight: 900,
-              color: remainingSeconds <= 30 ? '#EF4444' : 'var(--ipn-guinda)',
+              color: remainingSeconds <= 30 ? 'var(--inactivity-timer-critical)' : 'var(--inactivity-timer-accent)',
               fontFamily: 'monospace',
               letterSpacing: '2px',
               lineHeight: 1
@@ -162,7 +164,7 @@ export const SessionInactivityModal: React.FC<SessionInactivityModalProps> = ({
             borderRadius: '6px',
             borderLeft: '3px solid var(--ipn-oro)'
           }}>
-            ¿Deseas continuar navegando? Pulsa <strong>«Mantener sesión activa»</strong> para renovar tu periodo de trabajo por 10 minutos adicionales.
+            ¿Deseas continuar navegando? Pulsa <strong>«Mantener sesión activa»</strong> para renovar tu periodo de trabajo por {configuredTimeoutMinutes} minutos adicionales.
           </p>
 
           {/* Botones de Acción */}

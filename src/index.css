@@ -41,6 +41,10 @@
   --footer-lema-border: #58152D;
   --footer-lema-text: #FDE68A;
 
+  /* Tokens del Modal de Inactividad (Modo Claro) */
+  --inactivity-timer-accent: #65132D;
+  --inactivity-timer-critical: #DC2626;
+
   /* Tema Claro (Default) */
   --bg-main: #FFFFFF;
   --bg-card: #FFFFFF;
@@ -139,6 +143,10 @@ body.dark-theme, html.dark-theme {
   --footer-lema-bg: #59152E;
   --footer-lema-border: #59152E;
   --footer-lema-text: #D4AA65;
+
+  /* Tokens del Modal de Inactividad (Modo Oscuro) */
+  --inactivity-timer-accent: #E5C078;
+  --inactivity-timer-critical: #F87171;
 
   /* Estados y Badges Optimizados */
   --color-success: #34D399;
