@@ -329,17 +329,7 @@ class DataRepository {
     );
   }
 
-  public saveRequest(request: PreRegistrationRequest): PreRegistrationRequest {
-    const requests = this.getRequests();
-    const index = requests.findIndex(r => r.id === request.id || r.folio === request.folio);
-    if (index >= 0) {
-      requests[index] = request;
-    } else {
-      requests.unshift(request);
-    }
-    localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests));
-    this.notifyListeners();
-
+  private persistRequestToSupabase(request: PreRegistrationRequest): void {
     // Persistencia en PostgreSQL (Supabase)
     supabase.from('solicitudes_preregistro').upsert({
       id: request.id,
@@ -373,8 +363,56 @@ class DataRepository {
     }).then(({ error }) => {
       if (error) console.warn('Supabase saveRequest warning:', error.message);
     });
+  }
 
+  /**
+   * Crea una nueva solicitud verificando explícitamente que ni el ID interno
+   * ni el folio visible existan previamente, evitando sobrescrituras accidentales.
+   */
+  public createRequest(request: PreRegistrationRequest): PreRegistrationRequest {
+    const requests = this.getRequests();
+    const normalizedFolio = request.folio.trim().toLowerCase();
+
+    if (requests.some(r => r.id === request.id)) {
+      throw new Error(`Colisión de identificador interno de solicitud: ${request.id}`);
+    }
+    if (requests.some(r => r.folio.trim().toLowerCase() === normalizedFolio)) {
+      throw new Error(`Colisión de folio de solicitud: ${request.folio}`);
+    }
+
+    requests.unshift(request);
+    localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests));
+    this.notifyListeners();
+    this.persistRequestToSupabase(request);
     return request;
+  }
+
+  /**
+   * Actualiza una solicitud existente localizándola exclusivamente por su ID interno.
+   * Nunca localiza ni sobrescribe registros por coincidencia de folio.
+   */
+  public updateRequest(request: PreRegistrationRequest): PreRegistrationRequest {
+    const requests = this.getRequests();
+    const index = requests.findIndex(r => r.id === request.id);
+    if (index < 0) {
+      throw new Error(`No se encontró la solicitud con ID ${request.id} para actualizar.`);
+    }
+
+    requests[index] = request;
+    localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests));
+    this.notifyListeners();
+    this.persistRequestToSupabase(request);
+    return request;
+  }
+
+  /**
+   * Compatibilidad con llamadas existentes: delega a updateRequest si el ID existe,
+   * o a createRequest en caso contrario (nunca sobrescribe por folio).
+   */
+  public saveRequest(request: PreRegistrationRequest): PreRegistrationRequest {
+    const requests = this.getRequests();
+    const existsById = requests.some(r => r.id === request.id);
+    return existsById ? this.updateRequest(request) : this.createRequest(request);
   }
 
   public deleteRequest(id: string): boolean {

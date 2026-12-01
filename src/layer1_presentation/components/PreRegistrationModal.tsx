@@ -179,6 +179,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   const idInputRef = useRef<HTMLInputElement>(null);
   const voucherUrlRef = useRef<string | null>(null);
   const idUrlRef = useRef<string | null>(null);
+  const isSubmittingRef = useRef<boolean>(false);
 
   // Paso 4: Resultado
   const [createdRequest, setCreatedRequest] = useState<PreRegistrationRequest | null>(null);
@@ -196,6 +197,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     revokeDocumentUrl(idUrlRef);
     setStep(1);
     setErrorMessage(null);
+    isSubmittingRef.current = false;
     setIsSubmitting(false);
     setShowCancelConfirm(false);
     setTipoAspirante(defaults.userTipo);
@@ -422,7 +424,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   };
 
   const handleSubmitPreRegistration = () => {
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     if (!referenciaPago.trim() || referenciaPago.trim().length < 4) {
@@ -442,6 +444,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     const identificador = tipoAspirante === 'INTERNO_IPN' ? boleta.trim() : rfc.trim().toUpperCase();
 
@@ -461,6 +464,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       identificacionUrl: `archivo-local://${encodeURIComponent(idDoc.name)} (${formatFileSize(idDoc.size)})`
     });
 
+    isSubmittingRef.current = false;
     setIsSubmitting(false);
 
     if (result.success && result.request) {
@@ -1131,12 +1135,17 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 </button>
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={handleSubmitPreRegistration}
                   className="btn btn-primary btn-lg"
-                  style={{ fontWeight: 700 }}
+                  style={{
+                    fontWeight: 700,
+                    opacity: isSubmitting ? 0.65 : 1,
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer'
+                  }}
                 >
                   <FileCheck2 size={18} />
-                  <span>Confirmar y Enviar Pre-Registro</span>
+                  <span>{isSubmitting ? 'Enviando solicitud...' : 'Confirmar y Enviar Pre-Registro'}</span>
                 </button>
               </div>
             </div>

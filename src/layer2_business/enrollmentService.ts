@@ -18,7 +18,116 @@ import type {
   CareerUPIICSA 
 } from '../types';
 
+const ACTIVE_REQUEST_STATUSES = new Set([
+  'REGISTRADA',
+  'EN_REVISION',
+  'REQUIERE_CORRECCION',
+  'APROBADA'
+]);
+
+const FOLIO_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
 class EnrollmentService {
+  /**
+   * Genera un identificador interno único para la solicitud (diferenciado del folio visible).
+   */
+  public generateRequestInternalId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `req-${crypto.randomUUID()}`;
+    }
+    const rand = Math.random().toString(36).substring(2, 10);
+    return `req-${Date.now()}-${rand}`;
+  }
+
+  /**
+   * Genera un folio institucional único con prefijo SISAE-CELEX y año dinámico,
+   * verificando colisiones contra las solicitudes existentes.
+   */
+  public generateUniqueFolio(options?: {
+    date?: Date;
+    existingFolios?: Set<string>;
+    candidateGenerator?: (attempt: number, year: number) => string;
+  }): { success: boolean; folio?: string; collisionsResolved: number } {
+    const targetDate = options?.date || new Date();
+    const year = targetDate.getFullYear();
+    const existingSet =
+      options?.existingFolios ||
+      new Set(
+        dbRepository
+          .getRequests()
+          .map(r => r.folio.trim().toLowerCase())
+      );
+
+    const maxAttempts = 25;
+    let collisionsResolved = 0;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const candidate = options?.candidateGenerator
+        ? options.candidateGenerator(attempt, year)
+        : this.buildRandomFolioCandidate(year);
+
+      if (!candidate || !candidate.trim()) {
+        continue;
+      }
+
+      const normalized = candidate.trim().toLowerCase();
+      if (!existingSet.has(normalized)) {
+        return { success: true, folio: candidate.trim(), collisionsResolved };
+      }
+
+      collisionsResolved++;
+    }
+
+    return { success: false, collisionsResolved };
+  }
+
+  private buildRandomFolioCandidate(year: number): string {
+    const codeLength = 6;
+    const chars: string[] = [];
+
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(codeLength);
+      crypto.getRandomValues(bytes);
+      for (let i = 0; i < codeLength; i++) {
+        chars.push(FOLIO_ALPHABET[bytes[i] % FOLIO_ALPHABET.length]);
+      }
+    } else {
+      for (let i = 0; i < codeLength; i++) {
+        chars.push(FOLIO_ALPHABET[Math.floor(Math.random() * FOLIO_ALPHABET.length)]);
+      }
+    }
+
+    return `SISAE-CELEX-${year}-${chars.join('')}`;
+  }
+
+  private buildApplicantIdentifiers(data: {
+    identificador: string;
+    rfc: string;
+    curp?: string;
+  }): Set<string> {
+    const ids = [data.identificador, data.rfc, data.curp]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .map(v => v.trim().toLowerCase());
+    return new Set(ids);
+  }
+
+  private matchesApplicantRequest(r: PreRegistrationRequest, applicantIds: Set<string>): boolean {
+    return (
+      applicantIds.has((r.identificador || '').trim().toLowerCase()) ||
+      applicantIds.has((r.boleta || '').trim().toLowerCase()) ||
+      applicantIds.has((r.rfc || '').trim().toLowerCase()) ||
+      applicantIds.has((r.curp || '').trim().toLowerCase())
+    );
+  }
+
+  private matchesApplicantEnrollment(e: Enrollment, applicantIds: Set<string>): boolean {
+    return (
+      applicantIds.has((e.alumnoBoleta || '').trim().toLowerCase()) ||
+      applicantIds.has((e.alumnoId || '').trim().toLowerCase()) ||
+      applicantIds.has((e.alumnoRfc || '').trim().toLowerCase()) ||
+      applicantIds.has((e.alumnoCurp || '').trim().toLowerCase())
+    );
+  }
   public getAllEnrollments(): Enrollment[] {
     return dbRepository.getEnrollments();
   }
@@ -89,8 +198,8 @@ class EnrollmentService {
     identificacionUrl?: string;
   }): { success: boolean; message: string; request?: PreRegistrationRequest } {
     const course = dbRepository.getActivityById(data.cursoId);
-    if (!course) {
-      return { success: false, message: 'El curso de idiomas seleccionado no existe.' };
+    if (!course || !course.activa) {
+      return { success: false, message: 'El curso de idiomas seleccionado no existe o no se encuentra activo.' };
     }
 
     if (course.cupoOcupado >= course.cupoMaximo) {
@@ -101,12 +210,59 @@ class EnrollmentService {
       return { success: false, message: 'Debes capturar el número de referencia o autorización bancaria del depósito.' };
     }
 
-    const folioNum = Math.floor(1000 + Math.random() * 9000);
-    const folio = `SISAE-CELEX-2026-${folioNum}`;
+    // Reglas de prevención de duplicados en Capa 2 (independientes de la interfaz)
+    const applicantIds = this.buildApplicantIdentifiers({
+      identificador: data.identificador,
+      rfc: data.rfc,
+      curp: data.curp
+    });
+
+    // 1. Verificar si ya cuenta con inscripción vigente en el mismo curso
+    const existingEnrollment = dbRepository.getEnrollments().find(
+      e =>
+        e.actividadId === course.id &&
+        e.estado !== 'CANCELADO' &&
+        this.matchesApplicantEnrollment(e, applicantIds)
+    );
+    if (existingEnrollment) {
+      return {
+        success: false,
+        message: 'Actualmente cuentas con una inscripción vigente para este curso.'
+      };
+    }
+
+    // 2. Verificar si ya existe una solicitud activa (incluye observaciones pendientes) para el mismo curso
+    const existingActiveRequest = dbRepository.getRequests().find(
+      r =>
+        r.cursoId === course.id &&
+        ACTIVE_REQUEST_STATUSES.has(r.estado) &&
+        this.matchesApplicantRequest(r, applicantIds)
+    );
+    if (existingActiveRequest) {
+      return {
+        success: false,
+        message: 'Ya cuentas con una solicitud activa para este curso. Puedes consultar su estado en el apartado Mis solicitudes.'
+      };
+    }
+
+    // 3. Generar ID interno único y folio institucional libre de colisiones
+    const now = new Date();
+    const internalId = this.generateRequestInternalId();
+    const folioResult = this.generateUniqueFolio({ date: now });
+
+    if (!folioResult.success || !folioResult.folio) {
+      return {
+        success: false,
+        message: 'No fue posible registrar tu solicitud. Inténtalo nuevamente.'
+      };
+    }
+
+    const folio = folioResult.folio;
     const monto = data.tipoAspirante === 'INTERNO_IPN' ? course.costoInterno : course.costoExterno;
+    const timestamp = now.toISOString().replace('T', ' ').substring(0, 16);
 
     const newRequest: PreRegistrationRequest = {
-      id: `req-${Date.now()}`,
+      id: internalId,
       folio,
       aspiranteNombre: data.aspiranteNombre.trim(),
       tipoAspirante: data.tipoAspirante,
@@ -127,16 +283,23 @@ class EnrollmentService {
       bancoConvenio: 'BBVA Convenio CIE IPN 1849201',
       comprobantePagoUrl: data.comprobantePagoUrl || '',
       identificacionUrl: data.identificacionUrl || '',
-      fechaRegistro: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      fechaRegistro: timestamp,
       estado: 'EN_REVISION',
       notificacionEnviada: {
         correo: true,
         whatsApp: true,
-        fechaEnvio: new Date().toISOString().replace('T', ' ').substring(0, 16)
+        fechaEnvio: timestamp
       }
     };
 
-    dbRepository.saveRequest(newRequest);
+    try {
+      dbRepository.createRequest(newRequest);
+    } catch {
+      return {
+        success: false,
+        message: 'No fue posible registrar tu solicitud. Inténtalo nuevamente.'
+      };
+    }
 
     // Si el alumno no existe en la base de datos de usuarios, guardarlo como prospecto
     const existingStudent = dbRepository.getStudentByBoleta(data.identificador);
@@ -230,7 +393,7 @@ class EnrollmentService {
       whatsApp: true,
       fechaEnvio: new Date().toISOString().replace('T', ' ').substring(0, 16)
     };
-    dbRepository.saveRequest(request);
+    dbRepository.updateRequest(request);
 
     // Generar Cédula Oficial de Inscripción con QR
     const enrollmentId = `enr-${Date.now()}`;
@@ -316,7 +479,7 @@ class EnrollmentService {
       fechaEnvio: new Date().toISOString().replace('T', ' ').substring(0, 16)
     };
 
-    dbRepository.saveRequest(request);
+    dbRepository.updateRequest(request);
 
     dbRepository.addAuditLog({
       usuario: 'Coordinador UDI / CELEX',
@@ -347,7 +510,7 @@ class EnrollmentService {
     request.estado = 'EN_REVISION';
     request.observacionesAdmin = `Subsanado por el aspirante el ${new Date().toLocaleDateString('es-MX')}. En espera de nueva revisión.`;
 
-    dbRepository.saveRequest(request);
+    dbRepository.updateRequest(request);
 
     dbRepository.addAuditLog({
       usuario: `${request.aspiranteNombre} (${request.identificador})`,
