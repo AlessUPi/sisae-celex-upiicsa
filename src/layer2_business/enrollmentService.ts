@@ -9,13 +9,13 @@
 import { dbRepository } from '../layer3_data/dbRepository';
 import { layerLogger } from './layerLogger';
 import { authService } from './authService';
-import type { 
-  Enrollment, 
-  Student, 
-  CelexCourse, 
-  PreRegistrationRequest, 
-  TipoAspirante, 
-  CareerUPIICSA 
+import type {
+  Enrollment,
+  Student,
+  CelexCourse,
+  PreRegistrationRequest,
+  TipoAspirante,
+  CareerUPIICSA
 } from '../types';
 
 const ACTIVE_REQUEST_STATUSES = new Set([
@@ -318,7 +318,8 @@ class EnrollmentService {
 
     const folio = folioResult.folio;
     const monto = effectiveTipoAspirante === 'INTERNO_IPN' ? course.costoInterno : course.costoExterno;
-    const timestamp = now.toISOString().replace('T', ' ').substring(0, 16);
+    const isoTimestamp = now.toISOString();
+    const timestamp = isoTimestamp.replace('T', ' ').substring(0, 16);
 
     const newRequest: PreRegistrationRequest = {
       id: internalId,
@@ -342,7 +343,7 @@ class EnrollmentService {
       bancoConvenio: 'BBVA Convenio CIE IPN 1849201',
       comprobantePagoUrl: data.comprobantePagoUrl || '',
       identificacionUrl: data.identificacionUrl || '',
-      fechaRegistro: timestamp,
+      fechaRegistro: isoTimestamp,
       estado: 'EN_REVISION',
       notificacionEnviada: {
         correo: true,
@@ -557,6 +558,70 @@ class EnrollmentService {
   }
 
   // -------------------------------------------------------------------------
+  // CONSULTA SEGURA DE SOLICITUDES PARA EL ALUMNO AUTENTICADO
+  // -------------------------------------------------------------------------
+  public getRequestsForAuthenticatedStudent(): PreRegistrationRequest[] {
+    const currentSession = authService.getSession();
+    if (!currentSession.isAuthenticated || !currentSession.user || currentSession.user.rol !== 'ALUMNO') {
+      return [];
+    }
+
+    const authIds = this.buildApplicantIdentifiers({
+      identificador: currentSession.user.identificador,
+      rfc: currentSession.user.rfc || '',
+      curp: currentSession.user.curp
+    });
+
+    if (authIds.size === 0) {
+      return [];
+    }
+
+    return dbRepository
+      .getRequests()
+      .filter((req) => this.matchesApplicantRequest(req, authIds));
+  }
+
+  public getStudentRequestDetail(requestId: string): {
+    authorized: boolean;
+    request?: PreRegistrationRequest;
+    error?: string;
+  } {
+    const currentSession = authService.getSession();
+    if (!currentSession.isAuthenticated || !currentSession.user || currentSession.user.rol !== 'ALUMNO') {
+      return {
+        authorized: false,
+        error: 'Debes iniciar sesión como alumno para consultar los detalles de una solicitud.'
+      };
+    }
+
+    const request = dbRepository.getRequestById(requestId);
+    if (!request) {
+      return {
+        authorized: false,
+        error: 'La solicitud solicitada no fue encontrada.'
+      };
+    }
+
+    const authIds = this.buildApplicantIdentifiers({
+      identificador: currentSession.user.identificador,
+      rfc: currentSession.user.rfc || '',
+      curp: currentSession.user.curp
+    });
+
+    if (authIds.size === 0 || !this.matchesApplicantRequest(request, authIds)) {
+      return {
+        authorized: false,
+        error: 'Operación no autorizada: No puedes consultar una solicitud perteneciente a otro aspirante.'
+      };
+    }
+
+    return {
+      authorized: true,
+      request
+    };
+  }
+
+  // -------------------------------------------------------------------------
   // SUBSANACIÓN DE OBSERVACIONES POR EL ALUMNO
   // -------------------------------------------------------------------------
   public resubmitCorrection(requestId: string, updatedVoucherUrl?: string, updatedReference?: string): { success: boolean; message: string } {
@@ -593,7 +658,7 @@ class EnrollmentService {
 
     if (updatedVoucherUrl) request.comprobantePagoUrl = updatedVoucherUrl;
     if (updatedReference) request.numeroReferenciaPago = updatedReference;
-    
+
     request.estado = 'EN_REVISION';
     request.observacionesAdmin = `Subsanado por el aspirante el ${new Date().toLocaleDateString('es-MX')}. En espera de nueva revisión.`;
 

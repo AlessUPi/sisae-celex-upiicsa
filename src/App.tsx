@@ -24,14 +24,14 @@ import { authService, NAV_STORAGE_KEY } from './layer2_business/authService';
 import { activityService } from './layer2_business/activityService';
 import { announcementService } from './layer2_business/announcementService';
 import { dbRepository } from './layer3_data/dbRepository';
-import type { 
-  AuthSession, 
-  CelexCourse, 
-  Enrollment, 
-  Announcement, 
-  Teacher, 
-  Student, 
-  PreRegistrationRequest 
+import type {
+  AuthSession,
+  CelexCourse,
+  Enrollment,
+  Announcement,
+  Teacher,
+  Student,
+  PreRegistrationRequest
 } from './types';
 
 // Función para restaurar la vista y sub-pestaña navegada antes de recargar la página (F5)
@@ -103,7 +103,7 @@ export default function App() {
   });
 
   const [session, setSession] = useState<AuthSession>(authService.getSession());
-  
+
   // Estado de Navegación Persistente
   const initialNav = getInitialNavState();
   const [activeTab, setActiveTabState] = useState<string>(initialNav.tab);
@@ -353,8 +353,8 @@ export default function App() {
   // IDs de actividades en las que el usuario actual está inscrito
   const myEnrolledIds = session.user?.rol === 'ALUMNO'
     ? enrollments
-        .filter(e => e.alumnoBoleta === session.user?.identificador && e.estado !== 'CANCELADO')
-        .map(e => e.actividadId)
+      .filter(e => e.alumnoBoleta === session.user?.identificador && e.estado !== 'CANCELADO')
+      .map(e => e.actividadId)
     : [];
 
   return (
@@ -415,7 +415,7 @@ export default function App() {
       )}
 
       {/* Franja Institucional de Avisos Académicos Vigentes (Conforme a Propuesta SISAE) */}
-      <div 
+      <div
         onClick={() => {
           if (activeTab !== 'inicio') handleNavigation('inicio');
           setTimeout(() => {
@@ -571,8 +571,8 @@ export default function App() {
             initialCoordTab={coordInitialSubTab as any}
             onSubTabChange={handleSubTabChange}
             defaultRole={
-              activeTab === 'administrativo' 
-                ? 'ADMINISTRATIVO' 
+              activeTab === 'administrativo'
+                ? 'ADMINISTRATIVO'
                 : (activeTab === 'coordinador' ? 'COORDINADOR' : undefined)
             }
           />
@@ -648,7 +648,7 @@ export default function App() {
         onSuccess={() => {
           refreshData();
           if (session.isAuthenticated) {
-            handleNavigation('portales', 'prerregistro');
+            handleNavigation('portales', 'solicitudes');
           }
         }}
       />

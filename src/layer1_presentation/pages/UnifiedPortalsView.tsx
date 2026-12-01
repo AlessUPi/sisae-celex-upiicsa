@@ -36,6 +36,7 @@ import { StudentProfileView } from '../components/StudentProfileView';
 import { StudentNotificationsView } from '../components/StudentNotificationsView';
 import { StudentAcademicOfferView } from '../components/StudentAcademicOfferView';
 import { StudentPreRegistrationView } from '../components/StudentPreRegistrationView';
+import { StudentRequestsView } from '../components/StudentRequestsView';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -799,6 +800,20 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       )}
                 </span>
               </div>
+
+              {/* ========================================================================= */}
+              {/* VISTA: MIS SOLICITUDES (PORTAL DEL ALUMNO)                                */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'solicitudes' && (
+                <StudentRequestsView
+                  session={session}
+                  requests={requests}
+                  onNavigateStudentTab={(tab) => {
+                    setActiveMenuAlumno(tab);
+                    onSubTabChange?.('ALUMNO', tab);
+                  }}
+                />
+              )}
 
               {/* ========================================================================= */}
               {/* VISTA: PRERREGISTRO (PORTAL DEL ALUMNO)                                   */}

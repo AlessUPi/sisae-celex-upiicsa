@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { activityService } from '../../layer2_business/activityService';
 import { dbRepository } from '../../layer3_data/dbRepository';
+import { formatDateTimeMexicoCity, isLegacyServiceUtcFormat } from '../../utils/dateFormatter';
 import type {
   AuthSession,
   CelexCourse,
@@ -504,7 +505,7 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
                     <div><strong>Modalidad:</strong> {req.modalidad}</div>
                     <div><strong>Referencia:</strong> {req.numeroReferenciaPago}</div>
                     <div><strong>Monto:</strong> ${req.montoPago.toLocaleString('es-MX')} MXN</div>
-                    <div><strong>Fecha:</strong> {req.fechaRegistro}</div>
+                    <div><strong>Fecha:</strong> {formatDateTimeMexicoCity(req.fechaRegistro, { assumeUtcForNaiveServiceFormat: isLegacyServiceUtcFormat(req.id, req.fechaRegistro) })}</div>
                     {req.grupoAsignado && <div><strong>Grupo asignado:</strong> {req.grupoAsignado}</div>}
                   </div>
 
