@@ -319,3 +319,37 @@ export interface NavigationState {
   role?: UserRole;
   updatedAt: number;
 }
+
+// ---------------------------------------------------------------------------
+// Notificaciones del Portal del Alumno
+// ---------------------------------------------------------------------------
+
+export type NotificationCategory =
+  | 'Prerregistro e inscripciones'
+  | 'Pagos y comprobantes'
+  | 'Documentación'
+  | 'Servicios académicos'
+  | 'Comunicados institucionales'
+  | 'Seguridad y cuenta';
+
+export type NotificationPriority = 'ALTA' | 'MEDIA' | 'BAJA';
+
+export type NotificationFilterStatus = 'TODAS' | 'SIN_LEER' | 'LEIDAS';
+
+export type StudentPortalFunctionalTab = 'inicio' | 'perfil' | 'calificaciones' | 'constancias';
+
+export interface StudentNotification {
+  id: string;
+  recipientId: string;           // Identificador único del usuario destinatario (boleta, RFC o ID)
+  title: string;
+  description: string;
+  detail: string;
+  category: NotificationCategory;
+  createdAt: string;             // ISO 8601 para ordenamiento cronológico exacto
+  priority: NotificationPriority;
+  requiresAttention?: boolean;   // Indica si requiere acción del alumno mientras no esté leída
+  isRead: boolean;
+  relatedReference?: string;     // Folio o referencia del trámite relacionado
+  targetTab?: StudentPortalFunctionalTab; // Ruta funcional existente en el portal del alumno
+  targetLabel?: string;
+}

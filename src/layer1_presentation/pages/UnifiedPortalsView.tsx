@@ -29,7 +29,9 @@ import type {
   UserRole
 } from '../../types';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
+import { notificationService } from '../../layer2_business/notificationService';
 import { StudentProfileView } from '../components/StudentProfileView';
+import { StudentNotificationsView } from '../components/StudentNotificationsView';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -161,6 +163,19 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
       else setSelectedRole('ALUMNO');
     }
   }, [session]);
+
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(() =>
+    notificationService.getNotificationsForCurrentUser().summary.unread
+  );
+
+  useEffect(() => {
+    const refreshUnread = () => {
+      setUnreadNotificationsCount(notificationService.getNotificationsForCurrentUser().summary.unread);
+    };
+    refreshUnread();
+    const unsub = notificationService.subscribe(refreshUnread);
+    return () => unsub();
+  }, [session.user?.id, session.user?.identificador]);
 
   const showFeedback = (msg: string) => {
     setActionSuccessMsg(msg);
@@ -512,7 +527,23 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                             }}
                           >
                             <item.icon size={15} color={activeMenuAlumno === item.id ? 'var(--nav-active-color)' : 'var(--text-muted)'} />
-                            <span>{item.label}</span>
+                            <span style={{ flex: 1 }}>{item.label}</span>
+                            {item.id === 'notificaciones' && unreadNotificationsCount > 0 && (
+                              <span
+                                aria-label={`${unreadNotificationsCount} sin leer`}
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: '999px',
+                                  backgroundColor: 'var(--ipn-guinda)',
+                                  color: '#ffffff',
+                                  lineHeight: 1.3
+                                }}
+                              >
+                                {unreadNotificationsCount}
+                              </span>
+                            )}
                           </button>
                         ))}
                       </div>
@@ -704,12 +735,26 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                            activeMenuAlumno === 'horarios' ? 'Horarios' :
                            activeMenuAlumno === 'constancias' ? 'Constancias' :
                            activeMenuAlumno === 'comprobantes' ? 'Comprobantes' :
+                           activeMenuAlumno === 'notificaciones' ? 'Notificaciones' :
                            activeMenuAlumno === 'historial' ? 'Historial académico' :
                            activeMenuAlumno === 'ayuda' ? 'Ayuda' : activeMenuAlumno)
                         : (selectedRole === 'DOCENTE' ? activeMenuDocente : selectedRole === 'ADMINISTRATIVO' ? activeMenuAdmin : activeMenuCoord)
                       )}
                 </span>
               </div>
+
+              {/* ========================================================================= */}
+              {/* VISTA: NOTIFICACIONES (PORTAL DEL ALUMNO)                                 */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'notificaciones' && (
+                <StudentNotificationsView
+                  session={session}
+                  onNavigateStudentTab={(tab) => {
+                    setActiveMenuAlumno(tab);
+                    onSubTabChange?.('ALUMNO', tab);
+                  }}
+                />
+              )}
 
               {/* ========================================================================= */}
               {/* VISTA: MI PERFIL (PORTAL DEL ALUMNO)                                      */}
