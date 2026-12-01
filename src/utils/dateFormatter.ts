@@ -60,7 +60,26 @@ export function parseInstitutionDate(
     return Number.isNaN(d.getTime()) ? null : d;
   }
 
-  // 4. Respaldo general
+  // 4. Formato institucional 'DD/MM/AAAA' (ej. '10/02/2026')
+  const dmyMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+  if (dmyMatch) {
+    const [, dayStr, monthStr, yearStr] = dmyMatch;
+    const day = Number(dayStr);
+    const month = Number(monthStr);
+    const year = Number(yearStr);
+    const d = new Date(`${yearStr}-${monthStr}-${dayStr}T12:00:00-06:00`);
+    if (
+      !Number.isNaN(d.getTime()) &&
+      d.getUTCFullYear() === year &&
+      d.getUTCMonth() + 1 === month &&
+      d.getUTCDate() === day
+    ) {
+      return d;
+    }
+    return null;
+  }
+
+  // 5. Respaldo general
   const fallback = new Date(trimmed);
   return Number.isNaN(fallback.getTime()) ? null : fallback;
 }
@@ -115,4 +134,91 @@ export function getMexicoCityDateKey(
   const year = parts.find(p => p.type === 'year')?.value;
   if (!day || !month || !year) return null;
   return `${year}-${month}-${day}`;
+}
+
+export interface CourseTemporalProgress {
+  available: boolean;
+  percentage: number | null;
+  phase: 'UPCOMING' | 'IN_PROGRESS' | 'FINISHED' | 'UNAVAILABLE';
+  startKey: string | null;
+  endKey: string | null;
+  todayKey: string | null;
+}
+
+/**
+ * Calcula el avance temporal del curso (0 a 100%) utilizando fechas reales en America/Mexico_City.
+ * - Antes de fechaInicio: 0%
+ * - Durante el periodo: proporción de tiempo transcurrido
+ * - Después de fechaFin: 100%
+ * - Sin fechas válidas o intervalo negativo: available = false, percentage = null
+ */
+export function calculateCourseTemporalProgress(
+  fechaInicio?: string,
+  fechaFin?: string,
+  referenceDate: Date = new Date()
+): CourseTemporalProgress {
+  const startKey = getMexicoCityDateKey(fechaInicio);
+  const endKey = getMexicoCityDateKey(fechaFin);
+  const todayKey = getMexicoCityDateKey(referenceDate.toISOString());
+
+  if (!startKey || !endKey || !todayKey || startKey > endKey) {
+    return {
+      available: false,
+      percentage: null,
+      phase: 'UNAVAILABLE',
+      startKey,
+      endKey,
+      todayKey
+    };
+  }
+
+  if (todayKey < startKey) {
+    return {
+      available: true,
+      percentage: 0,
+      phase: 'UPCOMING',
+      startKey,
+      endKey,
+      todayKey
+    };
+  }
+
+  if (todayKey >= endKey) {
+    return {
+      available: true,
+      percentage: 100,
+      phase: 'FINISHED',
+      startKey,
+      endKey,
+      todayKey
+    };
+  }
+
+  const startMs = new Date(`${startKey}T00:00:00-06:00`).getTime();
+  const endMs = new Date(`${endKey}T23:59:59-06:00`).getTime();
+  const nowMs = referenceDate.getTime();
+  const totalSpan = endMs - startMs;
+
+  if (!Number.isFinite(totalSpan) || totalSpan <= 0) {
+    return {
+      available: false,
+      percentage: null,
+      phase: 'UNAVAILABLE',
+      startKey,
+      endKey,
+      todayKey
+    };
+  }
+
+  const rawRatio = ((nowMs - startMs) / totalSpan) * 100;
+  const clamped = Math.min(100, Math.max(0, Math.round(rawRatio)));
+
+  return {
+    available: true,
+    percentage: clamped,
+    phase: 'IN_PROGRESS',
+    startKey,
+    endKey,
+    todayKey
+  };
 }

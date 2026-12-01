@@ -9,6 +9,8 @@
 import { dbRepository } from '../layer3_data/dbRepository';
 import { layerLogger } from './layerLogger';
 import { authService } from './authService';
+import { isSameDocumentMetadata } from '../utils/documentUpload';
+import { calculateCourseTemporalProgress, type CourseTemporalProgress } from '../utils/dateFormatter';
 import type {
   Enrollment,
   Student,
@@ -27,6 +29,21 @@ const ACTIVE_REQUEST_STATUSES = new Set([
 ]);
 
 const FOLIO_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export type StudentCourseCategory =
+  | 'EN_PROGRESO'
+  | 'CONCLUIDO'
+  | 'PROXIMO'
+  | 'CANCELADO'
+  | 'ESTADO_REGISTRADO';
+
+export interface ClassifiedStudentCourse {
+  enrollment: Enrollment;
+  course?: CelexCourse;
+  category: StudentCourseCategory;
+  temporal: CourseTemporalProgress;
+  originRequestFolio?: string;
+}
 
 class EnrollmentService {
   private activeResubmissions = new Set<string>();
@@ -727,18 +744,18 @@ class EnrollmentService {
         }
       }
 
-      // 7. Verificar que exista al menos un cambio efectivo
+      // 7. Verificar que exista al menos un cambio efectivo (incluyendo huella SHA-256 cuando exista)
       const voucherChanged =
-        nextVoucher !== undefined && nextVoucher !== (request.comprobantePagoUrl || '').trim();
+        nextVoucher !== undefined && !isSameDocumentMetadata(request.comprobantePagoUrl, nextVoucher);
       const idChanged =
-        nextId !== undefined && nextId !== (request.identificacionUrl || '').trim();
+        nextId !== undefined && !isSameDocumentMetadata(request.identificacionUrl, nextId);
       const referenceChanged =
         nextReference !== undefined && nextReference !== (request.numeroReferenciaPago || '').trim();
 
       if (!voucherChanged && !idChanged && !referenceChanged) {
         return {
           success: false,
-          message: 'Debes modificar al menos un campo autorizado (comprobante, identificación o referencia bancaria) antes de reenviar.'
+          message: 'No se detectaron cambios efectivos en los documentos o referencia bancaria antes de reenviar.'
         };
       }
 
@@ -773,35 +790,185 @@ class EnrollmentService {
       } catch {
         return {
           success: false,
-          message: 'Ocurrió un error al guardar localmente la corrección. Inténtalo nuevamente.'
+          message: 'Ocurrió un error al guardar localmente la corrección antes de confirmar. Inténtalo nuevamente.'
         };
       }
 
-      dbRepository.addAuditLog({
-        usuario: `${updatedRequest.aspiranteNombre} (${updatedRequest.identificador})`,
-        rol: 'ALUMNO',
-        accion: 'SUBSANAR_OBSERVACION',
-        ipOrigen: '148.204.67.12',
-        detalles: `El aspirante actualizó [${camposCorregidos.join(', ')}] para el Folio ${updatedRequest.folio}. Regresa a EN_REVISION.`,
-        modulo: 'CELEX',
-        nivelSeguridad: 'INFO'
-      });
+      // Operaciones secundarias posteriores al guardado: un fallo aquí no debe revertir ni marcar como fallida la corrección persistida
+      try {
+        dbRepository.addAuditLog({
+          usuario: `${updatedRequest.aspiranteNombre} (${updatedRequest.identificador})`,
+          rol: 'ALUMNO',
+          accion: 'SUBSANAR_OBSERVACION',
+          ipOrigen: '148.204.67.12',
+          detalles: `El aspirante actualizó [${camposCorregidos.join(', ')}] para el Folio ${updatedRequest.folio}. Regresa a EN_REVISION.`,
+          modulo: 'CELEX',
+          nivelSeguridad: 'INFO'
+        });
 
-      layerLogger.addLog(
-        'CAPA_2_NEGOCIO',
-        'RESUBMIT_CORRECTION',
-        `Solicitud ${updatedRequest.folio} reenviada a EN_REVISION (${camposCorregidos.join(', ')}).`,
-        { id: updatedRequest.id, folio: updatedRequest.folio, camposCorregidos }
-      );
+        layerLogger.addLog(
+          'CAPA_2_NEGOCIO',
+          'RESUBMIT_CORRECTION',
+          `Solicitud ${updatedRequest.folio} reenviada a EN_REVISION (${camposCorregidos.join(', ')}).`,
+          { id: updatedRequest.id, folio: updatedRequest.folio, camposCorregidos }
+        );
+      } catch {
+        // Silencioso: la corrección ya fue persistida localmente en dbRepository
+      }
 
       return {
         success: true,
         message: 'Corrección guardada localmente. Tu solicitud regresó a estado "En revisión" conservando el folio original.',
         request: updatedRequest
       };
+    } catch {
+      return {
+        success: false,
+        message: 'Ocurrió un error inesperado al validar o preparar la corrección. Inténtalo nuevamente.'
+      };
     } finally {
       this.activeResubmissions.delete(requestId);
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // CONSULTA SEGURA DE INSCRIPCIONES PARA MIS CURSOS (ALUMNO AUTENTICADO)
+  // -------------------------------------------------------------------------
+  private isEnrollmentOwnedByStudent(
+    enrollment: Enrollment,
+    authUserId: string | undefined,
+    authIds: Set<string>
+  ): boolean {
+    const cleanUserId = (authUserId || '').trim().toLowerCase();
+    const cleanEnrollAlumnoId = (enrollment.alumnoId || '').trim().toLowerCase();
+    if (cleanUserId && cleanEnrollAlumnoId && cleanUserId === cleanEnrollAlumnoId) {
+      return true;
+    }
+
+    const candidateFields = [
+      enrollment.alumnoBoleta,
+      enrollment.alumnoRfc,
+      enrollment.alumnoCurp,
+      enrollment.alumnoId
+    ];
+
+    return candidateFields.some((val) => {
+      const norm = (val || '').trim().toLowerCase();
+      return norm.length > 0 && authIds.has(norm);
+    });
+  }
+
+  public classifyEnrollment(
+    enrollment: Enrollment,
+    course?: CelexCourse,
+    referenceDate: Date = new Date()
+  ): { category: StudentCourseCategory; temporal: CourseTemporalProgress } {
+    const temporal = calculateCourseTemporalProgress(
+      course?.fechaInicio,
+      course?.fechaFin,
+      referenceDate
+    );
+
+    if (enrollment.estado === 'CANCELADO') {
+      return { category: 'CANCELADO', temporal };
+    }
+
+    if (enrollment.estado === 'ACREDITADO' || (temporal.available && temporal.phase === 'FINISHED')) {
+      return { category: 'CONCLUIDO', temporal };
+    }
+
+    if (temporal.available && temporal.phase === 'UPCOMING') {
+      return { category: 'PROXIMO', temporal };
+    }
+
+    if (
+      enrollment.estado === 'EN_CURSO' ||
+      (enrollment.estado === 'INSCRITO' && temporal.available && temporal.phase === 'IN_PROGRESS')
+    ) {
+      return { category: 'EN_PROGRESO', temporal };
+    }
+
+    return { category: 'ESTADO_REGISTRADO', temporal };
+  }
+
+  public getEnrollmentsForAuthenticatedStudent(): Enrollment[] {
+    const currentSession = authService.getSession();
+    if (!currentSession.isAuthenticated || !currentSession.user || currentSession.user.rol !== 'ALUMNO') {
+      return [];
+    }
+
+    const authIds = this.buildApplicantIdentifiers({
+      identificador: currentSession.user.identificador,
+      rfc: currentSession.user.rfc || '',
+      curp: currentSession.user.curp
+    });
+
+    if (!currentSession.user.id?.trim() && authIds.size === 0) {
+      return [];
+    }
+
+    return dbRepository
+      .getEnrollments()
+      .filter((enr) => this.isEnrollmentOwnedByStudent(enr, currentSession.user?.id, authIds));
+  }
+
+  public getStudentEnrollmentDetail(enrollmentId: string): {
+    authorized: boolean;
+    detail?: ClassifiedStudentCourse;
+    error?: string;
+  } {
+    const currentSession = authService.getSession();
+    if (!currentSession.isAuthenticated || !currentSession.user || currentSession.user.rol !== 'ALUMNO') {
+      return {
+        authorized: false,
+        error: 'Debes iniciar sesión como alumno para consultar los detalles de un curso.'
+      };
+    }
+
+    const enrollment = dbRepository.getEnrollmentById(enrollmentId);
+    if (!enrollment) {
+      return {
+        authorized: false,
+        error: 'La inscripción solicitada no fue encontrada.'
+      };
+    }
+
+    const authIds = this.buildApplicantIdentifiers({
+      identificador: currentSession.user.identificador,
+      rfc: currentSession.user.rfc || '',
+      curp: currentSession.user.curp
+    });
+
+    if (!this.isEnrollmentOwnedByStudent(enrollment, currentSession.user.id, authIds)) {
+      return {
+        authorized: false,
+        error: 'Operación no autorizada: No puedes consultar una inscripción perteneciente a otro alumno.'
+      };
+    }
+
+    const course = dbRepository.getActivityById(enrollment.actividadId);
+    const { category, temporal } = this.classifyEnrollment(enrollment, course);
+
+    const matchingOriginRequest = enrollment.folio
+      ? dbRepository
+          .getRequests()
+          .find(
+            (req) =>
+              req.folio.trim().toLowerCase() === enrollment.folio.trim().toLowerCase() &&
+              this.matchesApplicantRequest(req, authIds)
+          )
+      : undefined;
+
+    return {
+      authorized: true,
+      detail: {
+        enrollment,
+        course,
+        category,
+        temporal,
+        originRequestFolio: matchingOriginRequest?.folio
+      }
+    };
   }
 
   // -------------------------------------------------------------------------

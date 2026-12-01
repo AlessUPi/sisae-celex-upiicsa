@@ -31,8 +31,10 @@ import {
 } from '../../utils/dateFormatter';
 import {
   buildLocalDocumentMetadata,
+  computeDocumentFingerprint,
   describeStoredDocument,
   formatFileSize,
+  isSameDocumentMetadata,
   validateSelectedDocument,
   type SelectedDocument
 } from '../../utils/documentUpload';
@@ -325,7 +327,7 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
     setEditingRequest(null);
   };
 
-  const handleFileSelection = (target: 'voucher' | 'id', e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelection = async (target: 'voucher' | 'id', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) {
@@ -342,6 +344,16 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
       return;
     }
 
+    const fingerprint = await computeDocumentFingerprint(file, validation.typeLabel);
+    if (!fingerprint.valid) {
+      if (target === 'voucher') {
+        setVoucherError(fingerprint.error);
+      } else {
+        setIdError(fingerprint.error);
+      }
+      return;
+    }
+
     const objectUrl = URL.createObjectURL(file);
     const selected: SelectedDocument = {
       file,
@@ -349,7 +361,8 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
       size: file.size,
       mimeType: validation.mimeType,
       typeLabel: validation.typeLabel,
-      objectUrl
+      objectUrl,
+      sha256: fingerprint.sha256
     };
 
     if (target === 'voucher') {
@@ -397,11 +410,16 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
       return;
     }
 
-    const voucherChanged = Boolean(voucherDoc);
-    const idChanged = Boolean(idDoc);
+    const voucherMeta = voucherDoc ? buildLocalDocumentMetadata(voucherDoc) : undefined;
+    const idMeta = idDoc ? buildLocalDocumentMetadata(idDoc) : undefined;
+    const voucherChanged =
+      voucherMeta !== undefined && !isSameDocumentMetadata(editingRequest.comprobantePagoUrl, voucherMeta);
+    const idChanged =
+      idMeta !== undefined && !isSameDocumentMetadata(editingRequest.identificacionUrl, idMeta);
+
     if (!voucherChanged && !idChanged && !refChanged) {
       setFormError(
-        'Realiza al menos un cambio en el comprobante de pago, identificación o referencia bancaria antes de reenviar.'
+        'No se detectaron cambios efectivos respecto a los documentos o referencia registrados. Realiza al menos una modificación antes de reenviar.'
       );
       return;
     }
@@ -442,6 +460,11 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
       setIdDoc(null);
       setConfirmStep(false);
       setEditingRequest(null);
+    } catch {
+      setFormError(
+        'Ocurrió un error inesperado al procesar la corrección. Tus datos seleccionados se conservaron para que puedas reintentar.'
+      );
+      setConfirmStep(false);
     } finally {
       setIsSubmitting(false);
     }
