@@ -259,6 +259,13 @@ class EnrollmentService {
         };
       }
 
+      if (authUser.carrera && data.carrera !== authUser.carrera) {
+        return {
+          success: false,
+          message: 'Operación no autorizada: La carrera o programa académico debe corresponder al registrado en tu cuenta.'
+        };
+      }
+
       effectiveTipoAspirante = expectedTipo;
     }
 

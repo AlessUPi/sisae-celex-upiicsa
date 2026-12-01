@@ -15,7 +15,9 @@ import {
   Trash2,
   RefreshCw,
   FileText,
-  ExternalLink
+  ExternalLink,
+  Lock,
+  Ban
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
@@ -118,24 +120,25 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   session,
   onSuccess
 }) => {
-  const isAuthenticatedStudent = Boolean(session.isAuthenticated && session.user?.rol === 'ALUMNO');
+  const activeSession = session.isAuthenticated && session.user ? session : authService.getSession();
+  const isAuthenticatedStudent = Boolean(activeSession.isAuthenticated && activeSession.user?.rol === 'ALUMNO');
 
   const getInitialDefaults = useCallback(() => {
     const userTipo: TipoAspirante =
-      session.user?.tipoAspirante ||
-      (session.isAuthenticated && session.user?.rol === 'ALUMNO'
-        ? (/^\d{10}$/.test(session.user?.identificador || '') ? 'INTERNO_IPN' : 'EXTERNO')
+      activeSession.user?.tipoAspirante ||
+      (activeSession.isAuthenticated && activeSession.user?.rol === 'ALUMNO'
+        ? (/^\d{10}$/.test(activeSession.user?.identificador || '') ? 'INTERNO_IPN' : 'EXTERNO')
         : 'INTERNO_IPN');
     const userBoleta =
-      session.user?.identificador && /^\d{10}$/.test(session.user.identificador)
-        ? session.user.identificador
+      activeSession.user?.identificador && /^\d{10}$/.test(activeSession.user.identificador)
+        ? activeSession.user.identificador
         : '';
     // No utilizar CURP como sustituto del RFC ni asignar una carrera ficticia por defecto
-    const userRfc = session.user?.rfc || '';
-    const userNombre = session.user?.nombre || '';
-    const userCorreo = session.user?.correo || '';
-    const userTelefono = session.user?.telefono || '';
-    const userCarrera: CareerUPIICSA | '' = session.user?.carrera || '';
+    const userRfc = activeSession.user?.rfc || '';
+    const userNombre = activeSession.user?.nombre || '';
+    const userCorreo = activeSession.user?.correo || '';
+    const userTelefono = activeSession.user?.telefono || '';
+    const userCarrera: CareerUPIICSA | '' = activeSession.user?.carrera || '';
     const courseId = preSelectedCourse?.id || (courses.length > 0 ? courses[0].id : '');
 
     return {
@@ -148,7 +151,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       userCarrera,
       courseId
     };
-  }, [session.isAuthenticated, session.user, preSelectedCourse, courses]);
+  }, [activeSession.isAuthenticated, activeSession.user, preSelectedCourse, courses]);
 
   const initialDefaults = getInitialDefaults();
 
@@ -240,13 +243,13 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     }
   }, [session.isAuthenticated, revokeDocumentUrl]);
 
-  // Reiniciar completamente el formulario cada vez que se abre una nueva solicitud
+  // Reiniciar completamente el formulario cada vez que se abre una nueva solicitud o cambia la sesión
   useEffect(() => {
     if (isOpen) {
       resetFormState();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, preSelectedCourse?.id]);
+  }, [isOpen, preSelectedCourse?.id, activeSession.isAuthenticated, activeSession.user?.id]);
 
   // Detectar si existen cambios capturados o documentos adjuntos en una solicitud sin finalizar
   const hasUnsavedChanges = (() => {
@@ -458,8 +461,8 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     const identificador =
-      isAuthenticatedStudent && session.user?.identificador
-        ? session.user.identificador
+      isAuthenticatedStudent && activeSession.user?.identificador
+        ? activeSession.user.identificador
         : tipoAspirante === 'INTERNO_IPN'
         ? boleta.trim()
         : rfc.trim().toUpperCase();
@@ -621,19 +624,30 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
         {/* CUERPO DEL FORMULARIO SEGÚN PASO */}
         <div className="modal-body" style={{ padding: '1.75rem' }}>
           {/* PASO 1: DATOS PERSONALES */}
-          {step === 1 && (
-            <form onSubmit={handleNextStep1} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          {step === 1 && (() => {
+            const lockBoleta = isAuthenticatedStudent && Boolean(initialDefaults.userBoleta);
+            const lockRfc = isAuthenticatedStudent && Boolean(initialDefaults.userRfc);
+            const lockNombre = isAuthenticatedStudent && Boolean(initialDefaults.userNombre);
+            const lockCorreo = isAuthenticatedStudent && Boolean(initialDefaults.userCorreo);
+            const lockCarrera = isAuthenticatedStudent && Boolean(initialDefaults.userCarrera);
+
+            return (
+            <form onSubmit={handleNextStep1} style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
               {isAuthenticatedStudent && (
                 <div style={{
                   padding: '0.75rem 1rem',
                   borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'var(--portal-icon-bg)',
+                  backgroundColor: 'var(--bg-alt)',
                   border: '1px solid var(--border-color)',
-                  fontSize: '0.82rem',
-                  color: 'var(--text-secondary)',
-                  lineHeight: 1.45
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '0.65rem'
                 }}>
-                  <strong style={{ color: 'var(--text-main)' }}>Identidad autenticada:</strong> Tus datos registrados se muestran en modo de solo lectura para proteger tu cuenta. Para actualizar tus datos personales autorizados, dirígete al apartado <strong>Mi perfil</strong>.
+                  <ShieldCheck size={18} color="var(--color-success)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div style={{ fontSize: '0.82rem', lineHeight: 1.45 }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>Identidad vinculada a tu cuenta</div>
+                    <div style={{ color: 'var(--text-secondary)' }}>Los datos registrados se obtienen de tu perfil.</div>
+                  </div>
                 </div>
               )}
 
@@ -641,10 +655,11 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.5rem' }}>
                   {isAuthenticatedStudent ? 'Tipo de aspirante (asignado a tu cuenta):' : 'Selecciona tu tipo de aspirante:'}
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: '0.75rem' }}>
                   <button
                     type="button"
-                    disabled={isAuthenticatedStudent}
+                    disabled={isAuthenticatedStudent && tipoAspirante !== 'INTERNO_IPN'}
+                    aria-disabled={isAuthenticatedStudent}
                     onClick={() => {
                       if (isAuthenticatedStudent) return;
                       setTipoAspirante('INTERNO_IPN');
@@ -655,22 +670,29 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                       padding: '0.75rem',
                       textAlign: 'left',
                       display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      opacity: isAuthenticatedStudent && tipoAspirante !== 'INTERNO_IPN' ? 0.45 : 1,
+                      alignItems: 'flex-start',
+                      gap: '0.55rem',
+                      justifyContent: 'flex-start',
+                      opacity: isAuthenticatedStudent && tipoAspirante !== 'INTERNO_IPN' ? 0.5 : 1,
                       cursor: isAuthenticatedStudent ? 'not-allowed' : 'pointer'
                     }}
                   >
-                    <User size={18} />
+                    <User size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
                     <div>
                       <div style={{ fontWeight: 700 }}>Comunidad IPN</div>
                       <div style={{ fontSize: '0.75rem', opacity: 0.9 }}>Alumnos / Egresados ($850)</div>
+                      {isAuthenticatedStudent && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', marginTop: '4px', opacity: 0.92 }}>
+                          {tipoAspirante === 'INTERNO_IPN' ? <><Lock size={11} /><span>Perfil asignado</span></> : <><Ban size={11} /><span>No disponible</span></>}
+                        </div>
+                      )}
                     </div>
                   </button>
 
                   <button
                     type="button"
-                    disabled={isAuthenticatedStudent}
+                    disabled={isAuthenticatedStudent && tipoAspirante !== 'EXTERNO'}
+                    aria-disabled={isAuthenticatedStudent}
                     onClick={() => {
                       if (isAuthenticatedStudent) return;
                       setTipoAspirante('EXTERNO');
@@ -681,16 +703,22 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                       padding: '0.75rem',
                       textAlign: 'left',
                       display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      opacity: isAuthenticatedStudent && tipoAspirante !== 'EXTERNO' ? 0.45 : 1,
+                      alignItems: 'flex-start',
+                      gap: '0.55rem',
+                      justifyContent: 'flex-start',
+                      opacity: isAuthenticatedStudent && tipoAspirante !== 'EXTERNO' ? 0.5 : 1,
                       cursor: isAuthenticatedStudent ? 'not-allowed' : 'pointer'
                     }}
                   >
-                    <ShieldCheck size={18} />
+                    <ShieldCheck size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
                     <div>
                       <div style={{ fontWeight: 700 }}>Público Externo</div>
                       <div style={{ fontSize: '0.75rem', opacity: 0.9 }}>Comunidad general ($1,450)</div>
+                      {isAuthenticatedStudent && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', marginTop: '4px', opacity: 0.92 }}>
+                          {tipoAspirante === 'EXTERNO' ? <><Lock size={11} /><span>Perfil asignado</span></> : <><Ban size={11} /><span>No disponible</span></>}
+                        </div>
+                      )}
                     </div>
                   </button>
                 </div>
@@ -703,24 +731,30 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
                       Número de boleta IPN *
                     </label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      placeholder="Ej. 2023600123"
-                      maxLength={10}
-                      value={boleta}
-                      readOnly={isAuthenticatedStudent && Boolean(initialDefaults.userBoleta)}
-                      onChange={(e) => {
-                        if (isAuthenticatedStudent && initialDefaults.userBoleta) return;
-                        setBoleta(e.target.value.replace(/\D/g, ''));
-                      }}
-                      style={{
-                        width: '100%',
-                        opacity: isAuthenticatedStudent && initialDefaults.userBoleta ? 0.8 : 1,
-                        cursor: isAuthenticatedStudent && initialDefaults.userBoleta ? 'not-allowed' : 'text'
-                      }}
-                      required
-                    />
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type="text"
+                        className="input-field"
+                        placeholder="Ej. 2023600123"
+                        maxLength={10}
+                        value={boleta}
+                        readOnly={lockBoleta}
+                        disabled={lockBoleta}
+                        onChange={(e) => {
+                          if (lockBoleta) return;
+                          setBoleta(e.target.value.replace(/\D/g, ''));
+                        }}
+                        style={{
+                          width: '100%',
+                          paddingRight: lockBoleta ? '2.2rem' : undefined,
+                          backgroundColor: lockBoleta ? 'var(--bg-alt)' : undefined
+                        }}
+                        required
+                      />
+                      {lockBoleta && (
+                        <Lock size={14} color="var(--text-muted)" aria-hidden="true" style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -728,24 +762,30 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
                     RFC *
                   </label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    placeholder="Ej. HERA030415XX8"
-                    maxLength={13}
-                    value={rfc}
-                    readOnly={isAuthenticatedStudent && Boolean(initialDefaults.userRfc)}
-                    onChange={(e) => {
-                      if (isAuthenticatedStudent && initialDefaults.userRfc) return;
-                      setRfc(e.target.value.toUpperCase());
-                    }}
-                    style={{
-                      width: '100%',
-                      opacity: isAuthenticatedStudent && initialDefaults.userRfc ? 0.8 : 1,
-                      cursor: isAuthenticatedStudent && initialDefaults.userRfc ? 'not-allowed' : 'text'
-                    }}
-                    required
-                  />
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="text"
+                      className="input-field"
+                      placeholder="Ej. HERA030415XX8"
+                      maxLength={13}
+                      value={rfc}
+                      readOnly={lockRfc}
+                      disabled={lockRfc}
+                      onChange={(e) => {
+                        if (lockRfc) return;
+                        setRfc(e.target.value.toUpperCase());
+                      }}
+                      style={{
+                        width: '100%',
+                        paddingRight: lockRfc ? '2.2rem' : undefined,
+                        backgroundColor: lockRfc ? 'var(--bg-alt)' : undefined
+                      }}
+                      required
+                    />
+                    {lockRfc && (
+                      <Lock size={14} color="var(--text-muted)" aria-hidden="true" style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -754,23 +794,29 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
                   Nombre completo del aspirante *
                 </label>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder="Nombre(s) y apellidos"
-                  value={nombreCompleto}
-                  readOnly={isAuthenticatedStudent && Boolean(initialDefaults.userNombre)}
-                  onChange={(e) => {
-                    if (isAuthenticatedStudent && initialDefaults.userNombre) return;
-                    setNombreCompleto(e.target.value);
-                  }}
-                  style={{
-                    width: '100%',
-                    opacity: isAuthenticatedStudent && initialDefaults.userNombre ? 0.8 : 1,
-                    cursor: isAuthenticatedStudent && initialDefaults.userNombre ? 'not-allowed' : 'text'
-                  }}
-                  required
-                />
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type="text"
+                    className="input-field"
+                    placeholder="Nombre(s) y apellidos"
+                    value={nombreCompleto}
+                    readOnly={lockNombre}
+                    disabled={lockNombre}
+                    onChange={(e) => {
+                      if (lockNombre) return;
+                      setNombreCompleto(e.target.value);
+                    }}
+                    style={{
+                      width: '100%',
+                      paddingRight: lockNombre ? '2.2rem' : undefined,
+                      backgroundColor: lockNombre ? 'var(--bg-alt)' : undefined
+                    }}
+                    required
+                  />
+                  {lockNombre && (
+                    <Lock size={14} color="var(--text-muted)" aria-hidden="true" style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                  )}
+                </div>
               </div>
 
               {/* Fila 3: Correo Electrónico y Teléfono */}
@@ -779,23 +825,29 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
                     Correo electrónico *
                   </label>
-                  <input
-                    type="email"
-                    className="input-field"
-                    placeholder="correo@ejemplo.mx"
-                    value={correo}
-                    readOnly={isAuthenticatedStudent && Boolean(initialDefaults.userCorreo)}
-                    onChange={(e) => {
-                      if (isAuthenticatedStudent && initialDefaults.userCorreo) return;
-                      setCorreo(e.target.value);
-                    }}
-                    style={{
-                      width: '100%',
-                      opacity: isAuthenticatedStudent && initialDefaults.userCorreo ? 0.8 : 1,
-                      cursor: isAuthenticatedStudent && initialDefaults.userCorreo ? 'not-allowed' : 'text'
-                    }}
-                    required
-                  />
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="email"
+                      className="input-field"
+                      placeholder="correo@ejemplo.mx"
+                      value={correo}
+                      readOnly={lockCorreo}
+                      disabled={lockCorreo}
+                      onChange={(e) => {
+                        if (lockCorreo) return;
+                        setCorreo(e.target.value);
+                      }}
+                      style={{
+                        width: '100%',
+                        paddingRight: lockCorreo ? '2.2rem' : undefined,
+                        backgroundColor: lockCorreo ? 'var(--bg-alt)' : undefined
+                      }}
+                      required
+                    />
+                    {lockCorreo && (
+                      <Lock size={14} color="var(--text-muted)" aria-hidden="true" style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                    )}
+                  </div>
                 </div>
 
                 <div>
@@ -811,6 +863,11 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                     style={{ width: '100%' }}
                     required
                   />
+                  {isAuthenticatedStudent && (
+                    <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)', display: 'block', marginTop: '3px' }}>
+                      Campo editable
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -820,33 +877,48 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
                     Carrera o programa académico *
                   </label>
-                  <select
-                    className="input-field"
-                    value={carrera}
-                    disabled={isAuthenticatedStudent && Boolean(initialDefaults.userCarrera)}
-                    onChange={(e) => setCarrera(e.target.value as CareerUPIICSA)}
-                    style={{
-                      width: '100%',
-                      opacity: isAuthenticatedStudent && initialDefaults.userCarrera ? 0.8 : 1,
-                      cursor: isAuthenticatedStudent && initialDefaults.userCarrera ? 'not-allowed' : 'pointer'
-                    }}
-                  >
-                    <option value="">Selecciona tu carrera o programa académico</option>
-                    {CAREERS.map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
+                  <div style={{ position: 'relative' }}>
+                    <select
+                      className="input-field"
+                      value={carrera}
+                      disabled={lockCarrera}
+                      onChange={(e) => {
+                        if (lockCarrera) return;
+                        setCarrera(e.target.value as CareerUPIICSA);
+                      }}
+                      style={{
+                        width: '100%',
+                        paddingRight: lockCarrera ? '2.2rem' : undefined,
+                        backgroundColor: lockCarrera ? 'var(--bg-alt)' : undefined
+                      }}
+                    >
+                      <option value="">Selecciona tu carrera o programa académico</option>
+                      {CAREERS.map(c => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                    {lockCarrera && (
+                      <Lock size={14} color="var(--text-muted)" aria-hidden="true" style={{ position: 'absolute', right: '26px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                    )}
+                  </div>
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+              {isAuthenticatedStudent && (
+                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  Para actualizar tus datos personales autorizados, dirígete a <strong>Mi perfil</strong>.
+                </p>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
                 <button type="submit" className="btn btn-primary btn-lg">
                   <span>Continuar a Selección de Curso</span>
                   <ArrowRight size={18} />
                 </button>
               </div>
             </form>
-          )}
+            );
+          })()}
 
           {/* PASO 2: SELECCIÓN DE CURSO */}
           {step === 2 && (
