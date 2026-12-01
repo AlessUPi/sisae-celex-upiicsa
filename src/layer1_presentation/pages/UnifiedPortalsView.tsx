@@ -814,7 +814,6 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     setActiveMenuAlumno(tab);
                     onSubTabChange?.('ALUMNO', tab);
                   }}
-                  onRefreshData={onRefreshData}
                 />
               )}
 

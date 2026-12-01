@@ -10,11 +10,9 @@ import {
   Landmark,
   ArrowRight,
   GraduationCap,
-  Send,
   Inbox
 } from 'lucide-react';
 import { activityService } from '../../layer2_business/activityService';
-import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { dbRepository } from '../../layer3_data/dbRepository';
 import type {
   AuthSession,
@@ -31,14 +29,21 @@ interface StudentPreRegistrationViewProps {
   requests: PreRegistrationRequest[];
   onOpenPreRegister: (course?: CelexCourse) => void;
   onNavigateStudentTab: (tab: StudentPortalFunctionalTab | 'oferta') => void;
-  onRefreshData: () => void;
 }
 
-const ACTIVE_REQUEST_STATUSES = new Set([
+// Regla de prevención de duplicados (excluye cursos con solicitud activa o aprobada)
+const DUPLICATE_BLOCK_STATUSES = new Set([
   'REGISTRADA',
   'EN_REVISION',
   'REQUIERE_CORRECCION',
   'APROBADA'
+]);
+
+// Regla para el indicador de trámites pendientes (solo solicitudes en proceso o por corregir)
+const PENDING_REQUEST_STATUSES = new Set([
+  'REGISTRADA',
+  'EN_REVISION',
+  'REQUIERE_CORRECCION'
 ]);
 
 const getStatusBadge = (estado: PreRegistrationRequest['estado']) => {
@@ -82,14 +87,10 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
   enrollments,
   requests,
   onOpenPreRegister,
-  onNavigateStudentTab,
-  onRefreshData
+  onNavigateStudentTab
 }) => {
   const [repoVersion, setRepoVersion] = useState(0);
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
-  const [correctingRequestId, setCorrectingRequestId] = useState<string | null>(null);
-  const [newReference, setNewReference] = useState('');
-  const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     const unsub = dbRepository.subscribe(() => {
@@ -154,44 +155,23 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
       if (hasActiveEnrollment) return false;
 
       const hasActiveReq = myRequests.some(
-        (r) => r.cursoId === course.id && ACTIVE_REQUEST_STATUSES.has(r.estado)
+        (r) => r.cursoId === course.id && DUPLICATE_BLOCK_STATUSES.has(r.estado)
       );
       return !hasActiveReq;
     });
   }, [activities, enrollments, myRequests, repoVersion, userIdentifiers]);
 
+  // Mantener selección explícita (si el curso seleccionado deja de ser elegible, volver a '')
   useEffect(() => {
-    if (eligibleCourses.length > 0 && !eligibleCourses.some((c) => c.id === selectedCourseId)) {
-      setSelectedCourseId(eligibleCourses[0].id);
-    } else if (eligibleCourses.length === 0) {
+    if (selectedCourseId && !eligibleCourses.some((c) => c.id === selectedCourseId)) {
       setSelectedCourseId('');
     }
   }, [eligibleCourses, selectedCourseId]);
 
-  const selectedCourse = eligibleCourses.find((c) => c.id === selectedCourseId) || eligibleCourses[0];
-  const pendingCount = myRequests.filter((r) => ACTIVE_REQUEST_STATUSES.has(r.estado)).length;
-
-  const handleSubmitCorrection = (reqId: string) => {
-    setActionFeedback(null);
-    const cleanRef = newReference.trim().toUpperCase();
-    if (cleanRef.length < 4) {
-      setActionFeedback({
-        type: 'error',
-        text: 'Captura una referencia bancaria válida de al menos 4 caracteres.'
-      });
-      return;
-    }
-
-    const res = enrollmentService.resubmitCorrection(reqId, undefined, cleanRef);
-    if (res.success) {
-      setCorrectingRequestId(null);
-      setNewReference('');
-      setActionFeedback({ type: 'success', text: res.message });
-      onRefreshData();
-    } else {
-      setActionFeedback({ type: 'error', text: res.message });
-    }
-  };
+  const selectedCourse = selectedCourseId
+    ? eligibleCourses.find((c) => c.id === selectedCourseId)
+    : undefined;
+  const pendingCount = myRequests.filter((r) => PENDING_REQUEST_STATUSES.has(r.estado)).length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -279,24 +259,6 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
         </div>
       </div>
 
-      {/* Feedback de acción */}
-      {actionFeedback && (
-        <div
-          role="status"
-          style={{
-            padding: '0.75rem 1rem',
-            borderRadius: '8px',
-            backgroundColor: actionFeedback.type === 'success' ? 'var(--color-success-bg)' : 'var(--color-danger-bg)',
-            color: actionFeedback.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
-            border: `1px solid ${actionFeedback.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)'}`,
-            fontSize: '0.85rem',
-            fontWeight: 600
-          }}
-        >
-          {actionFeedback.text}
-        </div>
-      )}
-
       {/* Bloque 1: Iniciar nuevo prerregistro */}
       <div className="portal-section-card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <div>
@@ -350,6 +312,7 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
                 className="input-field"
                 style={{ width: '100%' }}
               >
+                <option value="">Selecciona un curso</option>
                 {eligibleCourses.map((course) => {
                   const slots = Math.max(0, course.cupoMaximo - course.cupoOcupado);
                   const fee = isExternalStudent ? course.costoExterno : course.costoInterno;
@@ -392,9 +355,17 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
               <button
                 type="button"
                 disabled={!selectedCourse}
-                onClick={() => onOpenPreRegister(selectedCourse)}
+                onClick={() => selectedCourse && onOpenPreRegister(selectedCourse)}
                 className="btn btn-primary btn-sm"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minHeight: '40px', padding: '0.5rem 1rem' }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  minHeight: '40px',
+                  padding: '0.5rem 1rem',
+                  opacity: !selectedCourse ? 0.55 : 1,
+                  cursor: !selectedCourse ? 'not-allowed' : 'pointer'
+                }}
               >
                 <FileCheck2 size={16} />
                 <span>Iniciar prerregistro</span>
@@ -433,7 +404,7 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
           <div>
             <strong>Requisitos para el envío:</strong> Ten a la mano tu comprobante de pago y tu identificación oficial (INE o credencial IPN) en formato <strong>PDF, JPG, JPEG o PNG</strong> (máximo 5 MB cada uno).
             <span style={{ display: 'block', marginTop: '2px', color: 'var(--text-muted)' }}>
-              Aviso de prototipo académico: los datos bancarios (BBVA Convenio CIE 1849201) son simulados. No realices pagos reales.
+              Entorno de demostración académica. No realizar pagos reales ni adjuntar documentación personal auténtica. Utilizar únicamente archivos y datos de prueba.
             </span>
           </div>
         </div>
@@ -473,7 +444,6 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
             {myRequests.map((req) => {
               const badge = getStatusBadge(req.estado);
               const StatusIcon = badge.icon;
-              const isCorrecting = correctingRequestId === req.id;
 
               return (
                 <div
@@ -550,51 +520,6 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
                       }}
                     >
                       <strong>Observación administrativa:</strong> {req.observacionesAdmin}
-                    </div>
-                  )}
-
-                  {req.estado === 'REQUIERE_CORRECCION' && (
-                    <div style={{ paddingTop: '0.25rem' }}>
-                      {!isCorrecting ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCorrectingRequestId(req.id);
-                            setNewReference(req.numeroReferenciaPago || '');
-                            setActionFeedback(null);
-                          }}
-                          className="btn btn-secondary btn-sm"
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-                        >
-                          <Send size={13} />
-                          <span>Actualizar referencia y reenviar a revisión</span>
-                        </button>
-                      ) : (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-                          <input
-                            type="text"
-                            value={newReference}
-                            onChange={(e) => setNewReference(e.target.value.toUpperCase())}
-                            placeholder="Nueva referencia BBVA"
-                            className="input-field"
-                            style={{ flex: '1 1 200px', minWidth: 0 }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleSubmitCorrection(req.id)}
-                            className="btn btn-primary btn-sm"
-                          >
-                            Enviar corrección
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCorrectingRequestId(null)}
-                            className="btn btn-secondary btn-sm"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>

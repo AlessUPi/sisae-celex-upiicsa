@@ -210,6 +210,58 @@ class EnrollmentService {
       return { success: false, message: 'Debes capturar el número de referencia o autorización bancaria del depósito.' };
     }
 
+    // Protección de identidad del aspirante en Capa de Negocio cuando existe sesión de alumno
+    const currentSession = authService.getSession();
+    let effectiveTipoAspirante: TipoAspirante = data.tipoAspirante;
+
+    if (currentSession.isAuthenticated && currentSession.user && currentSession.user.rol === 'ALUMNO') {
+      const authUser = currentSession.user;
+      const expectedTipo: TipoAspirante =
+        authUser.tipoAspirante ||
+        (/^\d{10}$/.test(authUser.identificador || '') ? 'INTERNO_IPN' : 'EXTERNO');
+
+      if (data.tipoAspirante !== expectedTipo) {
+        return {
+          success: false,
+          message: 'No es posible cambiar el tipo de aspirante de tu sesión autenticada.'
+        };
+      }
+
+      if (
+        authUser.identificador &&
+        data.identificador.trim().toLowerCase() !== authUser.identificador.trim().toLowerCase() &&
+        (!authUser.rfc || data.identificador.trim().toLowerCase() !== authUser.rfc.trim().toLowerCase())
+      ) {
+        return {
+          success: false,
+          message: 'Operación no autorizada: El identificador o boleta debe corresponder a tu sesión autenticada.'
+        };
+      }
+
+      if (authUser.rfc && data.rfc.trim().toUpperCase() !== authUser.rfc.trim().toUpperCase()) {
+        return {
+          success: false,
+          message: 'Operación no autorizada: El RFC registrado en tu cuenta no puede ser sustituido.'
+        };
+      }
+
+      if (authUser.nombre && data.aspiranteNombre.trim().toLowerCase() !== authUser.nombre.trim().toLowerCase()) {
+        return {
+          success: false,
+          message: 'Operación no autorizada: El nombre del aspirante debe corresponder al usuario autenticado.'
+        };
+      }
+
+      if (authUser.correo && data.correo.trim().toLowerCase() !== authUser.correo.trim().toLowerCase()) {
+        return {
+          success: false,
+          message: 'Operación no autorizada: El correo electrónico debe corresponder al registrado en tu cuenta.'
+        };
+      }
+
+      effectiveTipoAspirante = expectedTipo;
+    }
+
     // Reglas de prevención de duplicados en Capa 2 (independientes de la interfaz)
     const applicantIds = this.buildApplicantIdentifiers({
       identificador: data.identificador,
@@ -258,14 +310,14 @@ class EnrollmentService {
     }
 
     const folio = folioResult.folio;
-    const monto = data.tipoAspirante === 'INTERNO_IPN' ? course.costoInterno : course.costoExterno;
+    const monto = effectiveTipoAspirante === 'INTERNO_IPN' ? course.costoInterno : course.costoExterno;
     const timestamp = now.toISOString().replace('T', ' ').substring(0, 16);
 
     const newRequest: PreRegistrationRequest = {
       id: internalId,
       folio,
       aspiranteNombre: data.aspiranteNombre.trim(),
-      tipoAspirante: data.tipoAspirante,
+      tipoAspirante: effectiveTipoAspirante,
       identificador: data.identificador.trim(),
       rfc: data.rfc.trim().toUpperCase(),
       curp: data.curp ? data.curp.trim().toUpperCase() : undefined,
@@ -501,8 +553,36 @@ class EnrollmentService {
   // SUBSANACIÓN DE OBSERVACIONES POR EL ALUMNO
   // -------------------------------------------------------------------------
   public resubmitCorrection(requestId: string, updatedVoucherUrl?: string, updatedReference?: string): { success: boolean; message: string } {
+    const currentSession = authService.getSession();
+    if (!currentSession.isAuthenticated || !currentSession.user) {
+      return { success: false, message: 'Debes iniciar sesión para subsanar observaciones de una solicitud.' };
+    }
+
     const request = dbRepository.getRequestById(requestId);
     if (!request) return { success: false, message: 'Solicitud no encontrada.' };
+
+    // Verificar propiedad de la solicitud cuando opera un alumno
+    if (currentSession.user.rol === 'ALUMNO') {
+      const authIds = this.buildApplicantIdentifiers({
+        identificador: currentSession.user.identificador,
+        rfc: currentSession.user.rfc || '',
+        curp: currentSession.user.curp
+      });
+      if (!this.matchesApplicantRequest(request, authIds)) {
+        return {
+          success: false,
+          message: 'Operación no autorizada: No puedes modificar una solicitud perteneciente a otro aspirante.'
+        };
+      }
+    }
+
+    // Solo permitir subsanación desde el estado REQUIERE_CORRECCION
+    if (request.estado !== 'REQUIERE_CORRECCION') {
+      return {
+        success: false,
+        message: 'Solo las solicitudes con observaciones pendientes ("Requiere corrección") pueden reenviarse a revisión.'
+      };
+    }
 
     if (updatedVoucherUrl) request.comprobantePagoUrl = updatedVoucherUrl;
     if (updatedReference) request.numeroReferenciaPago = updatedReference;

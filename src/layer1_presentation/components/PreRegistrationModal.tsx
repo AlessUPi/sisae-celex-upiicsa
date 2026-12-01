@@ -118,21 +118,24 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   session,
   onSuccess
 }) => {
+  const isAuthenticatedStudent = Boolean(session.isAuthenticated && session.user?.rol === 'ALUMNO');
+
   const getInitialDefaults = useCallback(() => {
-    const userTipo: TipoAspirante = session.user?.tipoAspirante || 'INTERNO_IPN';
+    const userTipo: TipoAspirante =
+      session.user?.tipoAspirante ||
+      (session.isAuthenticated && session.user?.rol === 'ALUMNO'
+        ? (/^\d{10}$/.test(session.user?.identificador || '') ? 'INTERNO_IPN' : 'EXTERNO')
+        : 'INTERNO_IPN');
     const userBoleta =
       session.user?.identificador && /^\d{10}$/.test(session.user.identificador)
         ? session.user.identificador
         : '';
-    const userRfc = session.user?.rfc || session.user?.curp || '';
+    // No utilizar CURP como sustituto del RFC ni asignar una carrera ficticia por defecto
+    const userRfc = session.user?.rfc || '';
     const userNombre = session.user?.nombre || '';
     const userCorreo = session.user?.correo || '';
     const userTelefono = session.user?.telefono || '';
-    const userCarrera: CareerUPIICSA =
-      session.user?.carrera ||
-      (userTipo === 'EXTERNO'
-        ? 'Público Externo / Otra Institución'
-        : 'Licenciatura en Ciencias de la Informática');
+    const userCarrera: CareerUPIICSA | '' = session.user?.carrera || '';
     const courseId = preSelectedCourse?.id || (courses.length > 0 ? courses[0].id : '');
 
     return {
@@ -145,7 +148,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       userCarrera,
       courseId
     };
-  }, [session.user, preSelectedCourse, courses]);
+  }, [session.isAuthenticated, session.user, preSelectedCourse, courses]);
 
   const initialDefaults = getInitialDefaults();
 
@@ -161,7 +164,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   const [nombreCompleto, setNombreCompleto] = useState(initialDefaults.userNombre);
   const [correo, setCorreo] = useState(initialDefaults.userCorreo);
   const [telefono, setTelefono] = useState(initialDefaults.userTelefono);
-  const [carrera, setCarrera] = useState<CareerUPIICSA>(initialDefaults.userCarrera);
+  const [carrera, setCarrera] = useState<CareerUPIICSA | ''>(initialDefaults.userCarrera);
 
   // Paso 2: Curso seleccionado
   const [selectedCourseId, setSelectedCourseId] = useState<string>(initialDefaults.courseId);
@@ -339,6 +342,14 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       setErrorMessage('Ingresa un correo electrónico válido.');
       return;
     }
+    if (!telefono.trim() || telefono.replace(/\D/g, '').length < 10) {
+      setErrorMessage('Ingresa un teléfono móvil válido de al menos 10 dígitos.');
+      return;
+    }
+    if (tipoAspirante === 'INTERNO_IPN' && !carrera) {
+      setErrorMessage('Selecciona tu carrera o programa académico.');
+      return;
+    }
 
     setStep(2);
   };
@@ -446,7 +457,17 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
 
     isSubmittingRef.current = true;
     setIsSubmitting(true);
-    const identificador = tipoAspirante === 'INTERNO_IPN' ? boleta.trim() : rfc.trim().toUpperCase();
+    const identificador =
+      isAuthenticatedStudent && session.user?.identificador
+        ? session.user.identificador
+        : tipoAspirante === 'INTERNO_IPN'
+        ? boleta.trim()
+        : rfc.trim().toUpperCase();
+
+    const resolvedCarrera: CareerUPIICSA = (carrera ||
+      (tipoAspirante === 'EXTERNO'
+        ? 'Público Externo / Otra Institución'
+        : 'Licenciatura en Ciencias de la Informática')) as CareerUPIICSA;
 
     // No se persisten URLs temporales blob: ni archivos completos en localStorage;
     // se envía únicamente la referencia documental local del entorno académico.
@@ -457,7 +478,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       rfc: rfc.trim().toUpperCase(),
       correo: correo.trim().toLowerCase(),
       telefono: telefono.trim(),
-      carrera,
+      carrera: resolvedCarrera,
       cursoId: currentCourse.id,
       numeroReferenciaPago: referenciaPago.trim(),
       comprobantePagoUrl: `archivo-local://${encodeURIComponent(voucherDoc.name)} (${formatFileSize(voucherDoc.size)})`,
@@ -602,19 +623,43 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
           {/* PASO 1: DATOS PERSONALES */}
           {step === 1 && (
             <form onSubmit={handleNextStep1} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              {isAuthenticatedStudent && (
+                <div style={{
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'var(--portal-icon-bg)',
+                  border: '1px solid var(--border-color)',
+                  fontSize: '0.82rem',
+                  color: 'var(--text-secondary)',
+                  lineHeight: 1.45
+                }}>
+                  <strong style={{ color: 'var(--text-main)' }}>Identidad autenticada:</strong> Tus datos registrados se muestran en modo de solo lectura para proteger tu cuenta. Para actualizar tus datos personales autorizados, dirígete al apartado <strong>Mi perfil</strong>.
+                </div>
+              )}
+
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.5rem' }}>
-                  Selecciona tu tipo de aspirante:
+                  {isAuthenticatedStudent ? 'Tipo de aspirante (asignado a tu cuenta):' : 'Selecciona tu tipo de aspirante:'}
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <button
                     type="button"
+                    disabled={isAuthenticatedStudent}
                     onClick={() => {
+                      if (isAuthenticatedStudent) return;
                       setTipoAspirante('INTERNO_IPN');
-                      setCarrera('Licenciatura en Ciencias de la Informática');
+                      if (carrera === 'Público Externo / Otra Institución') setCarrera('');
                     }}
                     className={`btn ${tipoAspirante === 'INTERNO_IPN' ? 'btn-primary' : 'btn-secondary'}`}
-                    style={{ padding: '0.75rem', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                    style={{
+                      padding: '0.75rem',
+                      textAlign: 'left',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      opacity: isAuthenticatedStudent && tipoAspirante !== 'INTERNO_IPN' ? 0.45 : 1,
+                      cursor: isAuthenticatedStudent ? 'not-allowed' : 'pointer'
+                    }}
                   >
                     <User size={18} />
                     <div>
@@ -625,12 +670,22 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
 
                   <button
                     type="button"
+                    disabled={isAuthenticatedStudent}
                     onClick={() => {
+                      if (isAuthenticatedStudent) return;
                       setTipoAspirante('EXTERNO');
                       setCarrera('Público Externo / Otra Institución');
                     }}
                     className={`btn ${tipoAspirante === 'EXTERNO' ? 'btn-primary' : 'btn-secondary'}`}
-                    style={{ padding: '0.75rem', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                    style={{
+                      padding: '0.75rem',
+                      textAlign: 'left',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      opacity: isAuthenticatedStudent && tipoAspirante !== 'EXTERNO' ? 0.45 : 1,
+                      cursor: isAuthenticatedStudent ? 'not-allowed' : 'pointer'
+                    }}
                   >
                     <ShieldCheck size={18} />
                     <div>
@@ -654,8 +709,16 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                       placeholder="Ej. 2023600123"
                       maxLength={10}
                       value={boleta}
-                      onChange={(e) => setBoleta(e.target.value.replace(/\D/g, ''))}
-                      style={{ width: '100%' }}
+                      readOnly={isAuthenticatedStudent && Boolean(initialDefaults.userBoleta)}
+                      onChange={(e) => {
+                        if (isAuthenticatedStudent && initialDefaults.userBoleta) return;
+                        setBoleta(e.target.value.replace(/\D/g, ''));
+                      }}
+                      style={{
+                        width: '100%',
+                        opacity: isAuthenticatedStudent && initialDefaults.userBoleta ? 0.8 : 1,
+                        cursor: isAuthenticatedStudent && initialDefaults.userBoleta ? 'not-allowed' : 'text'
+                      }}
                       required
                     />
                   </div>
@@ -671,8 +734,16 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                     placeholder="Ej. HERA030415XX8"
                     maxLength={13}
                     value={rfc}
-                    onChange={(e) => setRfc(e.target.value.toUpperCase())}
-                    style={{ width: '100%' }}
+                    readOnly={isAuthenticatedStudent && Boolean(initialDefaults.userRfc)}
+                    onChange={(e) => {
+                      if (isAuthenticatedStudent && initialDefaults.userRfc) return;
+                      setRfc(e.target.value.toUpperCase());
+                    }}
+                    style={{
+                      width: '100%',
+                      opacity: isAuthenticatedStudent && initialDefaults.userRfc ? 0.8 : 1,
+                      cursor: isAuthenticatedStudent && initialDefaults.userRfc ? 'not-allowed' : 'text'
+                    }}
                     required
                   />
                 </div>
@@ -688,8 +759,16 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                   className="input-field"
                   placeholder="Nombre(s) y apellidos"
                   value={nombreCompleto}
-                  onChange={(e) => setNombreCompleto(e.target.value)}
-                  style={{ width: '100%' }}
+                  readOnly={isAuthenticatedStudent && Boolean(initialDefaults.userNombre)}
+                  onChange={(e) => {
+                    if (isAuthenticatedStudent && initialDefaults.userNombre) return;
+                    setNombreCompleto(e.target.value);
+                  }}
+                  style={{
+                    width: '100%',
+                    opacity: isAuthenticatedStudent && initialDefaults.userNombre ? 0.8 : 1,
+                    cursor: isAuthenticatedStudent && initialDefaults.userNombre ? 'not-allowed' : 'text'
+                  }}
                   required
                 />
               </div>
@@ -705,8 +784,16 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                     className="input-field"
                     placeholder="correo@ejemplo.mx"
                     value={correo}
-                    onChange={(e) => setCorreo(e.target.value)}
-                    style={{ width: '100%' }}
+                    readOnly={isAuthenticatedStudent && Boolean(initialDefaults.userCorreo)}
+                    onChange={(e) => {
+                      if (isAuthenticatedStudent && initialDefaults.userCorreo) return;
+                      setCorreo(e.target.value);
+                    }}
+                    style={{
+                      width: '100%',
+                      opacity: isAuthenticatedStudent && initialDefaults.userCorreo ? 0.8 : 1,
+                      cursor: isAuthenticatedStudent && initialDefaults.userCorreo ? 'not-allowed' : 'text'
+                    }}
                     required
                   />
                 </div>
@@ -736,9 +823,15 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                   <select
                     className="input-field"
                     value={carrera}
+                    disabled={isAuthenticatedStudent && Boolean(initialDefaults.userCarrera)}
                     onChange={(e) => setCarrera(e.target.value as CareerUPIICSA)}
-                    style={{ width: '100%' }}
+                    style={{
+                      width: '100%',
+                      opacity: isAuthenticatedStudent && initialDefaults.userCarrera ? 0.8 : 1,
+                      cursor: isAuthenticatedStudent && initialDefaults.userCarrera ? 'not-allowed' : 'pointer'
+                    }}
                   >
+                    <option value="">Selecciona tu carrera o programa académico</option>
                     {CAREERS.map(c => (
                       <option key={c} value={c}>{c}</option>
                     ))}
@@ -873,8 +966,8 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                   Realiza tu depósito en practicaja o sucursal por la cantidad exacta de <strong>${costoFinal}.00 MXN</strong> a nombre del Instituto Politécnico Nacional (Convenio CIE <strong>1849201</strong>). Ingresa a continuación los datos de tu comprobante físico:
                 </p>
-                <div style={{ marginTop: '0.5rem', fontSize: '0.78rem', color: 'var(--header-sub-oro)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <span>ⓘ Entorno de demostración académica: Los datos presentados son simulados y no corresponden a trámites institucionales vigentes.</span>
+                <div style={{ marginTop: '0.5rem', fontSize: '0.78rem', color: 'var(--header-sub-oro)', fontWeight: 600, display: 'flex', alignItems: 'flex-start', gap: '0.35rem', lineHeight: 1.45 }}>
+                  <span>ⓘ Entorno de demostración académica. No realizar pagos reales ni adjuntar documentación personal auténtica. Utilizar únicamente archivos y datos de prueba.</span>
                 </div>
               </div>
 
