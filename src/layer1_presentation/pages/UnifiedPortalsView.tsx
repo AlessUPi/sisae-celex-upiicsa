@@ -32,6 +32,7 @@ import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { notificationService } from '../../layer2_business/notificationService';
 import { StudentProfileView } from '../components/StudentProfileView';
 import { StudentNotificationsView } from '../components/StudentNotificationsView';
+import { StudentAcademicOfferView } from '../components/StudentAcademicOfferView';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -62,11 +63,11 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   activities,
   teachers: _teachers,
   students: _students,
-  enrollments: _enrollments,
+  enrollments,
   announcements: _announcements,
   requests,
   onRefreshData,
-  onOpenPreRegister: _onOpenPreRegister,
+  onOpenPreRegister,
   onOpenSaes,
   onOpenLayerInspector: _onOpenLayerInspector,
   onLogout,
@@ -728,7 +729,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   {selectedRole === 'ALUMNO' && activeMenuAlumno === 'perfil'
                     ? 'Mi perfil'
                     : (selectedRole === 'ALUMNO'
-                        ? (activeMenuAlumno === 'prerregistro' ? 'Prerregistro' :
+                        ? (activeMenuAlumno === 'oferta' ? 'Oferta académica' :
+                           activeMenuAlumno === 'prerregistro' ? 'Prerregistro' :
                            activeMenuAlumno === 'solicitudes' ? 'Mis solicitudes' :
                            activeMenuAlumno === 'cursos' ? 'Mis cursos' :
                            activeMenuAlumno === 'calificaciones' ? 'Calificaciones' :
@@ -742,6 +744,19 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       )}
                 </span>
               </div>
+
+              {/* ========================================================================= */}
+              {/* VISTA: OFERTA ACADÉMICA (PORTAL DEL ALUMNO)                               */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'oferta' && (
+                <StudentAcademicOfferView
+                  session={session}
+                  activities={activities}
+                  enrollments={enrollments}
+                  requests={requests}
+                  onOpenPreRegister={onOpenPreRegister}
+                />
+              )}
 
               {/* ========================================================================= */}
               {/* VISTA: NOTIFICACIONES (PORTAL DEL ALUMNO)                                 */}
@@ -1176,7 +1191,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Inscripciones confirmadas</div>
                       <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.35rem' }}>
-                        {_enrollments.length}
+                        {enrollments.length}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Periodo escolar vigente 2026-2</div>
                     </div>
