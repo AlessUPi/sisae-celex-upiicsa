@@ -367,18 +367,22 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
       return;
     }
 
+    // Invalidar de inmediato cualquier operación asíncrona anterior aunque el nuevo archivo sea inválido
+    const opRef = target === 'voucher' ? voucherOpRef : idOpRef;
+    const currentOp = ++opRef.current;
+
     const validation = validateSelectedDocument(file);
     if (!validation.valid) {
       if (target === 'voucher') {
+        setIsProcessingVoucher(false);
         setVoucherError(validation.error);
       } else {
+        setIsProcessingId(false);
         setIdError(validation.error);
       }
       return;
     }
 
-    const opRef = target === 'voucher' ? voucherOpRef : idOpRef;
-    const currentOp = ++opRef.current;
     const targetRequestId = editingRequest.id;
 
     if (target === 'voucher') {

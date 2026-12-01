@@ -134,12 +134,24 @@ export const StudentScheduleView: React.FC<StudentScheduleViewProps> = ({
   }, [session.isAuthenticated, session.user, repoVersion]);
 
   const scheduledAssignments = useMemo(
-    () => assignments.filter((a) => a.hasSchedule),
+    () =>
+      assignments.filter(
+        (a) =>
+          a.hasSchedule &&
+          a.scheduleSource === 'ENROLLMENT' &&
+          scheduleService.hasValidPeriod(a)
+      ),
     [assignments]
   );
 
   const pendingScheduleAssignments = useMemo(
-    () => assignments.filter((a) => !a.hasSchedule),
+    () =>
+      assignments.filter(
+        (a) =>
+          !a.hasSchedule ||
+          a.scheduleSource !== 'ENROLLMENT' ||
+          !scheduleService.hasValidPeriod(a)
+      ),
     [assignments]
   );
 
@@ -246,12 +258,8 @@ export const StudentScheduleView: React.FC<StudentScheduleViewProps> = ({
 
   const selectedOccurrenceOverlaps = useMemo<ScheduleOverlap[]>(() => {
     if (!selectedOccurrence) return [];
-    return weeklyOverlaps.filter(
-      (ov) =>
-        ov.occurrenceA.occurrenceId === selectedOccurrence.occurrenceId ||
-        ov.occurrenceB.occurrenceId === selectedOccurrence.occurrenceId
-    );
-  }, [selectedOccurrence, weeklyOverlaps]);
+    return scheduleService.detectClassOverlapsOnDate(scheduledAssignments, selectedOccurrence);
+  }, [selectedOccurrence, scheduledAssignments]);
 
   // Posicionamiento de bloques por día (manejo de traslapes lado a lado)
   const positionedByDay = useMemo(() => {

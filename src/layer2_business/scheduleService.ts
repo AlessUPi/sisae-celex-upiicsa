@@ -340,8 +340,45 @@ class ScheduleService {
   }
 
   /**
+   * Verifica que la asignación cuente con un periodo académico válido (inicio y fin válidos y no invertidos).
+   */
+  public hasValidPeriod(item: Pick<ResolvedAcademicAssignment, 'startKey' | 'endKey'>): boolean {
+    return Boolean(item.startKey && item.endKey && item.startKey <= item.endKey);
+  }
+
+  private buildOccurrence(
+    item: ResolvedAcademicAssignment,
+    dateKey: string,
+    weekday: WeekdayNumber
+  ): ScheduleOccurrence {
+    return {
+      occurrenceId: `${item.enrollmentId}_${dateKey}_${item.startTime}`,
+      enrollmentId: item.enrollmentId,
+      courseId: item.courseId,
+      courseName: item.courseName,
+      idioma: item.idioma,
+      nivel: item.nivel,
+      subnivel: item.subnivel,
+      grupo: item.grupo,
+      docente: item.docente,
+      aula: item.aula,
+      modalidad: item.modalidad,
+      periodo: item.periodo,
+      dateKey,
+      dateFormatted: formatDateOnlyMexicoCity(dateKey),
+      weekday,
+      weekdayLabel: WEEKDAY_NAMES[weekday],
+      startMinutes: item.startMinutes,
+      endMinutes: item.endMinutes,
+      startTime: item.startTime,
+      endTime: item.endTime,
+      durationMinutes: item.durationMinutes
+    };
+  }
+
+  /**
    * Genera las ocurrencias de clases para una semana específica (lunes a domingo),
-   * respetando las fechas reales [fechaInicio, fechaFin] incluyendo el último día.
+   * respetando periodos académicos válidos [fechaInicio, fechaFin] incluido el último día.
    */
   public generateWeeklyOccurrences(
     assignments: ResolvedAcademicAssignment[],
@@ -351,38 +388,15 @@ class ScheduleService {
     const occurrences: ScheduleOccurrence[] = [];
 
     for (const item of assignments) {
-      if (!item.hasSchedule || item.days.length === 0) continue;
+      if (!item.hasSchedule || item.days.length === 0 || !this.hasValidPeriod(item)) continue;
 
       for (const dateKey of weekKeys) {
-        if (item.startKey && dateKey < item.startKey) continue;
-        if (item.endKey && dateKey > item.endKey) continue;
+        if (dateKey < item.startKey! || dateKey > item.endKey!) continue;
 
         const weekday = getWeekdayFromDateKey(dateKey);
         if (!item.days.includes(weekday)) continue;
 
-        occurrences.push({
-          occurrenceId: `${item.enrollmentId}_${dateKey}_${item.startTime}`,
-          enrollmentId: item.enrollmentId,
-          courseId: item.courseId,
-          courseName: item.courseName,
-          idioma: item.idioma,
-          nivel: item.nivel,
-          subnivel: item.subnivel,
-          grupo: item.grupo,
-          docente: item.docente,
-          aula: item.aula,
-          modalidad: item.modalidad,
-          periodo: item.periodo,
-          dateKey,
-          dateFormatted: formatDateOnlyMexicoCity(dateKey),
-          weekday,
-          weekdayLabel: WEEKDAY_NAMES[weekday],
-          startMinutes: item.startMinutes,
-          endMinutes: item.endMinutes,
-          startTime: item.startTime,
-          endTime: item.endTime,
-          durationMinutes: item.durationMinutes
-        });
+        occurrences.push(this.buildOccurrence(item, dateKey, weekday));
       }
     }
 
@@ -391,6 +405,32 @@ class ScheduleService {
       if (a.startMinutes !== b.startMinutes) return a.startMinutes - b.startMinutes;
       return a.courseName.localeCompare(b.courseName, 'es-MX');
     });
+  }
+
+  /**
+   * Detecta traslapes para una clase específica en su fecha real,
+   * independientemente de la semana que se esté visualizando en el calendario.
+   */
+  public detectClassOverlapsOnDate(
+    assignments: ResolvedAcademicAssignment[],
+    targetOccurrence: ScheduleOccurrence
+  ): ScheduleOverlap[] {
+    const dateKey = targetOccurrence.dateKey;
+    const weekday = getWeekdayFromDateKey(dateKey);
+    const dayOccurrences: ScheduleOccurrence[] = [];
+
+    for (const item of assignments) {
+      if (!item.hasSchedule || item.days.length === 0 || !this.hasValidPeriod(item)) continue;
+      if (dateKey < item.startKey! || dateKey > item.endKey!) continue;
+      if (!item.days.includes(weekday)) continue;
+      dayOccurrences.push(this.buildOccurrence(item, dateKey, weekday));
+    }
+
+    return this.detectWeeklyOverlaps(dayOccurrences).filter(
+      (ov) =>
+        ov.occurrenceA.occurrenceId === targetOccurrence.occurrenceId ||
+        ov.occurrenceB.occurrenceId === targetOccurrence.occurrenceId
+    );
   }
 
   /**
@@ -465,7 +505,7 @@ class ScheduleService {
 
   /**
    * Identifica la clase actualmente en curso (si existe) y la próxima clase futura
-   * a partir de la fecha y hora actual en America/Mexico_City.
+   * mediante cálculo directo acotado por los periodos académicos válidos en America/Mexico_City.
    */
   public findCurrentAndNextClass(
     assignments: ResolvedAcademicAssignment[],
@@ -476,76 +516,61 @@ class ScheduleService {
   } {
     const { dateKey: todayKey, minutesSinceMidnight: nowMinutes } =
       getMexicoCityTimeInfo(referenceDate);
+    const todayWeekday = getWeekdayFromDateKey(todayKey);
 
-    const validAssignments = assignments.filter((a) => a.hasSchedule && a.days.length > 0);
+    const validAssignments = assignments.filter(
+      (a) => a.hasSchedule && a.days.length > 0 && this.hasValidPeriod(a)
+    );
     if (validAssignments.length === 0) {
       return { currentClass: null, nextClass: null };
     }
 
-    let currentClass: ScheduleOccurrence | null = null;
-    let nextClass: ScheduleOccurrence | null = null;
+    const currentCandidates: ScheduleOccurrence[] = [];
+    const nextCandidates: ScheduleOccurrence[] = [];
 
-    // Buscar desde hoy hasta 180 días adelante (suficiente para cubrir todo un periodo escolar)
-    for (let offset = 0; offset <= 180; offset++) {
-      const checkDateKey = addDaysToDateKey(todayKey, offset);
-      const weekday = getWeekdayFromDateKey(checkDateKey);
-      const dayOccurrences: ScheduleOccurrence[] = [];
+    for (const item of validAssignments) {
+      const startKey = item.startKey!;
+      const endKey = item.endKey!;
 
-      for (const item of validAssignments) {
-        if (item.startKey && checkDateKey < item.startKey) continue;
-        if (item.endKey && checkDateKey > item.endKey) continue;
-        if (!item.days.includes(weekday)) continue;
+      // Si el periodo ya concluyó antes de hoy, no hay clases actuales ni futuras
+      if (todayKey > endKey) continue;
 
-        dayOccurrences.push({
-          occurrenceId: `${item.enrollmentId}_${checkDateKey}_${item.startTime}`,
-          enrollmentId: item.enrollmentId,
-          courseId: item.courseId,
-          courseName: item.courseName,
-          idioma: item.idioma,
-          nivel: item.nivel,
-          subnivel: item.subnivel,
-          grupo: item.grupo,
-          docente: item.docente,
-          aula: item.aula,
-          modalidad: item.modalidad,
-          periodo: item.periodo,
-          dateKey: checkDateKey,
-          dateFormatted: formatDateOnlyMexicoCity(checkDateKey),
-          weekday,
-          weekdayLabel: WEEKDAY_NAMES[weekday],
-          startMinutes: item.startMinutes,
-          endMinutes: item.endMinutes,
-          startTime: item.startTime,
-          endTime: item.endTime,
-          durationMinutes: item.durationMinutes
-        });
-      }
-
-      dayOccurrences.sort((a, b) => a.startMinutes - b.startMinutes);
-
-      for (const occ of dayOccurrences) {
-        if (offset === 0) {
-          if (!currentClass && occ.startMinutes <= nowMinutes && nowMinutes < occ.endMinutes) {
-            currentClass = occ;
-            continue;
-          }
-          if (!nextClass && occ.startMinutes > nowMinutes) {
-            nextClass = occ;
-          }
-        } else if (!nextClass) {
-          nextClass = occ;
+      // 1. Revisar si hoy está dentro del periodo y coincide con día de clase
+      if (todayKey >= startKey && todayKey <= endKey && item.days.includes(todayWeekday)) {
+        const occ = this.buildOccurrence(item, todayKey, todayWeekday);
+        if (occ.startMinutes <= nowMinutes && nowMinutes < occ.endMinutes) {
+          currentCandidates.push(occ);
+        } else if (occ.startMinutes > nowMinutes) {
+          nextCandidates.push(occ);
+          continue;
         }
       }
 
-      if (nextClass && (offset > 0 || currentClass || dayOccurrences.every((o) => o.endMinutes <= nowMinutes))) {
-        break;
-      }
-      if (offset > 0 && nextClass) {
-        break;
+      // 2. Cálculo directo de la siguiente fecha compatible dentro de [searchStartKey, endKey]
+      const searchStartKey = todayKey >= startKey ? addDaysToDateKey(todayKey, 1) : startKey;
+      if (searchStartKey > endKey) continue;
+
+      for (let offset = 0; offset < 7; offset++) {
+        const candidateKey = addDaysToDateKey(searchStartKey, offset);
+        if (candidateKey > endKey) break;
+        const candidateWeekday = getWeekdayFromDateKey(candidateKey);
+        if (item.days.includes(candidateWeekday)) {
+          nextCandidates.push(this.buildOccurrence(item, candidateKey, candidateWeekday));
+          break;
+        }
       }
     }
 
-    return { currentClass, nextClass };
+    currentCandidates.sort((a, b) => a.startMinutes - b.startMinutes);
+    nextCandidates.sort((a, b) => {
+      if (a.dateKey !== b.dateKey) return a.dateKey.localeCompare(b.dateKey);
+      return a.startMinutes - b.startMinutes;
+    });
+
+    return {
+      currentClass: currentCandidates[0] || null,
+      nextClass: nextCandidates[0] || null
+    };
   }
 }
 

@@ -345,18 +345,21 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       return;
     }
 
+    // Invalidar cualquier operación asíncrona previa desde el instante de la nueva selección
+    const opRef = type === 'voucher' ? voucherOpRef : idOpRef;
+    const currentOp = ++opRef.current;
+
     const validation = validateSelectedDocument(file);
     if (!validation.valid) {
       if (type === 'voucher') {
+        setIsProcessingVoucher(false);
         setVoucherError(validation.error);
       } else {
+        setIsProcessingId(false);
         setIdError(validation.error);
       }
       return;
     }
-
-    const opRef = type === 'voucher' ? voucherOpRef : idOpRef;
-    const currentOp = ++opRef.current;
 
     if (type === 'voucher') {
       setIsProcessingVoucher(true);

@@ -176,12 +176,20 @@ export interface PreRegistrationRequest {
 }
 
 export interface EvaluationRecord {
-  primerOrdinario?: number;      // 0 - 100 (Examen Medio / 1er Parcial Ordinario)
-  segundoOrdinario?: number;     // 0 - 100 (Examen Final / 2do Parcial Ordinario)
+  schemaId?: string;             // Ej: "CELEX_EVAL_2026_V1"
+  schemaVersion?: string;        // Ej: "1.0.0"
+  primerOrdinario?: number;      // 0 - 100 (Evaluación de medio curso MT)
+  segundoOrdinario?: number;     // 0 - 100 (Evaluación de fin de curso FN)
   tareasActividades?: number;    // 0 - 100 (Evaluación Continua / Tareas / Asistencia)
   calificacionFinal?: number;    // 0 - 100 (Calificación Total)
   acreditado?: boolean;          // Total >= 80 (RF-27, RN-05)
   publicada: boolean;            // Si fue liberada para consulta del alumno (DD-15)
+  mtPublished?: boolean;         // Publicación independiente de MT
+  fnPublished?: boolean;         // Publicación independiente de FN
+  mtPublishedAt?: string;        // Fecha de publicación MT (solo si existe registro)
+  fnPublishedAt?: string;        // Fecha de publicación FN (solo si existe registro)
+  mtCriteria?: Record<string, number | null>;
+  fnCriteria?: Record<string, number | null>;
   oportunidad: number;           // 1, 2 o 3 (RN-06: 3 oportunidades antes de examen ubicación)
   observacionesDocente?: string; // Comentarios / retroalimentación del profesor
   fechaEvaluacion?: string;      // Fecha de registro

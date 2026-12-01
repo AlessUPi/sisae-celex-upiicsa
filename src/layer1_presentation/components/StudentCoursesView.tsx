@@ -624,7 +624,10 @@ export const StudentCoursesView: React.FC<StudentCoursesViewProps> = ({
             const docenteAsignado = resolved.docente;
             const modalidadTexto = resolved.modalidad;
             const diasTexto = resolved.daysDisplay;
-            const horarioTexto = resolved.scheduleDisplay;
+            const horarioTexto =
+              resolved.scheduleSource === 'CATALOG'
+                ? `${resolved.scheduleDisplay} (referencial del catálogo)`
+                : resolved.scheduleDisplay;
             const aulaTexto = resolved.aula;
             const periodoTexto = resolved.periodo;
             const inicioTexto = resolved.fechaInicio ? formatDateOnlyMexicoCity(resolved.fechaInicio) : 'No disponible';
