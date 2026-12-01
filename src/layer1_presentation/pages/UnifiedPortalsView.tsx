@@ -35,6 +35,7 @@ import { notificationService } from '../../layer2_business/notificationService';
 import { StudentProfileView } from '../components/StudentProfileView';
 import { StudentNotificationsView } from '../components/StudentNotificationsView';
 import { StudentAcademicOfferView } from '../components/StudentAcademicOfferView';
+import { StudentPreRegistrationView } from '../components/StudentPreRegistrationView';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -798,6 +799,24 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       )}
                 </span>
               </div>
+
+              {/* ========================================================================= */}
+              {/* VISTA: PRERREGISTRO (PORTAL DEL ALUMNO)                                   */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'prerregistro' && (
+                <StudentPreRegistrationView
+                  session={session}
+                  activities={activities}
+                  enrollments={enrollments}
+                  requests={requests}
+                  onOpenPreRegister={(course) => onOpenPreRegister(course)}
+                  onNavigateStudentTab={(tab) => {
+                    setActiveMenuAlumno(tab);
+                    onSubTabChange?.('ALUMNO', tab);
+                  }}
+                  onRefreshData={onRefreshData}
+                />
+              )}
 
               {/* ========================================================================= */}
               {/* VISTA: OFERTA ACADÉMICA (PORTAL DEL ALUMNO)                               */}

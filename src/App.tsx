@@ -648,7 +648,7 @@ export default function App() {
         onSuccess={() => {
           refreshData();
           if (session.isAuthenticated) {
-            handleNavigation('portales', 'solicitudes');
+            handleNavigation('portales', 'prerregistro');
           }
         }}
       />
