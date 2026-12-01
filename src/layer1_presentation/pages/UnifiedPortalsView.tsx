@@ -37,6 +37,7 @@ import { StudentNotificationsView } from '../components/StudentNotificationsView
 import { StudentAcademicOfferView } from '../components/StudentAcademicOfferView';
 import { StudentPreRegistrationView } from '../components/StudentPreRegistrationView';
 import { StudentRequestsView } from '../components/StudentRequestsView';
+import { StudentPaymentTrackingView } from '../components/StudentPaymentTrackingView';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -103,6 +104,23 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   const [activeMenuAlumno, setActiveMenuAlumno] = useState<
     'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'constancias' | 'comprobantes' | 'notificaciones' | 'ayuda'
   >(initialStudentTab || 'inicio');
+
+  const [focusedTrackingRequestId, setFocusedTrackingRequestId] = useState<string | null>(null);
+
+  const pendingStudentRequestsCount = React.useMemo(() => {
+    void requests;
+    if (!session.isAuthenticated || !session.user || session.user.rol !== 'ALUMNO') {
+      return 0;
+    }
+    return enrollmentService
+      .getRequestsForAuthenticatedStudent()
+      .filter(
+        (r) =>
+          r.estado === 'REGISTRADA' ||
+          r.estado === 'EN_REVISION' ||
+          r.estado === 'REQUIERE_CORRECCION'
+      ).length;
+  }, [session.isAuthenticated, session.user, requests]);
 
   React.useEffect(() => {
     if (initialStudentTab) {
@@ -812,6 +830,26 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     setActiveMenuAlumno(tab);
                     onSubTabChange?.('ALUMNO', tab);
                   }}
+                  onNavigateToPaymentTracking={(requestId) => {
+                    setFocusedTrackingRequestId(requestId);
+                    setActiveMenuAlumno('comprobantes');
+                    onSubTabChange?.('ALUMNO', 'comprobantes');
+                  }}
+                />
+              )}
+
+              {/* ========================================================================= */}
+              {/* VISTA: SEGUIMIENTO DE COMPROBANTES (PORTAL DEL ALUMNO)                    */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'comprobantes' && (
+                <StudentPaymentTrackingView
+                  session={session}
+                  focusedRequestId={focusedTrackingRequestId}
+                  onConsumeFocusedRequest={() => setFocusedTrackingRequestId(null)}
+                  onNavigateStudentTab={(tab) => {
+                    setActiveMenuAlumno(tab);
+                    onSubTabChange?.('ALUMNO', tab);
+                  }}
                 />
               )}
 
@@ -899,7 +937,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       </div>
                       <div className="student-stat-card">
                         <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Solicitudes pendientes</div>
-                        <div style={{ fontSize: 'clamp(1.5rem, 4vw, 2rem)', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>2</div>
+                        <div style={{ fontSize: 'clamp(1.5rem, 4vw, 2rem)', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>
+                          {pendingStudentRequestsCount}
+                        </div>
                       </div>
                       <div className="student-stat-card">
                         <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Promedio actual</div>

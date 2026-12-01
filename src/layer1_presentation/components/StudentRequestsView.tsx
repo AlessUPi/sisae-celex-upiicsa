@@ -30,6 +30,7 @@ import {
   isLegacyServiceUtcFormat,
   parseInstitutionDate
 } from '../../utils/dateFormatter';
+import { describeStoredDocument } from '../../utils/documentUpload';
 import type {
   AuthSession,
   PreRegistrationRequest,
@@ -40,6 +41,7 @@ interface StudentRequestsViewProps {
   session: AuthSession;
   requests?: PreRegistrationRequest[];
   onNavigateStudentTab?: (tab: 'prerregistro' | 'oferta') => void;
+  onNavigateToPaymentTracking?: (requestId: string) => void;
 }
 
 type SortOrder = 'NEWEST' | 'OLDEST';
@@ -93,39 +95,18 @@ const getStatusBadge = (estado: PreRegistrationStatus) => {
   }
 };
 
-const formatMxnCurrency = (amount: number): string => {
-  if (!Number.isFinite(amount)) return '$0.00 MXN';
+const formatMxnCurrency = (amount?: number | null): string => {
+  if (amount === undefined || amount === null || !Number.isFinite(amount)) {
+    return 'No disponible';
+  }
   return `$${amount.toLocaleString('es-MX', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   })} MXN`;
 };
 
-const describeDocumentStatus = (url?: string): { status: string; attached: boolean } => {
-  const trimmed = (url || '').trim();
-  if (!trimmed) {
-    return { status: 'No adjuntado', attached: false };
-  }
-  if (trimmed.startsWith('archivo-local://')) {
-    const rawName = trimmed.slice('archivo-local://'.length);
-    try {
-      const decoded = decodeURIComponent(rawName);
-      return {
-        status: `Adjunto en sesión local: ${decoded} (referencia temporal sin almacenamiento remoto)`,
-        attached: true
-      };
-    } catch {
-      return {
-        status: `Adjunto en sesión local: ${rawName} (referencia temporal sin almacenamiento remoto)`,
-        attached: true
-      };
-    }
-  }
-  return {
-    status: 'Documento registrado en el expediente de solicitud',
-    attached: true
-  };
-};
+const describeDocumentStatus = (url?: string): { status: string; attached: boolean } =>
+  describeStoredDocument(url);
 
 interface TrackerStep {
   key: string;
@@ -147,7 +128,7 @@ const buildStatusTrackerSteps = (estado: PreRegistrationStatus): TrackerStep[] =
       { key: 'REGISTRADA', label: 'Registrada', state: 'completed' },
       { key: 'EN_REVISION', label: 'En revisión', state: 'completed' },
       { key: 'REQUIERE_CORRECCION', label: 'Requiere corrección', state: 'warning' },
-      { key: 'APROBADA', label: 'Aprobada', state: 'pending' }
+      { key: 'RESOLUCION', label: 'Resolución administrativa', state: 'pending' }
     ];
   }
 
@@ -163,21 +144,22 @@ const buildStatusTrackerSteps = (estado: PreRegistrationStatus): TrackerStep[] =
     return [
       { key: 'REGISTRADA', label: 'Registrada', state: 'completed' },
       { key: 'EN_REVISION', label: 'En revisión', state: 'current' },
-      { key: 'APROBADA', label: 'Aprobada', state: 'pending' }
+      { key: 'RESOLUCION', label: 'Resolución administrativa', state: 'pending' }
     ];
   }
 
   return [
     { key: 'REGISTRADA', label: 'Registrada', state: 'current' },
     { key: 'EN_REVISION', label: 'En revisión', state: 'pending' },
-    { key: 'APROBADA', label: 'Aprobada', state: 'pending' }
+    { key: 'RESOLUCION', label: 'Resolución administrativa', state: 'pending' }
   ];
 };
 
 export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
   session,
   requests: _propRequests,
-  onNavigateStudentTab
+  onNavigateStudentTab,
+  onNavigateToPaymentTracking
 }) => {
   const [repoVersion, setRepoVersion] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -252,7 +234,8 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
     statusFilter !== 'ALL' ||
     languageFilter !== 'ALL' ||
     dateFrom !== '' ||
-    dateTo !== '';
+    dateTo !== '' ||
+    sortOrder !== 'NEWEST';
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -260,6 +243,7 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
     setLanguageFilter('ALL');
     setDateFrom('');
     setDateTo('');
+    setSortOrder('NEWEST');
   };
 
   // Filtrado y ordenamiento
@@ -1128,17 +1112,35 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                         paddingTop: '0.5rem',
                         borderTop: '1px solid var(--border-color)',
                         display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '0.45rem',
+                        flexDirection: 'column',
+                        gap: '0.6rem',
                         fontSize: '0.78rem',
                         color: 'var(--text-secondary)'
                       }}
                     >
-                      <Info size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-                      <span>
-                        La actualización de comprobantes y el reenvío a revisión se gestionarán en el apartado{' '}
-                        <strong>Seguimiento de comprobantes</strong>.
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
+                        <Info size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+                        <span>
+                          La actualización de comprobantes y el reenvío a revisión se gestionan en{' '}
+                          <strong>Seguimiento de comprobantes</strong>.
+                        </span>
+                      </div>
+                      {onNavigateToPaymentTracking && (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const targetId = selectedRequest.id;
+                              setSelectedRequest(null);
+                              onNavigateToPaymentTracking(targetId);
+                            }}
+                            className="btn btn-primary btn-sm"
+                          >
+                            <span>Atender observaciones</span>
+                            <ArrowRight size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </section>
@@ -1226,7 +1228,7 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                     <div>
                       <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Convenio bancario</dt>
                       <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
-                        {selectedRequest.bancoConvenio || 'BBVA Convenio CIE IPN'}
+                        {selectedRequest.bancoConvenio || 'No disponible'}
                       </dd>
                     </div>
                   </dl>

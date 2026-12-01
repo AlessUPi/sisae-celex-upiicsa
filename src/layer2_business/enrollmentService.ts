@@ -14,6 +14,7 @@ import type {
   Student,
   CelexCourse,
   PreRegistrationRequest,
+  CorrectionHistoryEntry,
   TipoAspirante,
   CareerUPIICSA
 } from '../types';
@@ -28,6 +29,8 @@ const ACTIVE_REQUEST_STATUSES = new Set([
 const FOLIO_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 class EnrollmentService {
+  private activeResubmissions = new Set<string>();
+
   /**
    * Genera un identificador interno único para la solicitud (diferenciado del folio visible).
    */
@@ -622,62 +625,183 @@ class EnrollmentService {
   }
 
   // -------------------------------------------------------------------------
-  // SUBSANACIÓN DE OBSERVACIONES POR EL ALUMNO
+  // SUBSANACIÓN DE OBSERVACIONES POR EL ALUMNO (SEGUIMIENTO DE COMPROBANTES)
   // -------------------------------------------------------------------------
-  public resubmitCorrection(requestId: string, updatedVoucherUrl?: string, updatedReference?: string): { success: boolean; message: string } {
-    const currentSession = authService.getSession();
-    if (!currentSession.isAuthenticated || !currentSession.user) {
-      return { success: false, message: 'Debes iniciar sesión para subsanar observaciones de una solicitud.' };
+  public resubmitCorrection(
+    requestId: string,
+    updatedVoucherUrl?: string,
+    updatedReference?: string,
+    updatedIdUrl?: string
+  ): { success: boolean; message: string; request?: PreRegistrationRequest } {
+    if (!requestId || !requestId.trim()) {
+      return { success: false, message: 'Identificador de solicitud inválido.' };
     }
 
-    const request = dbRepository.getRequestById(requestId);
-    if (!request) return { success: false, message: 'Solicitud no encontrada.' };
+    if (this.activeResubmissions.has(requestId)) {
+      return {
+        success: false,
+        message: 'Ya existe un reenvío en curso para esta solicitud. Espera a que finalice.'
+      };
+    }
 
-    // Verificar propiedad de la solicitud cuando opera un alumno
-    if (currentSession.user.rol === 'ALUMNO') {
+    this.activeResubmissions.add(requestId);
+    try {
+      // 1. Verificar sesión autenticada
+      const currentSession = authService.getSession();
+      if (!currentSession.isAuthenticated || !currentSession.user) {
+        return {
+          success: false,
+          message: 'Debes iniciar sesión para subsanar observaciones de una solicitud.'
+        };
+      }
+
+      // 2. Verificar que el rol sea ALUMNO
+      if (currentSession.user.rol !== 'ALUMNO') {
+        return {
+          success: false,
+          message: 'Operación no autorizada: Solo un alumno autenticado puede reenviar correcciones desde este módulo.'
+        };
+      }
+
+      // 3. Localizar solicitud
+      const request = dbRepository.getRequestById(requestId);
+      if (!request) {
+        return { success: false, message: 'Solicitud no encontrada.' };
+      }
+
+      // 4. Comprobar propiedad de la solicitud
       const authIds = this.buildApplicantIdentifiers({
         identificador: currentSession.user.identificador,
         rfc: currentSession.user.rfc || '',
         curp: currentSession.user.curp
       });
-      if (!this.matchesApplicantRequest(request, authIds)) {
+      if (authIds.size === 0 || !this.matchesApplicantRequest(request, authIds)) {
         return {
           success: false,
           message: 'Operación no autorizada: No puedes modificar una solicitud perteneciente a otro aspirante.'
         };
       }
-    }
 
-    // Solo permitir subsanación desde el estado REQUIERE_CORRECCION
-    if (request.estado !== 'REQUIERE_CORRECCION') {
-      return {
-        success: false,
-        message: 'Solo las solicitudes con observaciones pendientes ("Requiere corrección") pueden reenviarse a revisión.'
+      // 5. Comprobar estado REQUIERE_CORRECCION
+      if (request.estado !== 'REQUIERE_CORRECCION') {
+        return {
+          success: false,
+          message: 'Solo las solicitudes en estado "Requiere corrección" pueden editarse y reenviarse a revisión.'
+        };
+      }
+
+      // 6. Validar nuevos datos y documentos autorizados
+      const nextVoucher =
+        updatedVoucherUrl !== undefined ? updatedVoucherUrl.trim() : undefined;
+      const nextId =
+        updatedIdUrl !== undefined ? updatedIdUrl.trim() : undefined;
+      const nextReference =
+        updatedReference !== undefined ? updatedReference.trim() : undefined;
+
+      if (nextVoucher !== undefined && (!nextVoucher || !nextVoucher.startsWith('archivo-local://'))) {
+        return {
+          success: false,
+          message: 'El comprobante de pago seleccionado no es válido.'
+        };
+      }
+
+      if (nextId !== undefined && (!nextId || !nextId.startsWith('archivo-local://'))) {
+        return {
+          success: false,
+          message: 'La identificación seleccionada no es válida.'
+        };
+      }
+
+      if (nextReference !== undefined) {
+        if (!nextReference) {
+          return {
+            success: false,
+            message: 'La referencia bancaria no puede quedar vacía.'
+          };
+        }
+        if (!/^[A-Za-z0-9\-_.\s]{4,60}$/.test(nextReference)) {
+          return {
+            success: false,
+            message: 'La referencia bancaria debe tener entre 4 y 60 caracteres válidos (letras, números o guiones).'
+          };
+        }
+      }
+
+      // 7. Verificar que exista al menos un cambio efectivo
+      const voucherChanged =
+        nextVoucher !== undefined && nextVoucher !== (request.comprobantePagoUrl || '').trim();
+      const idChanged =
+        nextId !== undefined && nextId !== (request.identificacionUrl || '').trim();
+      const referenceChanged =
+        nextReference !== undefined && nextReference !== (request.numeroReferenciaPago || '').trim();
+
+      if (!voucherChanged && !idChanged && !referenceChanged) {
+        return {
+          success: false,
+          message: 'Debes modificar al menos un campo autorizado (comprobante, identificación o referencia bancaria) antes de reenviar.'
+        };
+      }
+
+      const camposCorregidos: string[] = [];
+      if (voucherChanged) camposCorregidos.push('Comprobante de pago');
+      if (idChanged) camposCorregidos.push('Identificación');
+      if (referenceChanged) camposCorregidos.push('Referencia bancaria');
+
+      const nowIso = new Date().toISOString();
+      const historyEntry: CorrectionHistoryEntry = {
+        id: `corr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        fechaReenvio: nowIso,
+        camposCorregidos,
+        observacionAtendida: request.observacionesAdmin,
+        estadoAnterior: request.estado,
+        estadoPosterior: 'EN_REVISION'
       };
+
+      // 8. Actualizar exclusivamente campos autorizados conservando ID, folio, cuota, identidad, fechaRegistro y observacionesAdmin
+      const updatedRequest: PreRegistrationRequest = {
+        ...request,
+        comprobantePagoUrl: voucherChanged ? nextVoucher! : request.comprobantePagoUrl,
+        identificacionUrl: idChanged ? nextId! : request.identificacionUrl,
+        numeroReferenciaPago: referenceChanged ? nextReference! : request.numeroReferenciaPago,
+        estado: 'EN_REVISION',
+        fechaReenvio: nowIso,
+        historialCorrecciones: [...(request.historialCorrecciones || []), historyEntry]
+      };
+
+      try {
+        dbRepository.updateRequest(updatedRequest);
+      } catch {
+        return {
+          success: false,
+          message: 'Ocurrió un error al guardar localmente la corrección. Inténtalo nuevamente.'
+        };
+      }
+
+      dbRepository.addAuditLog({
+        usuario: `${updatedRequest.aspiranteNombre} (${updatedRequest.identificador})`,
+        rol: 'ALUMNO',
+        accion: 'SUBSANAR_OBSERVACION',
+        ipOrigen: '148.204.67.12',
+        detalles: `El aspirante actualizó [${camposCorregidos.join(', ')}] para el Folio ${updatedRequest.folio}. Regresa a EN_REVISION.`,
+        modulo: 'CELEX',
+        nivelSeguridad: 'INFO'
+      });
+
+      layerLogger.addLog(
+        'CAPA_2_NEGOCIO',
+        'RESUBMIT_CORRECTION',
+        `Solicitud ${updatedRequest.folio} reenviada a EN_REVISION (${camposCorregidos.join(', ')}).`,
+        { id: updatedRequest.id, folio: updatedRequest.folio, camposCorregidos }
+      );
+
+      return {
+        success: true,
+        message: 'Corrección guardada localmente. Tu solicitud regresó a estado "En revisión" conservando el folio original.',
+        request: updatedRequest
+      };
+    } finally {
+      this.activeResubmissions.delete(requestId);
     }
-
-    if (updatedVoucherUrl) request.comprobantePagoUrl = updatedVoucherUrl;
-    if (updatedReference) request.numeroReferenciaPago = updatedReference;
-
-    request.estado = 'EN_REVISION';
-    request.observacionesAdmin = `Subsanado por el aspirante el ${new Date().toLocaleDateString('es-MX')}. En espera de nueva revisión.`;
-
-    dbRepository.updateRequest(request);
-
-    dbRepository.addAuditLog({
-      usuario: `${request.aspiranteNombre} (${request.identificador})`,
-      rol: 'ALUMNO',
-      accion: 'SUBSANAR_OBSERVACION',
-      ipOrigen: '148.204.67.12',
-      detalles: `El aspirante actualizó su comprobante/datos para el Folio ${request.folio}. Regresa a EN_REVISION.`,
-      modulo: 'CELEX',
-      nivelSeguridad: 'INFO'
-    });
-
-    return {
-      success: true,
-      message: 'Comprobante actualizado correctamente. El personal de CELEX revisará nuevamente tu solicitud.'
-    };
   }
 
   // -------------------------------------------------------------------------

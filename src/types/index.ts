@@ -50,6 +50,15 @@ export type PreRegistrationStatus =
   | 'APROBADA'
   | 'RECHAZADA';
 
+export interface CorrectionHistoryEntry {
+  id: string;
+  fechaReenvio: string;
+  camposCorregidos: string[];
+  observacionAtendida?: string;
+  estadoAnterior: PreRegistrationStatus;
+  estadoPosterior: PreRegistrationStatus;
+}
+
 export type EnrollmentStatus = 'INSCRITO' | 'EN_CURSO' | 'ACREDITADO' | 'CANCELADO';
 
 export type AnnouncementPriority = 'URGENTE' | 'CONVOCATORIA' | 'EVENTO' | 'GENERAL';
@@ -150,8 +159,10 @@ export interface PreRegistrationRequest {
   comprobantePagoUrl: string;    // Voucher digital
   identificacionUrl?: string;    // INE / Credencial IPN
   fechaRegistro: string;
+  fechaReenvio?: string;         // Última fecha de reenvío tras corrección
   estado: PreRegistrationStatus;
   observacionesAdmin?: string;   // Observaciones emitidas por el personal CELEX
+  historialCorrecciones?: CorrectionHistoryEntry[];
   grupoAsignado?: string;        // Ej: "ING-B2-03"
   salonAsignado?: string;        // Ej: "Edificio CELEX A-201"
   profesorAsignado?: string;
