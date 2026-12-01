@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   X, 
   FileCheck2, 
@@ -54,44 +54,149 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   session,
   onSuccess
 }) => {
+  const getInitialDefaults = useCallback(() => {
+    const userTipo: TipoAspirante = session.user?.tipoAspirante || 'INTERNO_IPN';
+    const userBoleta =
+      session.user?.identificador && /^\d{10}$/.test(session.user.identificador)
+        ? session.user.identificador
+        : '';
+    const userRfc = session.user?.rfc || session.user?.curp || '';
+    const userNombre = session.user?.nombre || '';
+    const userCorreo = session.user?.correo || '';
+    const userTelefono = session.user?.telefono || '';
+    const userCarrera: CareerUPIICSA =
+      session.user?.carrera ||
+      (userTipo === 'EXTERNO'
+        ? 'Público Externo / Otra Institución'
+        : 'Licenciatura en Ciencias de la Informática');
+    const courseId = preSelectedCourse?.id || (courses.length > 0 ? courses[0].id : '');
+
+    return {
+      userTipo,
+      userBoleta,
+      userRfc,
+      userNombre,
+      userCorreo,
+      userTelefono,
+      userCarrera,
+      courseId
+    };
+  }, [session.user, preSelectedCourse, courses]);
+
+  const initialDefaults = getInitialDefaults();
+
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   // Paso 1: Tipo & Datos Personales
-  const [tipoAspirante, setTipoAspirante] = useState<TipoAspirante>(
-    session.user?.tipoAspirante || 'INTERNO_IPN'
-  );
-  const [boleta, setBoleta] = useState(
-    session.user?.identificador && /^\d{10}$/.test(session.user.identificador) ? session.user.identificador : ''
-  );
-  const [rfc, setRfc] = useState(session.user?.rfc || session.user?.curp || '');
-  const [nombreCompleto, setNombreCompleto] = useState(session.user?.nombre || '');
-  const [correo, setCorreo] = useState(session.user?.correo || '');
-  const [telefono, setTelefono] = useState('55 1234 5678');
-  const [carrera, setCarrera] = useState<CareerUPIICSA>(
-    session.user?.carrera || 'Licenciatura en Ciencias de la Informática'
-  );
+  const [tipoAspirante, setTipoAspirante] = useState<TipoAspirante>(initialDefaults.userTipo);
+  const [boleta, setBoleta] = useState(initialDefaults.userBoleta);
+  const [rfc, setRfc] = useState(initialDefaults.userRfc);
+  const [nombreCompleto, setNombreCompleto] = useState(initialDefaults.userNombre);
+  const [correo, setCorreo] = useState(initialDefaults.userCorreo);
+  const [telefono, setTelefono] = useState(initialDefaults.userTelefono);
+  const [carrera, setCarrera] = useState<CareerUPIICSA>(initialDefaults.userCarrera);
 
   // Paso 2: Curso seleccionado
-  const [selectedCourseId, setSelectedCourseId] = useState<string>(
-    preSelectedCourse?.id || (courses.length > 0 ? courses[0].id : '')
-  );
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(initialDefaults.courseId);
 
-  // Paso 3: Pago y Documentos
-  const [referenciaPago, setReferenciaPago] = useState(`BBVA-DEP-${Math.floor(100000 + Math.random() * 900000)}`);
-  const [voucherUrl, setVoucherUrl] = useState('https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=500&auto=format&fit=crop&q=80');
-  const [identificacionUrl, setIdentificacionUrl] = useState('https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=500&auto=format&fit=crop&q=80');
-  const [voucherFileName, setVoucherFileName] = useState('voucher_deposito_bbva_celex.jpg');
-  const [idFileName, setIdFileName] = useState('credencial_ipn_o_ine.jpg');
+  // Paso 3: Pago y Documentos (sin datos residuales entre solicitudes)
+  const [referenciaPago, setReferenciaPago] = useState('');
+  const [voucherUrl, setVoucherUrl] = useState('');
+  const [identificacionUrl, setIdentificacionUrl] = useState('');
+  const [voucherFileName, setVoucherFileName] = useState('');
+  const [idFileName, setIdFileName] = useState('');
 
   // Paso 4: Resultado
   const [createdRequest, setCreatedRequest] = useState<PreRegistrationRequest | null>(null);
 
+  const resetFormState = useCallback(() => {
+    const defaults = getInitialDefaults();
+    setStep(1);
+    setErrorMessage(null);
+    setIsSubmitting(false);
+    setShowCancelConfirm(false);
+    setTipoAspirante(defaults.userTipo);
+    setBoleta(defaults.userBoleta);
+    setRfc(defaults.userRfc);
+    setNombreCompleto(defaults.userNombre);
+    setCorreo(defaults.userCorreo);
+    setTelefono(defaults.userTelefono);
+    setCarrera(defaults.userCarrera);
+    setSelectedCourseId(defaults.courseId);
+    setReferenciaPago('');
+    setVoucherUrl('');
+    setIdentificacionUrl('');
+    setVoucherFileName('');
+    setIdFileName('');
+    setCreatedRequest(null);
+  }, [getInitialDefaults]);
+
+  // Reiniciar completamente el formulario cada vez que se abre una nueva solicitud
   useEffect(() => {
-    if (preSelectedCourse) {
-      setSelectedCourseId(preSelectedCourse.id);
+    if (isOpen) {
+      resetFormState();
     }
-  }, [preSelectedCourse]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, preSelectedCourse?.id]);
+
+  // Detectar si existen cambios capturados o documentos adjuntos en una solicitud sin finalizar
+  const hasUnsavedChanges = (() => {
+    if (step === 4 || createdRequest) return false;
+    const defaults = getInitialDefaults();
+    if (step > 1) return true;
+    if (referenciaPago.trim() !== '') return true;
+    if (voucherFileName !== '' || idFileName !== '' || voucherUrl !== '' || identificacionUrl !== '') return true;
+    if (
+      tipoAspirante !== defaults.userTipo ||
+      boleta !== defaults.userBoleta ||
+      rfc !== defaults.userRfc ||
+      nombreCompleto !== defaults.userNombre ||
+      correo !== defaults.userCorreo ||
+      telefono !== defaults.userTelefono ||
+      carrera !== defaults.userCarrera ||
+      selectedCourseId !== defaults.courseId
+    ) {
+      return true;
+    }
+    return false;
+  })();
+
+  const handleAttemptClose = useCallback(() => {
+    if (step === 4 || createdRequest) {
+      resetFormState();
+      onClose();
+      return;
+    }
+    if (hasUnsavedChanges) {
+      setShowCancelConfirm(true);
+      return;
+    }
+    resetFormState();
+    onClose();
+  }, [step, createdRequest, hasUnsavedChanges, resetFormState, onClose]);
+
+  const handleDiscardAndClose = () => {
+    resetFormState();
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showCancelConfirm) {
+          setShowCancelConfirm(false);
+        } else {
+          handleAttemptClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, showCancelConfirm, handleAttemptClose]);
 
   if (!isOpen) return null;
 
@@ -153,6 +258,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   };
 
   const handleSubmitPreRegistration = () => {
+    if (isSubmitting) return;
     setErrorMessage(null);
 
     if (!referenciaPago.trim() || referenciaPago.trim().length < 4) {
@@ -160,6 +266,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       return;
     }
 
+    setIsSubmitting(true);
     const identificador = tipoAspirante === 'INTERNO_IPN' ? boleta.trim() : rfc.trim().toUpperCase();
 
     const result = enrollmentService.submitPreRegistration({
@@ -176,6 +283,8 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       identificacionUrl
     });
 
+    setIsSubmitting(false);
+
     if (result.success && result.request) {
       confetti({
         particleCount: 100,
@@ -191,7 +300,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={handleAttemptClose}>
       <div 
         className="modal-content" 
         style={{ maxWidth: '720px' }} 
@@ -234,7 +343,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
             </div>
           </div>
           <button 
-            onClick={onClose} 
+            onClick={handleAttemptClose} 
             className="btn btn-secondary btn-sm" 
             aria-label="Cerrar ventana"
             style={{ 
@@ -619,26 +728,30 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
                     <Upload size={22} color="var(--portal-icon-color)" />
-                    <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{voucherFileName}</span>
+                    <span style={{ fontWeight: 600, fontSize: '0.9rem', color: voucherFileName ? 'var(--text-main)' : 'var(--text-muted)' }}>
+                      {voucherFileName || 'Ningún archivo seleccionado'}
+                    </span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       onClick={() => handleSimulatedFileUpload('voucher')}
                       className="btn btn-sm btn-secondary"
                     >
                       <Camera size={14} />
-                      <span>Reemplazar Archivo</span>
+                      <span>{voucherFileName ? 'Reemplazar Archivo' : 'Cargar Comprobante'}</span>
                     </button>
-                    <a
-                      href={voucherUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-sm btn-secondary"
-                    >
-                      <Eye size={14} />
-                      <span>Ver Vista Previa</span>
-                    </a>
+                    {voucherUrl && (
+                      <a
+                        href={voucherUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-sm btn-secondary"
+                      >
+                        <Eye size={14} />
+                        <span>Ver Vista Previa</span>
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>
@@ -655,15 +768,19 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap',
                   backgroundColor: 'var(--bg-alt)'
                 }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 500 }}>{idFileName}</span>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 500, color: idFileName ? 'var(--text-main)' : 'var(--text-muted)' }}>
+                    {idFileName || 'Ningún documento adjunto'}
+                  </span>
                   <button
                     type="button"
                     onClick={() => handleSimulatedFileUpload('id')}
                     className="btn btn-sm btn-secondary"
                   >
-                    <span>Cargar Documento</span>
+                    <span>{idFileName ? 'Reemplazar Documento' : 'Cargar Documento'}</span>
                   </button>
                 </div>
               </div>
@@ -755,7 +872,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
 
               <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
                 <button
-                  onClick={onClose}
+                  onClick={handleDiscardAndClose}
                   className="btn btn-primary btn-lg"
                 >
                   Entendido y Finalizar
@@ -765,6 +882,62 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Confirmación de cancelación cuando hay cambios sin guardar */}
+      {showCancelConfirm && (
+        <div
+          className="modal-overlay"
+          style={{ zIndex: 10050 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowCancelConfirm(false);
+          }}
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="cancel-prereg-title"
+          aria-describedby="cancel-prereg-desc"
+        >
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '440px',
+              width: '100%',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '10px',
+              padding: '1.5rem',
+              color: 'var(--text-main)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
+              <AlertCircle size={22} color="var(--color-warning)" style={{ flexShrink: 0 }} />
+              <h3 id="cancel-prereg-title" style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+                ¿Cancelar prerregistro?
+              </h3>
+            </div>
+            <p id="cancel-prereg-desc" style={{ margin: '0 0 1.25rem 0', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Si sales del formulario, perderás la información capturada en esta solicitud. Podrás iniciar un nuevo prerregistro posteriormente.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setShowCancelConfirm(false)}
+                className="btn btn-secondary btn-sm"
+              >
+                Continuar registro
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardAndClose}
+                className="btn btn-primary btn-sm"
+              >
+                Descartar solicitud
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
