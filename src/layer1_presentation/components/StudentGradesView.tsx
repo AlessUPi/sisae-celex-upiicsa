@@ -801,8 +801,7 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
                 ¿Cómo se calcula mi calificación?
               </h3>
               <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                {referenceSchema.name} · Esquema {referenceSchema.id} (v{referenceSchema.version}) · Idiomas:{' '}
-                {referenceSchema.supportedLanguages.join(', ')}
+                Conoce los criterios de evaluación académica de CELEX UPIICSA
               </p>
             </div>
           </div>
@@ -895,7 +894,7 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
           </div>
         </div>
 
-        {/* Fórmula y calificación mínima aprobatoria */}
+        {/* Calificación mínima aprobatoria centrada */}
         <div
           style={{
             backgroundColor: 'var(--bg-alt)',
@@ -903,16 +902,12 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
             borderRadius: 'var(--radius-sm)',
             padding: '0.75rem 0.95rem',
             display: 'flex',
-            justifyContent: 'space-between',
+            justifyContent: 'center',
             alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.6rem',
+            textAlign: 'center',
             fontSize: '0.84rem'
           }}
         >
-          <div style={{ color: 'var(--text-main)' }}>
-            <strong>Fórmula:</strong> Calificación final = (MT + FN) / 2
-          </div>
           <div style={{ color: 'var(--color-success)', fontWeight: 700 }}>
             Calificación mínima aprobatoria: {referenceSchema.passingScore}/100
           </div>
@@ -996,21 +991,7 @@ export const StudentGradesView: React.FC<StudentGradesViewProps> = ({
           <div className="modal-content" style={{ maxWidth: '780px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header" style={{ alignItems: 'flex-start', gap: '1rem' }}>
               <div>
-                <span
-                  style={{
-                    fontFamily: 'monospace',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    padding: '0.2rem 0.55rem',
-                    borderRadius: '6px',
-                    backgroundColor: 'var(--bg-alt)',
-                    border: '1px solid var(--border-color)',
-                    color: 'var(--text-main)'
-                  }}
-                >
-                  {selectedItem.schema.id} v{selectedItem.schema.version}
-                </span>
-                <h3 id="grade-detail-title" style={{ margin: '0.45rem 0 0 0', fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                <h3 id="grade-detail-title" style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)' }}>
                   {selectedItem.enrollment.actividadNombre}
                 </h3>
                 <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
