@@ -11,6 +11,8 @@ import {
   AlertTriangle,
   X,
   ChevronRight,
+  ChevronDown,
+  Menu,
   Search,
   Clock,
   BookOpen,
@@ -168,6 +170,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(() =>
     notificationService.getNotificationsForCurrentUser().summary.unread
   );
+  const [studentMobileMenuOpen, setStudentMobileMenuOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const refreshUnread = () => {
@@ -392,27 +395,20 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
         }}>
 
           {/* CABECERA INSTITUCIONAL GUINDA SOBRIA */}
-          <div style={{
-            backgroundColor: 'var(--ipn-guinda)',
-            color: '#ffffff',
-            padding: '1rem 1.5rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderBottom: '3px solid var(--ipn-oro)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div className="portal-header-bar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
               <div style={{
                 backgroundColor: 'rgba(255, 255, 255, 0.12)',
                 padding: '0.5rem',
                 borderRadius: '6px',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                flexShrink: 0
               }}>
                 <Landmark size={22} color="#ffffff" />
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '1.1rem', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.2 }}>
                   SISAE | CELEX
                 </div>
@@ -423,12 +419,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
             </div>
 
             {/* Identidad del Usuario en Dos Líneas Distintas (Lámina 13) */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ffffff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, maxWidth: '100%' }}>
+              <div style={{ textAlign: 'right', minWidth: 0 }}>
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ffffff', wordBreak: 'break-word' }}>
                   {userDisplayName}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.85)' }}>
+                <div style={{ fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.85)', wordBreak: 'break-word' }}>
                   {userRoleTitle} · {userIdentifier}
                 </div>
               </div>
@@ -441,7 +437,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#ffffff'
+                color: '#ffffff',
+                flexShrink: 0
               }}>
                 <User size={18} />
               </div>
@@ -452,13 +449,65 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
           <div className="portal-layout-grid">
             
             {/* SIDEBAR DE SERVICIOS */}
-            <aside style={{
-              backgroundColor: 'var(--bg-alt)',
-              borderRight: '1px solid var(--border-color)',
-              padding: '1.25rem 1rem',
-              display: 'flex',
-              flexDirection: 'column'
-            }}>
+            <aside className="portal-sidebar">
+              {/* Botón colapsable exclusivo para móviles en Portal del Alumno */}
+              {selectedRole === 'ALUMNO' && (
+                <button
+                  type="button"
+                  className="portal-mobile-menu-toggle"
+                  aria-expanded={studentMobileMenuOpen}
+                  aria-controls="student-portal-sidebar-menu"
+                  onClick={() => setStudentMobileMenuOpen((prev) => !prev)}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+                    <Menu size={18} color="var(--header-sub-guinda)" style={{ flexShrink: 0 }} />
+                    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                        Menú del alumno
+                      </span>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--nav-active-color)' }}>
+                        Apartado: {alumnoMenuGroups.flatMap(g => g.items).find(i => i.id === activeMenuAlumno)?.label || 'Inicio'}
+                      </span>
+                    </span>
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+                    {unreadNotificationsCount > 0 && (
+                      <span
+                        aria-label={`${unreadNotificationsCount} notificaciones sin leer`}
+                        style={{
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          padding: '1px 7px',
+                          borderRadius: '999px',
+                          backgroundColor: 'var(--ipn-guinda)',
+                          color: '#ffffff'
+                        }}
+                      >
+                        {unreadNotificationsCount}
+                      </span>
+                    )}
+                    <ChevronDown
+                      size={18}
+                      color="var(--text-secondary)"
+                      style={{
+                        transform: studentMobileMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s ease'
+                      }}
+                    />
+                  </span>
+                </button>
+              )}
+
+              <div
+                id="student-portal-sidebar-menu"
+                className={`portal-sidebar-body ${
+                  selectedRole !== 'ALUMNO'
+                    ? 'portal-sidebar-body--always'
+                    : studentMobileMenuOpen
+                    ? 'is-open'
+                    : ''
+                }`}
+              >
               {/* Encabezado del Perfil Activo */}
               <div style={{
                 padding: '0.75rem',
@@ -510,6 +559,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                             key={item.id}
                             onClick={() => {
                               setActiveMenuAlumno(item.id as any);
+                              setStudentMobileMenuOpen(false);
                               onSubTabChange?.('ALUMNO', item.id);
                             }}
                             style={{
@@ -669,7 +719,10 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* Botón Cerrar Sesión al pie del Sidebar */}
               <div style={{ marginTop: 'auto', paddingTop: '1.25rem', borderTop: '1px solid var(--border-color)' }}>
                 <button
-                  onClick={onLogout}
+                  onClick={() => {
+                    setStudentMobileMenuOpen(false);
+                    onLogout();
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -689,10 +742,11 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   <span>Cerrar sesión</span>
                 </button>
               </div>
+              </div>
             </aside>
 
             {/* CONTENIDO PRINCIPAL DEL PORTAL */}
-            <main style={{ padding: '1.75rem 2rem', overflowY: 'auto' }}>
+            <main className="portal-main">
 
               {/* Breadcrumb de Navegación Institucional Reutilizable */}
               <div style={{
@@ -800,44 +854,35 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     </p>
                   </div>
 
-                  {/* Mi situación académica: 3 Tarjetas en Guinda */}
+                  {/* Mi situación académica: Cuadrícula responsiva (1 col <360px, 2 col móvil, 3 col escritorio) */}
                   <div>
                     <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.75rem' }}>
                       Mi situación académica
                     </h3>
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(3, 1fr)',
-                      gap: '1rem'
-                    }}>
-                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Cursos activos</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>1</div>
+                    <div className="student-stats-grid">
+                      <div className="student-stat-card">
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Cursos activos</div>
+                        <div style={{ fontSize: 'clamp(1.5rem, 4vw, 2rem)', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>1</div>
                       </div>
-                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Solicitudes pendientes</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>2</div>
+                      <div className="student-stat-card">
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Solicitudes pendientes</div>
+                        <div style={{ fontSize: 'clamp(1.5rem, 4vw, 2rem)', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>2</div>
                       </div>
-                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Promedio actual</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>9.2</div>
+                      <div className="student-stat-card">
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Promedio actual</div>
+                        <div style={{ fontSize: 'clamp(1.5rem, 4vw, 2rem)', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>9.2</div>
                       </div>
                     </div>
                   </div>
 
                   {/* Mi Curso Actual */}
-                  <div style={{
-                    backgroundColor: 'var(--bg-card)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '1.5rem'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                      <div>
+                  <div className="portal-section-card">
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1rem' }}>
+                      <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--header-sub-oro)', textTransform: 'uppercase' }}>
                           Ciclo Escolar Vigente 2026-2
                         </div>
-                        <h4 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)', margin: '2px 0 0 0' }}>
+                        <h4 style={{ fontSize: 'clamp(1.02rem, 3vw, 1.2rem)', fontWeight: 700, color: 'var(--text-main)', margin: '2px 0 0 0' }}>
                           Inglés · Nivel 3 (Básico Intermedio)
                         </h4>
                       </div>
@@ -848,7 +893,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         color: 'var(--color-success)',
                         fontWeight: 700,
                         fontSize: '0.75rem',
-                        border: '1px solid rgba(52, 211, 153, 0.3)'
+                        border: '1px solid rgba(52, 211, 153, 0.3)',
+                        flexShrink: 0
                       }}>
                         Inscrito
                       </span>
@@ -856,12 +902,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
                     <div style={{
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                      gap: '0.75rem',
-                      fontSize: '0.85rem',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))',
+                      gap: '0.65rem 0.75rem',
+                      fontSize: '0.84rem',
                       color: 'var(--text-secondary)',
                       backgroundColor: 'var(--bg-alt)',
-                      padding: '1rem',
+                      padding: '0.85rem 1rem',
                       borderRadius: '6px'
                     }}>
                       <div><strong>Grupo:</strong> ING-B3-01</div>
@@ -872,24 +918,19 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   </div>
 
                   {/* Stepper de 5 Fases de Seguimiento de Prerregistro (Lámina 5) */}
-                  <div style={{
-                    backgroundColor: 'var(--bg-card)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '1.5rem'
-                  }}>
-                    <div style={{ marginBottom: '1.25rem' }}>
+                  <div className="portal-section-card">
+                    <div style={{ marginBottom: '1rem' }}>
                       <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                         Seguimiento de prerregistro
                       </h4>
-                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0 0', wordBreak: 'break-word' }}>
                         Folio: <strong>SISAE-CELEX-2026-0842</strong> · Francés Nivel 1 · Turno Sabatino
                       </p>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                       {/* Paso 1 */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
                         <div style={{
                           width: '26px',
                           height: '26px',
@@ -900,11 +941,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: '0.75rem',
-                          fontWeight: 700
+                          fontWeight: 700,
+                          flexShrink: 0
                         }}>
                           <Check size={16} />
                         </div>
-                        <div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
                             1. Solicitud recibida
                           </div>
@@ -913,7 +955,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       </div>
 
                       {/* Paso 2 */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
                         <div style={{
                           width: '26px',
                           height: '26px',
@@ -924,11 +966,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: '0.75rem',
-                          fontWeight: 700
+                          fontWeight: 700,
+                          flexShrink: 0
                         }}>
                           <Check size={16} />
                         </div>
-                        <div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
                             2. Documentación recibida
                           </div>
@@ -937,7 +980,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                       </div>
 
                       {/* Paso 3 con Escenarios de Validación (Lámina 5) */}
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.7rem' }}>
                         <div style={{
                           width: '26px',
                           height: '26px',
@@ -953,41 +996,31 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                         }}>
                           3
                         </div>
-                        <div style={{ width: '100%' }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
                             3. Validación administrativa
                           </div>
                           
                           {/* Cuadro de Escenarios Posibles */}
-                          <div style={{
-                            marginTop: '0.5rem',
-                            backgroundColor: 'var(--bg-alt)',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '6px',
-                            padding: '0.75rem 1rem',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.35rem',
-                            fontSize: '0.8rem'
-                          }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-success)', fontWeight: 600 }}>
-                              <CheckCircle2 size={16} />
-                              <span>Documentación correcta (Estado actual: En revisión por analista CELEX)</span>
+                          <div className="student-validation-box">
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', color: 'var(--color-success)', fontWeight: 600 }}>
+                              <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                              <span style={{ minWidth: 0 }}>Documentación correcta (Estado actual: En revisión por analista CELEX)</span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-warning)' }}>
-                              <AlertTriangle size={16} />
-                              <span>Documentación observada (Se notifica si el comprobante bancario requiere corrección)</span>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', color: 'var(--color-warning)' }}>
+                              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                              <span style={{ minWidth: 0 }}>Documentación observada (Se notifica si el comprobante bancario requiere corrección)</span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-danger)' }}>
-                              <X size={16} />
-                              <span>Solicitud rechazada (En caso de sobrecupo o duplicidad de trámite)</span>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', color: 'var(--color-danger)' }}>
+                              <X size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                              <span style={{ minWidth: 0 }}>Solicitud rechazada (En caso de sobrecupo o duplicidad de trámite)</span>
                             </div>
                           </div>
                         </div>
                       </div>
 
                       {/* Paso 4 */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
                         <div style={{
                           width: '26px',
                           height: '26px',
@@ -999,11 +1032,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: '0.8rem',
-                          fontWeight: 700
+                          fontWeight: 700,
+                          flexShrink: 0
                         }}>
                           4
                         </div>
-                        <div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                             4. Confirmación de inscripción
                           </div>

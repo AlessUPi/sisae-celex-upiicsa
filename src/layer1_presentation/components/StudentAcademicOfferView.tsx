@@ -243,25 +243,20 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
       </div>
 
       {/* Indicadores dinámicos */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-          gap: '0.85rem'
-        }}
-      >
+      <div className="student-compact-stats-grid">
         <div
           style={{
             backgroundColor: 'var(--bg-alt)',
             border: '1px solid var(--border-color)',
             borderRadius: '8px',
-            padding: '0.95rem 1.15rem'
+            padding: '0.75rem 0.9rem',
+            minWidth: 0
           }}
         >
-          <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
             Idiomas
           </div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: 'clamp(1.35rem, 4vw, 1.65rem)', fontWeight: 800, color: 'var(--text-main)', marginTop: '0.15rem' }}>
             {indicators.languages}
           </div>
         </div>
@@ -271,13 +266,14 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
             backgroundColor: 'var(--bg-alt)',
             border: '1px solid var(--border-color)',
             borderRadius: '8px',
-            padding: '0.95rem 1.15rem'
+            padding: '0.75rem 0.9rem',
+            minWidth: 0
           }}
         >
-          <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
             Cursos activos
           </div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: 'clamp(1.35rem, 4vw, 1.65rem)', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.15rem' }}>
             {indicators.activeCount}
           </div>
         </div>
@@ -287,13 +283,14 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
             backgroundColor: 'var(--bg-alt)',
             border: '1px solid var(--border-color)',
             borderRadius: '8px',
-            padding: '0.95rem 1.15rem'
+            padding: '0.75rem 0.9rem',
+            minWidth: 0
           }}
         >
-          <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
             Con disponibilidad
           </div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--color-success)', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: 'clamp(1.35rem, 4vw, 1.65rem)', fontWeight: 800, color: 'var(--color-success)', marginTop: '0.15rem' }}>
             {indicators.availableCount}
           </div>
         </div>
@@ -304,11 +301,12 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.75rem',
-          padding: '1rem',
+          gap: '0.65rem',
+          padding: '0.85rem',
           backgroundColor: 'var(--bg-alt)',
           borderRadius: '8px',
-          border: '1px solid var(--border-color)'
+          border: '1px solid var(--border-color)',
+          minWidth: 0
         }}
       >
         {/* Buscador */}
@@ -341,8 +339,8 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-            gap: '0.6rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))',
+            gap: '0.55rem',
             alignItems: 'center'
           }}
         >
@@ -527,10 +525,11 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border-color)',
                   borderRadius: '10px',
-                  padding: '1.15rem 1.25rem',
+                  padding: '0.95rem 1rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.85rem'
+                  gap: '0.75rem',
+                  minWidth: 0
                 }}
               >
                 {/* Fila superior: Título + Idioma/Nivel + Estado */}
@@ -596,9 +595,9 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-                    gap: '0.5rem 1rem',
-                    fontSize: '0.83rem',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
+                    gap: '0.45rem 0.85rem',
+                    fontSize: '0.82rem',
                     color: 'var(--text-secondary)'
                   }}
                 >
@@ -622,7 +621,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
 
                 {/* Barra de cupos */}
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.25rem 0.6rem', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                       <Users size={13} aria-hidden="true" />
                       <span>{availableSlots} lugares disponibles de {course.cupoMaximo}</span>
@@ -676,7 +675,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                       type="button"
                       onClick={() => setDetailCourse(course)}
                       className="btn btn-secondary btn-sm"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minHeight: '38px', padding: '0.45rem 0.85rem' }}
                     >
                       <Eye size={14} aria-hidden="true" />
                       <span>Ver detalles</span>
@@ -691,6 +690,8 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '0.35rem',
+                        minHeight: '38px',
+                        padding: '0.45rem 0.9rem',
                         opacity: isFull || !course.activa || userStatus.blocked ? 0.55 : 1,
                         cursor: isFull || !course.activa || userStatus.blocked ? 'not-allowed' : 'pointer'
                       }}

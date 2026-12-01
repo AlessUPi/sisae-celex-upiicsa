@@ -163,13 +163,7 @@ export const StudentNotificationsView: React.FC<StudentNotificationsViewProps> =
       </div>
 
       {/* Indicadores Dinámicos (Total, Sin leer, Requieren atención) */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-          gap: '0.85rem'
-        }}
-      >
+      <div className="student-compact-stats-grid">
         <div
           style={{
             backgroundColor: 'var(--bg-alt)',
@@ -513,16 +507,7 @@ export const StudentNotificationsView: React.FC<StudentNotificationsViewProps> =
 
                 {/* Detalle Expandible de la Notificación */}
                 {isExpanded && (
-                  <div
-                    style={{
-                      padding: '0.9rem 1.1rem 1.1rem 3.9rem',
-                      borderTop: '1px solid var(--border-color)',
-                      backgroundColor: 'var(--bg-alt)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.85rem'
-                    }}
-                  >
+                  <div className="notification-detail-body">
                     <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-main)', lineHeight: 1.55 }}>
                       {item.detail}
                     </p>
