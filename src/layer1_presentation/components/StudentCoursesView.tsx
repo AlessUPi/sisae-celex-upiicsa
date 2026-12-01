@@ -24,6 +24,7 @@ import {
   type ClassifiedStudentCourse,
   type StudentCourseCategory
 } from '../../layer2_business/enrollmentService';
+import { scheduleService } from '../../layer2_business/scheduleService';
 import { dbRepository } from '../../layer3_data/dbRepository';
 import {
   formatDateOnlyMexicoCity,
@@ -614,23 +615,20 @@ export const StudentCoursesView: React.FC<StudentCoursesViewProps> = ({
             const badge = getCategoryBadge(category, enrollment.estado);
             const BadgeIcon = badge.icon;
 
-            const nivelTexto = course?.subnivel
-              ? `${enrollment.nivel} (${course.subnivel})`
-              : enrollment.nivel || 'No disponible';
+            const resolved = scheduleService.resolveAcademicAssignment(enrollment, course);
+            const nivelTexto = resolved.subnivel
+              ? `${resolved.nivel} (${resolved.subnivel})`
+              : resolved.nivel;
 
-            const grupoAsignado = enrollment.grupo || 'Pendiente de asignación';
-            const docenteAsignado = enrollment.profesorNombre || course?.profesorNombre || 'Pendiente de asignación';
-            const modalidadTexto = course?.modalidad || 'No disponible';
-            const diasTexto = course?.dias && course.dias.length > 0 ? course.dias.join(', ') : 'No disponible';
-            const horarioTexto =
-              enrollment.horarioTexto ||
-              (course?.horaInicio && course?.horaFin
-                ? `${course.horaInicio} - ${course.horaFin}`
-                : 'Pendiente de asignación');
-            const aulaTexto = enrollment.salon || course?.salonOEspacio || 'Pendiente de asignación';
-            const periodoTexto = course?.semestrePeriodo || 'No disponible';
-            const inicioTexto = course?.fechaInicio ? formatDateOnlyMexicoCity(course.fechaInicio) : 'No disponible';
-            const finTexto = course?.fechaFin ? formatDateOnlyMexicoCity(course.fechaFin) : 'No disponible';
+            const grupoAsignado = resolved.grupo;
+            const docenteAsignado = resolved.docente;
+            const modalidadTexto = resolved.modalidad;
+            const diasTexto = resolved.daysDisplay;
+            const horarioTexto = resolved.scheduleDisplay;
+            const aulaTexto = resolved.aula;
+            const periodoTexto = resolved.periodo;
+            const inicioTexto = resolved.fechaInicio ? formatDateOnlyMexicoCity(resolved.fechaInicio) : 'No disponible';
+            const finTexto = resolved.fechaFin ? formatDateOnlyMexicoCity(resolved.fechaFin) : 'No disponible';
 
             return (
               <article key={enrollment.id} className="requests-card">
@@ -995,23 +993,28 @@ export const StudentCoursesView: React.FC<StudentCoursesViewProps> = ({
                         'Pendiente de asignación'}
                     </dd>
                   </div>
-                  <div>
-                    <dt style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Días de clase</dt>
-                    <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
-                      {selectedDetail.course?.dias && selectedDetail.course.dias.length > 0
-                        ? selectedDetail.course.dias.join(', ')
-                        : 'No disponible'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Horario</dt>
-                    <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
-                      {selectedDetail.enrollment.horarioTexto ||
-                        (selectedDetail.course?.horaInicio && selectedDetail.course?.horaFin
-                          ? `${selectedDetail.course.horaInicio} - ${selectedDetail.course.horaFin}`
-                          : 'Pendiente de asignación')}
-                    </dd>
-                  </div>
+                  {(() => {
+                    const resolvedDetail = scheduleService.resolveAcademicAssignment(
+                      selectedDetail.enrollment,
+                      selectedDetail.course
+                    );
+                    return (
+                      <>
+                        <div>
+                          <dt style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Días de clase</dt>
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                            {resolvedDetail.daysDisplay}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Horario</dt>
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                            {resolvedDetail.scheduleDisplay}
+                          </dd>
+                        </div>
+                      </>
+                    );
+                  })()}
                   <div>
                     <dt style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Periodo de impartición</dt>
                     <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>

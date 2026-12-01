@@ -22,6 +22,13 @@ import {
 import confetti from 'canvas-confetti';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { authService } from '../../layer2_business/authService';
+import {
+  buildLocalDocumentMetadata,
+  computeDocumentFingerprint,
+  formatFileSize,
+  validateSelectedDocument,
+  type SelectedDocument
+} from '../../utils/documentUpload';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 import type { 
@@ -31,67 +38,6 @@ import type {
   CareerUPIICSA, 
   PreRegistrationRequest 
 } from '../../types';
-
-interface SelectedDocument {
-  file: File;
-  name: string;
-  size: number;
-  mimeType: string;
-  typeLabel: 'PDF' | 'JPG' | 'JPEG' | 'PNG';
-  objectUrl: string;
-}
-
-const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024; // 5 MB
-
-const formatFileSize = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-};
-
-const validateSelectedFile = (
-  file: File
-): { valid: true; typeLabel: 'PDF' | 'JPG' | 'JPEG' | 'PNG'; mimeType: string } | { valid: false; error: string } => {
-  if (!file || file.size <= 0) {
-    return { valid: false, error: 'El archivo seleccionado está vacío o no se puede leer.' };
-  }
-
-  if (file.size > MAX_DOCUMENT_BYTES) {
-    return {
-      valid: false,
-      error: `El archivo "${file.name}" supera el tamaño máximo permitido de 5 MB (${formatFileSize(file.size)}).`
-    };
-  }
-
-  const ext = (file.name.split('.').pop() || '').toLowerCase();
-  const mime = (file.type || '').toLowerCase();
-
-  const isPdf = mime === 'application/pdf' || (ext === 'pdf' && (!mime || mime === 'application/octet-stream'));
-  const isPng = mime === 'image/png' || (ext === 'png' && (!mime || mime === 'application/octet-stream'));
-  const isJpeg =
-    mime === 'image/jpeg' ||
-    mime === 'image/jpg' ||
-    ((ext === 'jpg' || ext === 'jpeg') && (!mime || mime === 'application/octet-stream'));
-
-  if (!isPdf && !isPng && !isJpeg) {
-    return {
-      valid: false,
-      error: `Formato no permitido para "${file.name}". Solo se aceptan archivos PDF, JPG, JPEG o PNG.`
-    };
-  }
-
-  const typeLabel: 'PDF' | 'JPG' | 'JPEG' | 'PNG' = isPdf
-    ? 'PDF'
-    : isPng
-    ? 'PNG'
-    : ext === 'jpeg'
-    ? 'JPEG'
-    : 'JPG';
-
-  const normalizedMime = isPdf ? 'application/pdf' : isPng ? 'image/png' : 'image/jpeg';
-
-  return { valid: true, typeLabel, mimeType: normalizedMime };
-};
 
 interface PreRegistrationModalProps {
   isOpen: boolean;
@@ -178,6 +124,8 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   const [idDoc, setIdDoc] = useState<SelectedDocument | null>(null);
   const [voucherError, setVoucherError] = useState<string | null>(null);
   const [idError, setIdError] = useState<string | null>(null);
+  const [isProcessingVoucher, setIsProcessingVoucher] = useState(false);
+  const [isProcessingId, setIsProcessingId] = useState(false);
   const [previewModal, setPreviewModal] = useState<{ title: string; doc: SelectedDocument } | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
@@ -185,7 +133,24 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   const idInputRef = useRef<HTMLInputElement>(null);
   const voucherUrlRef = useRef<string | null>(null);
   const idUrlRef = useRef<string | null>(null);
+  const voucherOpRef = useRef(0);
+  const idOpRef = useRef(0);
+  const isMountedRef = useRef(true);
+  const isOpenRef = useRef(isOpen);
   const isSubmittingRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      voucherOpRef.current += 1;
+      idOpRef.current += 1;
+    };
+  }, []);
 
   // Paso 4: Resultado
   const [createdRequest, setCreatedRequest] = useState<PreRegistrationRequest | null>(null);
@@ -199,12 +164,16 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
 
   const resetFormState = useCallback(() => {
     const defaults = getInitialDefaults();
+    voucherOpRef.current += 1;
+    idOpRef.current += 1;
     revokeDocumentUrl(voucherUrlRef);
     revokeDocumentUrl(idUrlRef);
     setStep(1);
     setErrorMessage(null);
     isSubmittingRef.current = false;
     setIsSubmitting(false);
+    setIsProcessingVoucher(false);
+    setIsProcessingId(false);
     setShowCancelConfirm(false);
     setTipoAspirante(defaults.userTipo);
     setBoleta(defaults.userBoleta);
@@ -366,7 +335,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     setStep(3);
   };
 
-  const handleRealFileChange = (type: 'voucher' | 'id', e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleRealFileChange = async (type: 'voucher' | 'id', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     // Resetear input para permitir reseleccionar el mismo archivo tras eliminarlo
     e.target.value = '';
@@ -376,7 +345,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       return;
     }
 
-    const validation = validateSelectedFile(file);
+    const validation = validateSelectedDocument(file);
     if (!validation.valid) {
       if (type === 'voucher') {
         setVoucherError(validation.error);
@@ -386,32 +355,75 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       return;
     }
 
-    const newObjectUrl = URL.createObjectURL(file);
-    const nextDoc: SelectedDocument = {
-      file,
-      name: file.name,
-      size: file.size,
-      mimeType: validation.mimeType,
-      typeLabel: validation.typeLabel,
-      objectUrl: newObjectUrl
-    };
+    const opRef = type === 'voucher' ? voucherOpRef : idOpRef;
+    const currentOp = ++opRef.current;
 
     if (type === 'voucher') {
-      revokeDocumentUrl(voucherUrlRef);
-      voucherUrlRef.current = newObjectUrl;
-      setVoucherDoc(nextDoc);
+      setIsProcessingVoucher(true);
       setVoucherError(null);
     } else {
-      revokeDocumentUrl(idUrlRef);
-      idUrlRef.current = newObjectUrl;
-      setIdDoc(nextDoc);
+      setIsProcessingId(true);
       setIdError(null);
     }
-    setErrorMessage(null);
+
+    try {
+      const fingerprint = await computeDocumentFingerprint(file, validation.typeLabel);
+      if (!isMountedRef.current || !isOpenRef.current || opRef.current !== currentOp) {
+        return;
+      }
+
+      if (!fingerprint.valid) {
+        if (type === 'voucher') {
+          setVoucherError(fingerprint.error);
+        } else {
+          setIdError(fingerprint.error);
+        }
+        return;
+      }
+
+      const newObjectUrl = URL.createObjectURL(file);
+      if (!isMountedRef.current || !isOpenRef.current || opRef.current !== currentOp) {
+        URL.revokeObjectURL(newObjectUrl);
+        return;
+      }
+
+      const nextDoc: SelectedDocument = {
+        file,
+        name: file.name,
+        size: file.size,
+        mimeType: validation.mimeType,
+        typeLabel: validation.typeLabel,
+        objectUrl: newObjectUrl,
+        sha256: fingerprint.sha256
+      };
+
+      if (type === 'voucher') {
+        revokeDocumentUrl(voucherUrlRef);
+        voucherUrlRef.current = newObjectUrl;
+        setVoucherDoc(nextDoc);
+        setVoucherError(null);
+      } else {
+        revokeDocumentUrl(idUrlRef);
+        idUrlRef.current = newObjectUrl;
+        setIdDoc(nextDoc);
+        setIdError(null);
+      }
+      setErrorMessage(null);
+    } finally {
+      if (isMountedRef.current && opRef.current === currentOp) {
+        if (type === 'voucher') {
+          setIsProcessingVoucher(false);
+        } else {
+          setIsProcessingId(false);
+        }
+      }
+    }
   };
 
   const handleRemoveDocument = (type: 'voucher' | 'id') => {
     if (type === 'voucher') {
+      voucherOpRef.current += 1;
+      setIsProcessingVoucher(false);
       revokeDocumentUrl(voucherUrlRef);
       setVoucherDoc(null);
       setVoucherError(null);
@@ -419,6 +431,8 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
         setPreviewModal(null);
       }
     } else {
+      idOpRef.current += 1;
+      setIsProcessingId(false);
       revokeDocumentUrl(idUrlRef);
       setIdDoc(null);
       setIdError(null);
@@ -440,6 +454,11 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   const handleSubmitPreRegistration = () => {
     if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
+
+    if (isProcessingVoucher || isProcessingId) {
+      setErrorMessage('Espera un momento mientras se termina de validar el archivo seleccionado.');
+      return;
+    }
 
     if (!referenciaPago.trim() || referenciaPago.trim().length < 4) {
       setErrorMessage('Captura el número de autorización o referencia impreso en tu ticket de pago.');
@@ -484,8 +503,8 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       carrera: resolvedCarrera,
       cursoId: currentCourse.id,
       numeroReferenciaPago: referenciaPago.trim(),
-      comprobantePagoUrl: `archivo-local://${encodeURIComponent(voucherDoc.name)} (${formatFileSize(voucherDoc.size)})`,
-      identificacionUrl: `archivo-local://${encodeURIComponent(idDoc.name)} (${formatFileSize(idDoc.size)})`
+      comprobantePagoUrl: buildLocalDocumentMetadata(voucherDoc),
+      identificacionUrl: buildLocalDocumentMetadata(idDoc)
     });
 
     isSubmittingRef.current = false;

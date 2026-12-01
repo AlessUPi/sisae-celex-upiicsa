@@ -134,6 +134,8 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
   const [idDoc, setIdDoc] = useState<SelectedDocument | null>(null);
   const [voucherError, setVoucherError] = useState<string | null>(null);
   const [idError, setIdError] = useState<string | null>(null);
+  const [isProcessingVoucher, setIsProcessingVoucher] = useState(false);
+  const [isProcessingId, setIsProcessingId] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmStep, setConfirmStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -144,6 +146,29 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
 
   const voucherUrlRef = useRef<string | null>(null);
   const idUrlRef = useRef<string | null>(null);
+  const voucherOpRef = useRef(0);
+  const idOpRef = useRef(0);
+  const isMountedRef = useRef(true);
+  const activeEditingIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activeEditingIdRef.current = editingRequest?.id ?? null;
+  }, [editingRequest]);
+
+  useEffect(() => {
+    if (!session.isAuthenticated) {
+      voucherOpRef.current += 1;
+      idOpRef.current += 1;
+      revokeUrl(voucherUrlRef);
+      revokeUrl(idUrlRef);
+      setIsProcessingVoucher(false);
+      setIsProcessingId(false);
+      setVoucherDoc(null);
+      setIdDoc(null);
+      setEditingRequest(null);
+      setDetailRequest(null);
+    }
+  }, [session.isAuthenticated]);
 
   const revokeUrl = (ref: React.MutableRefObject<string | null>) => {
     if (ref.current) {
@@ -153,10 +178,14 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     const unsub = dbRepository.subscribe(() => {
       setRepoVersion((v) => v + 1);
     });
     return () => {
+      isMountedRef.current = false;
+      voucherOpRef.current += 1;
+      idOpRef.current += 1;
       unsub();
       revokeUrl(voucherUrlRef);
       revokeUrl(idUrlRef);
@@ -316,8 +345,12 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
 
   const closeCorrectionModal = () => {
     if (isSubmitting) return;
+    voucherOpRef.current += 1;
+    idOpRef.current += 1;
     revokeUrl(voucherUrlRef);
     revokeUrl(idUrlRef);
+    setIsProcessingVoucher(false);
+    setIsProcessingId(false);
     setVoucherDoc(null);
     setIdDoc(null);
     setVoucherError(null);
@@ -330,7 +363,7 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
   const handleFileSelection = async (target: 'voucher' | 'id', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) {
+    if (!file || !editingRequest) {
       return;
     }
 
@@ -344,48 +377,91 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
       return;
     }
 
-    const fingerprint = await computeDocumentFingerprint(file, validation.typeLabel);
-    if (!fingerprint.valid) {
-      if (target === 'voucher') {
-        setVoucherError(fingerprint.error);
-      } else {
-        setIdError(fingerprint.error);
-      }
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    const selected: SelectedDocument = {
-      file,
-      name: file.name,
-      size: file.size,
-      mimeType: validation.mimeType,
-      typeLabel: validation.typeLabel,
-      objectUrl,
-      sha256: fingerprint.sha256
-    };
+    const opRef = target === 'voucher' ? voucherOpRef : idOpRef;
+    const currentOp = ++opRef.current;
+    const targetRequestId = editingRequest.id;
 
     if (target === 'voucher') {
-      revokeUrl(voucherUrlRef);
-      voucherUrlRef.current = objectUrl;
-      setVoucherDoc(selected);
+      setIsProcessingVoucher(true);
       setVoucherError(null);
     } else {
-      revokeUrl(idUrlRef);
-      idUrlRef.current = objectUrl;
-      setIdDoc(selected);
+      setIsProcessingId(true);
       setIdError(null);
     }
-    setFormError(null);
-    setConfirmStep(false);
+
+    try {
+      const fingerprint = await computeDocumentFingerprint(file, validation.typeLabel);
+      if (
+        !isMountedRef.current ||
+        activeEditingIdRef.current !== targetRequestId ||
+        opRef.current !== currentOp
+      ) {
+        return;
+      }
+
+      if (!fingerprint.valid) {
+        if (target === 'voucher') {
+          setVoucherError(fingerprint.error);
+        } else {
+          setIdError(fingerprint.error);
+        }
+        return;
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      if (
+        !isMountedRef.current ||
+        activeEditingIdRef.current !== targetRequestId ||
+        opRef.current !== currentOp
+      ) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+
+      const selected: SelectedDocument = {
+        file,
+        name: file.name,
+        size: file.size,
+        mimeType: validation.mimeType,
+        typeLabel: validation.typeLabel,
+        objectUrl,
+        sha256: fingerprint.sha256
+      };
+
+      if (target === 'voucher') {
+        revokeUrl(voucherUrlRef);
+        voucherUrlRef.current = objectUrl;
+        setVoucherDoc(selected);
+        setVoucherError(null);
+      } else {
+        revokeUrl(idUrlRef);
+        idUrlRef.current = objectUrl;
+        setIdDoc(selected);
+        setIdError(null);
+      }
+      setFormError(null);
+      setConfirmStep(false);
+    } finally {
+      if (isMountedRef.current && opRef.current === currentOp) {
+        if (target === 'voucher') {
+          setIsProcessingVoucher(false);
+        } else {
+          setIsProcessingId(false);
+        }
+      }
+    }
   };
 
   const handleRemoveSelection = (target: 'voucher' | 'id') => {
     if (target === 'voucher') {
+      voucherOpRef.current += 1;
+      setIsProcessingVoucher(false);
       revokeUrl(voucherUrlRef);
       setVoucherDoc(null);
       setVoucherError(null);
     } else {
+      idOpRef.current += 1;
+      setIsProcessingId(false);
       revokeUrl(idUrlRef);
       setIdDoc(null);
       setIdError(null);
@@ -396,6 +472,11 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
   const handlePrepareResubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingRequest || isSubmitting) return;
+
+    if (isProcessingVoucher || isProcessingId) {
+      setFormError('Espera un momento mientras se termina de validar el archivo seleccionado.');
+      return;
+    }
 
     const trimmedRef = referenceInput.trim();
     const originalRef = (editingRequest.numeroReferenciaPago || '').trim();

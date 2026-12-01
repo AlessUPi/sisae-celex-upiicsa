@@ -145,11 +145,76 @@ export interface CourseTemporalProgress {
   todayKey: string | null;
 }
 
+const MEXICO_CITY_OFFSET_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: MEXICO_CITY_TIMEZONE,
+  timeZoneName: 'shortOffset',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false
+});
+
+/**
+ * Convierte una clave YYYY-MM-DD y hora local de America/Mexico_City a instante UTC,
+ * resolviendo el desplazamiento real de la zona horaria sin depender de un offset fijo.
+ */
+export function getMexicoCityInstant(
+  dateKey: string,
+  hour: number,
+  minute: number,
+  second = 0
+): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) return null;
+  const [, y, m, d] = match;
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
+  const ss = String(second).padStart(2, '0');
+
+  // Estimación inicial en UTC y ajuste con el offset real reportado por Intl para esa fecha
+  const approxUtc = new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}Z`);
+  if (Number.isNaN(approxUtc.getTime())) return null;
+
+  const parts = MEXICO_CITY_OFFSET_FORMATTER.formatToParts(approxUtc);
+  const tzPart = parts.find((p) => p.type === 'timeZoneName')?.value || 'GMT-6';
+  const offsetMatch = /GMT([+-]\d{1,2})(?::(\d{2}))?/.exec(tzPart);
+  const offsetHours = offsetMatch ? Number(offsetMatch[1]) : -6;
+  const offsetMinutes = offsetMatch && offsetMatch[2] ? Number(offsetMatch[2]) : 0;
+  const sign = offsetHours < 0 ? -1 : 1;
+  const totalOffsetMs = (offsetHours * 60 + sign * offsetMinutes) * 60 * 1000;
+
+  return approxUtc.getTime() - totalOffsetMs;
+}
+
+/**
+ * Obtiene la hora y minutos actuales en America/Mexico_City.
+ */
+export function getMexicoCityTimeInfo(referenceDate: Date = new Date()): {
+  dateKey: string;
+  minutesSinceMidnight: number;
+} {
+  const parts = dateTimeFormatter.formatToParts(referenceDate);
+  const day = parts.find((p) => p.type === 'day')?.value || '01';
+  const month = parts.find((p) => p.type === 'month')?.value || '01';
+  const year = parts.find((p) => p.type === 'year')?.value || '2026';
+  const hourRaw = Number(parts.find((p) => p.type === 'hour')?.value || '0');
+  const hour = hourRaw === 24 ? 0 : hourRaw;
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value || '0');
+
+  return {
+    dateKey: `${year}-${month}-${day}`,
+    minutesSinceMidnight: hour * 60 + minute
+  };
+}
+
 /**
  * Calcula el avance temporal del curso (0 a 100%) utilizando fechas reales en America/Mexico_City.
- * - Antes de fechaInicio: 0%
- * - Durante el periodo: proporción de tiempo transcurrido
- * - Después de fechaFin: 100%
+ * - Antes de fechaInicio: 0% (UPCOMING)
+ * - Durante el periodo (incluido todo el último día hasta las 23:59:59): avance proporcional (0 a 99%)
+ * - Después de finalizar el último día: 100% (FINISHED)
  * - Sin fechas válidas o intervalo negativo: available = false, percentage = null
  */
 export function calculateCourseTemporalProgress(
@@ -183,23 +248,11 @@ export function calculateCourseTemporalProgress(
     };
   }
 
-  if (todayKey >= endKey) {
-    return {
-      available: true,
-      percentage: 100,
-      phase: 'FINISHED',
-      startKey,
-      endKey,
-      todayKey
-    };
-  }
-
-  const startMs = new Date(`${startKey}T00:00:00-06:00`).getTime();
-  const endMs = new Date(`${endKey}T23:59:59-06:00`).getTime();
+  const startMs = getMexicoCityInstant(startKey, 0, 0, 0);
+  const endMs = getMexicoCityInstant(endKey, 23, 59, 59);
   const nowMs = referenceDate.getTime();
-  const totalSpan = endMs - startMs;
 
-  if (!Number.isFinite(totalSpan) || totalSpan <= 0) {
+  if (startMs === null || endMs === null || endMs <= startMs) {
     return {
       available: false,
       percentage: null,
@@ -210,8 +263,21 @@ export function calculateCourseTemporalProgress(
     };
   }
 
+  if (todayKey > endKey || nowMs >= endMs) {
+    return {
+      available: true,
+      percentage: 100,
+      phase: 'FINISHED',
+      startKey,
+      endKey,
+      todayKey
+    };
+  }
+
+  const totalSpan = endMs - startMs;
   const rawRatio = ((nowMs - startMs) / totalSpan) * 100;
-  const clamped = Math.min(100, Math.max(0, Math.round(rawRatio)));
+  // Evitar mostrar 100% por redondeo mientras el último día sigue en curso
+  const clamped = Math.min(99, Math.max(0, Math.round(rawRatio)));
 
   return {
     available: true,

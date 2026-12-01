@@ -841,6 +841,21 @@ class EnrollmentService {
   ): boolean {
     const cleanUserId = (authUserId || '').trim().toLowerCase();
     const cleanEnrollAlumnoId = (enrollment.alumnoId || '').trim().toLowerCase();
+
+    const isSeedInternalId = (val: string) => /^alu-[a-z0-9_-]+$/i.test(val);
+    const isUuid = (val: string) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+
+    // Si ambos identificadores internos pertenecen al mismo espacio de identificación,
+    // su comparación es autoritativa y una discrepancia no puede anularse por boleta/RFC/CURP.
+    const sameInternalSpace =
+      (isSeedInternalId(cleanUserId) && isSeedInternalId(cleanEnrollAlumnoId)) ||
+      (isUuid(cleanUserId) && isUuid(cleanEnrollAlumnoId));
+
+    if (sameInternalSpace) {
+      return cleanUserId === cleanEnrollAlumnoId;
+    }
+
     if (cleanUserId && cleanEnrollAlumnoId && cleanUserId === cleanEnrollAlumnoId) {
       return true;
     }
@@ -848,8 +863,7 @@ class EnrollmentService {
     const candidateFields = [
       enrollment.alumnoBoleta,
       enrollment.alumnoRfc,
-      enrollment.alumnoCurp,
-      enrollment.alumnoId
+      enrollment.alumnoCurp
     ];
 
     return candidateFields.some((val) => {
