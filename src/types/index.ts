@@ -178,6 +178,7 @@ export interface PreRegistrationRequest {
 export interface EvaluationRecord {
   schemaId?: string;             // Ej: "CELEX_EVAL_2026_V1"
   schemaVersion?: string;        // Ej: "1.0.0"
+  scaleMax?: number;             // Escala explícita verificable (ej. 100)
   primerOrdinario?: number;      // 0 - 100 (Evaluación de medio curso MT)
   segundoOrdinario?: number;     // 0 - 100 (Evaluación de fin de curso FN)
   tareasActividades?: number;    // 0 - 100 (Evaluación Continua / Tareas / Asistencia)

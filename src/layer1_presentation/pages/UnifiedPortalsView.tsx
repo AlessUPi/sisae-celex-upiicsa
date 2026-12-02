@@ -41,6 +41,7 @@ import { StudentPaymentTrackingView } from '../components/StudentPaymentTracking
 import { StudentCoursesView } from '../components/StudentCoursesView';
 import { StudentScheduleView } from '../components/StudentScheduleView';
 import { StudentGradesView } from '../components/StudentGradesView';
+import { StudentAcademicHistoryView } from '../components/StudentAcademicHistoryView';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -849,6 +850,19 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   session={session}
                   focusedRequestId={focusedTrackingRequestId}
                   onConsumeFocusedRequest={() => setFocusedTrackingRequestId(null)}
+                  onNavigateStudentTab={(tab) => {
+                    setActiveMenuAlumno(tab);
+                    onSubTabChange?.('ALUMNO', tab);
+                  }}
+                />
+              )}
+
+              {/* ========================================================================= */}
+              {/* VISTA: HISTORIAL ACADÉMICO (PORTAL DEL ALUMNO)                            */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'historial' && (
+                <StudentAcademicHistoryView
+                  session={session}
                   onNavigateStudentTab={(tab) => {
                     setActiveMenuAlumno(tab);
                     onSubTabChange?.('ALUMNO', tab);

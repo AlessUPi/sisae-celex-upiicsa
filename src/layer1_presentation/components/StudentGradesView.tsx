@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   CELEX_DEFAULT_EVALUATION_SCHEMA,
+  formatExactScore,
   gradeService,
   type EvaluationConceptualStatus,
   type StudentGradeItem
@@ -37,12 +38,7 @@ interface StudentGradesViewProps {
 
 type SortOrder = 'NEWEST' | 'OLDEST';
 
-const formatScore = (score: number | null | undefined): string => {
-  if (score === null || score === undefined || !Number.isFinite(score)) {
-    return 'Pendiente';
-  }
-  return Number.isInteger(score) ? `${score}` : `${Number(score.toFixed(2))}`;
-};
+const formatScore = (score: number | null | undefined): string => formatExactScore(score);
 
 const getGradeStatusBadge = (status: EvaluationConceptualStatus) => {
   switch (status) {
