@@ -121,6 +121,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccessFolio, setFormSuccessFolio] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [preservedDraftNotice, setPreservedDraftNotice] = useState(false);
 
   // Filtros en Mis reportes
   const [reportSearch, setReportSearch] = useState('');
@@ -197,11 +198,25 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
     );
   }
 
+  const hasUnsentSupportDraft =
+    formCategory !== '' ||
+    formSubject.trim() !== '' ||
+    formDescription.trim() !== '' ||
+    formRelatedRequestId !== '' ||
+    formRelatedEnrollmentId !== '';
+
   const handleFaqSearchChange = (value: string) => {
     setFaqQuery(value);
     if (activeSection !== 'faq') {
+      if (activeSection === 'solicitar' && hasUnsentSupportDraft) {
+        setPreservedDraftNotice(true);
+      }
       setActiveSection('faq');
     }
+  };
+
+  const handleClearFaqInput = () => {
+    setFaqQuery('');
   };
 
   const handleToggleFaq = (id: string) => {
@@ -211,6 +226,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
   const handleResetFaqSearch = () => {
     setFaqQuery('');
     setFaqCategory('ALL');
+    setExpandedFaqIds({});
   };
 
   const handleSubmitTicket = (e: React.FormEvent) => {
@@ -368,6 +384,16 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
               aria-label="Buscar una pregunta frecuente"
               className="support-faq-search-input"
             />
+            {faqQuery.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearFaqInput}
+                aria-label="Limpiar búsqueda de preguntas frecuentes"
+                className="support-faq-clear-btn"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -434,6 +460,37 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
       {/* SECCIÓN 1: PREGUNTAS FRECUENTES */}
       {activeSection === 'faq' && (
         <div className="portal-section-card">
+          {preservedDraftNotice && hasUnsentSupportDraft && (
+            <div
+              role="status"
+              style={{
+                marginBottom: '0.9rem',
+                padding: '0.75rem 0.9rem',
+                borderRadius: '8px',
+                border: '1px solid var(--border-color)',
+                backgroundColor: 'var(--bg-alt)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.6rem',
+                fontSize: '0.82rem',
+                color: 'var(--text-main)'
+              }}
+            >
+              <span>Conservamos los datos que escribiste en tu solicitud de soporte sin enviar.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreservedDraftNotice(false);
+                  setActiveSection('solicitar');
+                }}
+                className="btn btn-secondary btn-sm"
+              >
+                <span>Volver a Solicitar soporte</span>
+              </button>
+            </div>
+          )}
           <div
             style={{
               display: 'flex',
@@ -496,23 +553,19 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
                 gap: '0.65rem'
               }}
             >
-              <HelpCircle size={28} aria-hidden="true" style={{ color: 'var(--text-muted)' }} />
+              <Search size={28} aria-hidden="true" style={{ color: 'var(--text-muted)' }} />
               <div>
                 <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                  No se encontraron preguntas frecuentes para tu búsqueda
+                  No se encontraron coincidencias
                 </h4>
                 <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                  Intenta con otras palabras clave, cambia de categoría o levanta un reporte en Solicitar soporte.
+                  Intenta utilizar otras palabras o selecciona una categoría diferente
                 </p>
               </div>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <button type="button" onClick={handleResetFaqSearch} className="btn btn-secondary btn-sm">
                   <RotateCcw size={14} aria-hidden="true" />
                   <span>Restablecer búsqueda</span>
-                </button>
-                <button type="button" onClick={() => setActiveSection('solicitar')} className="btn btn-primary btn-sm">
-                  <Headphones size={14} aria-hidden="true" />
-                  <span>Solicitar soporte</span>
                 </button>
               </div>
             </div>

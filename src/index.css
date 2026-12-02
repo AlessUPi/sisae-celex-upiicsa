@@ -1472,13 +1472,37 @@ h3 {
    ============================================================================ */
 .support-faq-search-input {
   width: 100%;
-  padding: 0.72rem 0.95rem 0.72rem 2.45rem;
+  padding: 0.72rem 2.5rem 0.72rem 2.45rem;
   border-radius: 8px;
   border: 1.5px solid rgba(255, 255, 255, 0.48);
   background-color: rgba(0, 0, 0, 0.24);
   color: #ffffff;
   font-size: 0.92rem;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.support-faq-clear-btn {
+  position: absolute;
+  right: 0.55rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.support-faq-clear-btn:hover,
+.support-faq-clear-btn:focus-visible {
+  background-color: rgba(255, 255, 255, 0.3);
+  outline: 2px solid #ffffff;
 }
 
 .support-faq-search-input::placeholder {
