@@ -42,6 +42,7 @@ import { StudentCoursesView } from '../components/StudentCoursesView';
 import { StudentScheduleView } from '../components/StudentScheduleView';
 import { StudentGradesView } from '../components/StudentGradesView';
 import { StudentAcademicHistoryView } from '../components/StudentAcademicHistoryView';
+import { StudentSupportView } from '../components/StudentSupportView';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -817,7 +818,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                            activeMenuAlumno === 'comprobantes' ? 'Comprobantes' :
                            activeMenuAlumno === 'notificaciones' ? 'Notificaciones' :
                            activeMenuAlumno === 'historial' ? 'Historial académico' :
-                           activeMenuAlumno === 'ayuda' ? 'Ayuda' : activeMenuAlumno)
+                           activeMenuAlumno === 'ayuda' ? 'Ayuda y soporte' : activeMenuAlumno)
                         : (selectedRole === 'DOCENTE' ? activeMenuDocente : selectedRole === 'ADMINISTRATIVO' ? activeMenuAdmin : activeMenuCoord)
                       )}
                 </span>
@@ -865,6 +866,19 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                   session={session}
                   onNavigateStudentTab={(tab) => {
                     setActiveMenuAlumno(tab);
+                    onSubTabChange?.('ALUMNO', tab);
+                  }}
+                />
+              )}
+
+              {/* ========================================================================= */}
+              {/* VISTA: AYUDA Y SOPORTE (PORTAL DEL ALUMNO)                                */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'ayuda' && (
+                <StudentSupportView
+                  session={session}
+                  onNavigateStudentTab={(tab) => {
+                    setActiveMenuAlumno(tab as typeof activeMenuAlumno);
                     onSubTabChange?.('ALUMNO', tab);
                   }}
                 />

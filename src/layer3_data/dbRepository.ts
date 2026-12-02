@@ -11,7 +11,8 @@ import type {
   Announcement, 
   PreRegistrationRequest, 
   AuditSecurityLog,
-  EvaluationRecord 
+  EvaluationRecord,
+  SupportTicket
 } from '../types';
 
 import { 
@@ -33,6 +34,7 @@ const STORAGE_KEYS = {
   ENROLLMENTS: 'sisae_celex_inscripciones_v3',
   ANNOUNCEMENTS: 'sisae_celex_anuncios_v3',
   AUDIT_LOGS: 'sisae_celex_auditoria_v3',
+  SUPPORT_TICKETS: 'sisae_celex_soporte_v1',
   INITIALIZED: 'sisae_celex_initialized_v3'
 };
 
@@ -619,6 +621,53 @@ class DataRepository {
     });
 
     return newLog;
+  }
+
+  // -------------------------------------------------------------------------
+  // SOLICITUDES DE SOPORTE TÉCNICO Y ACADÉMICO (PERSISTENCIA LOCAL)
+  // -------------------------------------------------------------------------
+  public getSupportTickets(): SupportTicket[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.SUPPORT_TICKETS);
+      return data ? JSON.parse(data) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  public getSupportTicketById(id: string): SupportTicket | undefined {
+    return this.getSupportTickets().find((t) => t.id === id);
+  }
+
+  public getSupportTicketByFolio(folio: string): SupportTicket | undefined {
+    const clean = folio.trim().toLowerCase();
+    return this.getSupportTickets().find((t) => t.folio.trim().toLowerCase() === clean);
+  }
+
+  public createSupportTicket(ticket: SupportTicket): SupportTicket {
+    const tickets = this.getSupportTickets();
+    if (tickets.some((t) => t.id === ticket.id)) {
+      throw new Error(`El identificador de soporte "${ticket.id}" ya existe.`);
+    }
+    if (tickets.some((t) => t.folio.trim().toLowerCase() === ticket.folio.trim().toLowerCase())) {
+      throw new Error(`El folio de soporte "${ticket.folio}" ya existe.`);
+    }
+    const next = [ticket, ...tickets];
+    localStorage.setItem(STORAGE_KEYS.SUPPORT_TICKETS, JSON.stringify(next));
+    this.notifyListeners();
+    return ticket;
+  }
+
+  public updateSupportTicket(ticket: SupportTicket): SupportTicket {
+    const tickets = this.getSupportTickets();
+    const index = tickets.findIndex((t) => t.id === ticket.id);
+    if (index === -1) {
+      throw new Error(`No existe el reporte de soporte con ID "${ticket.id}".`);
+    }
+    tickets[index] = ticket;
+    localStorage.setItem(STORAGE_KEYS.SUPPORT_TICKETS, JSON.stringify(tickets));
+    this.notifyListeners();
+    return ticket;
   }
 }
 

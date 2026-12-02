@@ -691,6 +691,9 @@ export const StudentAcademicHistoryView: React.FC<StudentAcademicHistoryViewProp
                         {(fechaInicio || fechaFin) && (
                           <> · {fechaInicio ? formatDateOnlyMexicoCity(fechaInicio) : 'No disponible'} — {fechaFin ? formatDateOnlyMexicoCity(fechaFin) : 'No disponible'}</>
                         )}
+                        {rec.usesCatalogReference && (
+                          <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}> · (Referencia del catálogo actual)</span>
+                        )}
                       </p>
                     </div>
 

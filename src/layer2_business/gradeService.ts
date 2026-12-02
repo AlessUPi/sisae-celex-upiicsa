@@ -150,9 +150,11 @@ export const EVALUATION_SCHEMAS_BY_KEY: Record<string, EvaluationSchemaConfig> =
 };
 
 /**
- * Secuencias académicas configurables por idioma (11.6).
- * Si un idioma no tiene secuencia verificable, no se asume un nivel siguiente.
+ * Secuencias académicas configurables por idioma y plan (14.4).
+ * Si un idioma o plan no tiene secuencia verificable, no se asume un nivel siguiente.
  */
+export const DEFAULT_ACADEMIC_PLAN_ID = 'CELEX_GENERAL_2026';
+
 export const ACADEMIC_LEVEL_SEQUENCES: Partial<Record<LanguageCategory, string[]>> = {
   Inglés: [
     'BAS-01', 'BAS-02', 'BAS-03', 'BAS-04', 'BAS-05',
@@ -171,6 +173,10 @@ export const ACADEMIC_LEVEL_SEQUENCES: Partial<Record<LanguageCategory, string[]
     'BAS-01', 'BAS-02', 'BAS-03', 'BAS-04', 'BAS-05',
     'INT-01', 'INT-02', 'INT-03', 'INT-04', 'INT-05'
   ]
+};
+
+export const ACADEMIC_PLAN_SEQUENCES: Record<string, Partial<Record<LanguageCategory, string[]>>> = {
+  [DEFAULT_ACADEMIC_PLAN_ID]: ACADEMIC_LEVEL_SEQUENCES
 };
 
 export type EvaluationConceptualStatus =
@@ -252,6 +258,23 @@ export function validateEvaluationSchema(
 ): { valid: true } | { valid: false; error: string } {
   if (!schema || !schema.id || !schema.version) {
     return { valid: false, error: 'El esquema de evaluación carece de identificador o versión.' };
+  }
+
+  // 14.2 Validar individualmente cada ponderación (finita, >= 0 y <= 1, sin negativos ni > 100%)
+  if (
+    typeof schema.mtWeight !== 'number' ||
+    !Number.isFinite(schema.mtWeight) ||
+    schema.mtWeight < 0 ||
+    schema.mtWeight > 1 ||
+    typeof schema.fnWeight !== 'number' ||
+    !Number.isFinite(schema.fnWeight) ||
+    schema.fnWeight < 0 ||
+    schema.fnWeight > 1
+  ) {
+    return {
+      valid: false,
+      error: `Las ponderaciones individuales del esquema ${schema.id} deben encontrarse entre 0% y 100%.`
+    };
   }
 
   const weightSum = schema.mtWeight + schema.fnWeight;
@@ -545,14 +568,22 @@ export function calculateFinalGrade(
 }
 
 /**
- * Formatea una calificación conservando precisión suficiente para que < 80 nunca se muestre como 80 (11.5).
+ * Formatea una calificación conservando precisión suficiente para que < umbral nunca se muestre >= umbral (14.3).
  */
-export function formatExactScore(score: number | null | undefined): string {
+export function formatExactScore(
+  score: number | null | undefined,
+  passingScore: number = CELEX_DEFAULT_EVALUATION_SCHEMA.passingScore
+): string {
   if (score === null || score === undefined || !Number.isFinite(score)) {
     return 'Pendiente';
   }
-  const fixed = Number(score.toFixed(4));
-  return `${fixed}`;
+  const rounded6 = Number(score.toFixed(6));
+  if (score < passingScore && rounded6 >= passingScore) {
+    // Truncar sin redondear hacia arriba si está justo debajo del umbral (ej. 79.9999999)
+    const truncated = Math.floor(score * 1e6) / 1e6;
+    return truncated < passingScore ? `${truncated}` : `${score}`;
+  }
+  return `${rounded6}`;
 }
 
 class GradeService {
@@ -626,13 +657,14 @@ class GradeService {
   }
 
   /**
-   * Resuelve el nivel siguiente usando las secuencias académicas configurables por idioma (11.6).
+   * Resuelve el nivel siguiente usando las secuencias académicas configurables por idioma y plan (14.4).
    */
   public resolveNextLevel(
     idioma: LanguageCategory | undefined,
     currentSublevel: string | undefined,
     accredited: boolean | null,
-    allActivities: CelexCourse[]
+    allActivities: CelexCourse[],
+    planEstudios?: string
   ): string {
     if (accredited === false) {
       return 'No cumple el requisito de calificación mínima (80) para avanzar de nivel.';
@@ -641,19 +673,29 @@ class GradeService {
       return 'Nivel siguiente no disponible';
     }
 
-    const sequence = ACADEMIC_LEVEL_SEQUENCES[idioma];
+    const planKey = planEstudios?.trim() || DEFAULT_ACADEMIC_PLAN_ID;
+    const planSequences = ACADEMIC_PLAN_SEQUENCES[planKey];
+    if (!planSequences) {
+      return 'Nivel siguiente no disponible';
+    }
+
+    const sequence = planSequences[idioma];
     if (!sequence || sequence.length === 0) {
       return 'Nivel siguiente no disponible';
     }
 
-    const currentIdx = sequence.indexOf(currentSublevel);
+    const normalizedCurrent = currentSublevel.trim().toUpperCase();
+    const currentIdx = sequence.findIndex((s) => s.toUpperCase() === normalizedCurrent);
     if (currentIdx === -1 || currentIdx === sequence.length - 1) {
       return 'Nivel siguiente no disponible';
     }
 
     const nextSublevel = sequence[currentIdx + 1];
     const catalogCourse = allActivities.find(
-      (c) => c.idioma === idioma && c.subnivel === nextSublevel
+      (c) =>
+        c.idioma === idioma &&
+        c.subnivel === nextSublevel &&
+        (!planEstudios || !c.planEstudios || c.planEstudios === planEstudios)
     );
 
     return catalogCourse
@@ -740,8 +782,16 @@ class GradeService {
       };
     }
 
-    const isMtPublished = ev.mtPublished !== undefined ? ev.mtPublished : Boolean(ev.publicada);
-    const isFnPublished = ev.fnPublished !== undefined ? ev.fnPublished : Boolean(ev.publicada);
+    // 14.1 Si existe al menos un indicador individual (mtPublished o fnPublished),
+    // no usar `publicada` para habilitar automáticamente el otro departamental.
+    const hasIndividualFlags =
+      ev.mtPublished !== undefined || ev.fnPublished !== undefined;
+    const isMtPublished = hasIndividualFlags
+      ? Boolean(ev.mtPublished)
+      : Boolean(ev.publicada);
+    const isFnPublished = hasIndividualFlags
+      ? Boolean(ev.fnPublished)
+      : Boolean(ev.publicada);
 
     if (!isMtPublished && !isFnPublished) {
       return {
@@ -846,7 +896,8 @@ class GradeService {
         };
       }
 
-      const sublevel = course?.subnivel || enrollment.nivel;
+      const sublevel = enrollment.historicalSnapshot?.subnivel || course?.subnivel || enrollment.nivel;
+      const planEstudios = enrollment.historicalSnapshot?.planEstudios || course?.planEstudios;
       return {
         enrollment,
         course,
@@ -858,10 +909,11 @@ class GradeService {
         finalScore: finalCalc.finalScore,
         accredited: finalCalc.accredited,
         nextLevelText: this.resolveNextLevel(
-          course?.idioma || enrollment.idioma,
+          enrollment.historicalSnapshot?.idioma || course?.idioma || enrollment.idioma,
           sublevel,
           finalCalc.accredited,
-          allActivities
+          allActivities,
+          planEstudios
         )
       };
     }

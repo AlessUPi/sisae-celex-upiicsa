@@ -127,6 +127,7 @@ export interface CelexCourse {
   imagenUrl: string;
   activa: boolean;
   semestrePeriodo: string;       // Ej: "2026-2"
+  planEstudios?: string;         // Plan de estudios opcional (ej. "CELEX_GENERAL_2026")
   fechaInicio?: string;
   fechaFin?: string;
   fechaExamenDiagnostico?: string;
@@ -241,6 +242,72 @@ export interface Enrollment {
   referenciaBancariaValidada: string;
   montoPagado: number;
   qrCodeUrl?: string;
+  historicalSnapshot?: {
+    cursoNombre?: string;
+    idioma?: LanguageCategory;
+    nivel?: string;
+    subnivel?: string;
+    modalidad?: CourseModality;
+    periodo?: string;
+    fechaInicio?: string;
+    fechaFin?: string;
+    planEstudios?: string;
+    grupo?: string;
+    docente?: string;
+  };
+}
+
+export type SupportCategory =
+  | 'PROBLEMAS_ACCESO'
+  | 'INSCRIPCIONES_PRERREGISTRO'
+  | 'PAGOS_DOCUMENTOS'
+  | 'CURSOS_HORARIOS'
+  | 'CALIFICACIONES_HISTORIAL'
+  | 'PROBLEMAS_TECNICOS'
+  | 'OTROS';
+
+export type SupportTicketStatus =
+  | 'REGISTRADA'
+  | 'EN_ATENCION'
+  | 'REQUIERE_INFORMACION'
+  | 'RESUELTA'
+  | 'CERRADA';
+
+export interface SupportMessage {
+  id: string;
+  authorRole: 'ALUMNO' | 'PERSONAL';
+  authorLabel: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface SupportStatusHistoryEntry {
+  id: string;
+  fromStatus: SupportTicketStatus | null;
+  toStatus: SupportTicketStatus;
+  changedAt: string;
+  note?: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  folio: string; // SISAE-SOP-AAAA-XXXXXX
+  studentId: string;
+  studentIdentifier: string;
+  studentName: string;
+  studentEmail: string;
+  category: SupportCategory;
+  subject: string;
+  description: string;
+  relatedRequestId?: string;
+  relatedRequestFolio?: string;
+  relatedEnrollmentId?: string;
+  relatedCourseName?: string;
+  status: SupportTicketStatus;
+  createdAt: string;
+  updatedAt: string;
+  messages: SupportMessage[];
+  statusHistory: SupportStatusHistoryEntry[];
 }
 
 export interface Announcement {

@@ -7,7 +7,8 @@ import { dbRepository } from '../layer3_data/dbRepository';
 import { calculateCourseTemporalProgress } from '../utils/dateFormatter';
 import { enrollmentService } from './enrollmentService';
 import {
-  ACADEMIC_LEVEL_SEQUENCES,
+  ACADEMIC_PLAN_SEQUENCES,
+  DEFAULT_ACADEMIC_PLAN_ID,
   gradeService,
   type StudentGradeItem
 } from './gradeService';
@@ -25,12 +26,15 @@ export interface AcademicHistoryRecord {
   grade: StudentGradeItem;
   historyStatus: AcademicHistoryStatus;
   sublevelKey: string;
+  normalizedLevelKey: string;
   levelDisplay: string;
   period: string;
   fechaInicio?: string;
   fechaFin?: string;
   docente: string;
   modalidad: string;
+  planEstudios?: string;
+  usesCatalogReference: boolean;
 }
 
 export interface AcademicHistoryIndicators {
@@ -52,10 +56,22 @@ export interface LanguageTrajectorySummary {
   records: AcademicHistoryRecord[];
 }
 
+/**
+ * Normaliza claves de nivel para evitar duplicados por mayúsculas, espacios o acentos (15.2)
+ * sin fusionar niveles académicamente distintos.
+ */
+export const normalizeLevelKey = (raw: string): string =>
+  raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+
 class AcademicHistoryService {
   /**
-   * Construye un registro histórico si la inscripción está concluida o cuenta con
-   * una evaluación final válida y publicada (excluyendo CANCELADO).
+   * Construye un registro histórico priorizando datos propios de la inscripción y su instantánea
+   * histórica (15.1), identificando cuando algún dato proviene solo referencialmente del catálogo actual.
    */
   public buildHistoryRecord(
     enrollment: Enrollment,
@@ -67,11 +83,11 @@ class AcademicHistoryService {
       return null;
     }
 
-    const temporal = calculateCourseTemporalProgress(
-      course?.fechaInicio,
-      course?.fechaFin,
-      referenceDate
-    );
+    const snap = enrollment.historicalSnapshot;
+    const fechaInicio = snap?.fechaInicio || course?.fechaInicio;
+    const fechaFin = snap?.fechaFin || course?.fechaFin;
+
+    const temporal = calculateCourseTemporalProgress(fechaInicio, fechaFin, referenceDate);
     const grade = gradeService.resolveEnrollmentGrade(enrollment, course, allActivities);
 
     const hasFinalPublishedResult =
@@ -91,16 +107,26 @@ class AcademicHistoryService {
     } else if (grade.status === 'NO_ACREDITADO') {
       historyStatus = 'NO_ACREDITADO';
     } else {
-      // Aunque haya concluido el periodo, nunca se infiere acreditación sin evaluación final publicada
       historyStatus = 'CONCLUIDO_PENDIENTE';
     }
 
-    const sublevelKey = (course?.subnivel || enrollment.nivel || '').trim();
-    const baseLevel = course?.nivel || enrollment.nivel || 'No disponible';
+    const sublevelKey = (snap?.subnivel || course?.subnivel || enrollment.nivel || '').trim();
+    const baseLevel = snap?.nivel || enrollment.nivel || course?.nivel || 'No disponible';
     const levelDisplay =
-      course?.subnivel && baseLevel !== course.subnivel
-        ? `${baseLevel} (${course.subnivel})`
+      sublevelKey && baseLevel !== sublevelKey
+        ? `${baseLevel} (${sublevelKey})`
         : baseLevel;
+
+    const usesCatalogReference = Boolean(
+      (!snap?.periodo && course?.semestrePeriodo) ||
+        (!snap?.modalidad && course?.modalidad) ||
+        (!snap?.fechaInicio && course?.fechaInicio) ||
+        (!snap?.fechaFin && course?.fechaFin)
+    );
+
+    const period = snap?.periodo || course?.semestrePeriodo || 'No disponible';
+    const modalidad = snap?.modalidad || course?.modalidad || 'No disponible';
+    const planEstudios = snap?.planEstudios || course?.planEstudios;
 
     return {
       enrollment,
@@ -108,16 +134,20 @@ class AcademicHistoryService {
       grade,
       historyStatus,
       sublevelKey,
+      normalizedLevelKey: normalizeLevelKey(sublevelKey || levelDisplay),
       levelDisplay,
-      period: course?.semestrePeriodo || 'No disponible',
-      fechaInicio: course?.fechaInicio,
-      fechaFin: course?.fechaFin,
+      period,
+      fechaInicio,
+      fechaFin,
       docente:
         enrollment.evaluacion?.docenteNombre ||
+        snap?.docente ||
         enrollment.profesorNombre ||
         course?.profesorNombre ||
         'No disponible',
-      modalidad: course?.modalidad || 'No disponible'
+      modalidad,
+      planEstudios,
+      usesCatalogReference
     };
   }
 
@@ -197,10 +227,8 @@ class AcademicHistoryService {
   }
 
   /**
-   * Construye la trayectoria académica por idioma:
-   * - Conserva todos los intentos (incluidos niveles repetidos).
-   * - Calcula niveles únicos acreditados sin duplicar repeticiones.
-   * - Determina el último nivel acreditado según la secuencia académica del idioma, no por orden cronológico.
+   * Construye la trayectoria académica por idioma usando claves normalizadas (15.2)
+   * y resolviendo secuencias por idioma + plan de estudios (15.3).
    */
   public buildLanguageTrajectories(
     records: AcademicHistoryRecord[],
@@ -209,7 +237,7 @@ class AcademicHistoryService {
     const byLanguage = new Map<LanguageCategory, AcademicHistoryRecord[]>();
 
     for (const rec of records) {
-      const lang = rec.enrollment.idioma;
+      const lang = rec.enrollment.historicalSnapshot?.idioma || rec.enrollment.idioma;
       const list = byLanguage.get(lang) || [];
       list.push(rec);
       byLanguage.set(lang, list);
@@ -218,40 +246,45 @@ class AcademicHistoryService {
     const summaries: LanguageTrajectorySummary[] = [];
 
     for (const [idioma, langRecords] of byLanguage.entries()) {
-      const sequence = ACADEMIC_LEVEL_SEQUENCES[idioma];
       const uniqueAccreditedMap = new Map<string, string>();
       let highestSeqIdx = -1;
       let highestSublevelKey: string | null = null;
       let highestLabel: string | null = null;
+      let highestPlan: string | undefined = undefined;
 
       for (const rec of langRecords) {
         if (rec.historyStatus !== 'ACREDITADO') continue;
 
-        const key = (rec.sublevelKey || rec.levelDisplay).trim();
-        if (!uniqueAccreditedMap.has(key)) {
-          uniqueAccreditedMap.set(key, rec.levelDisplay);
+        const normKey = rec.normalizedLevelKey;
+        if (!uniqueAccreditedMap.has(normKey)) {
+          uniqueAccreditedMap.set(normKey, rec.levelDisplay);
         }
 
-        if (sequence && sequence.length > 0) {
-          const seqIdx = sequence.indexOf(rec.sublevelKey);
+        const planKey = rec.planEstudios?.trim() || DEFAULT_ACADEMIC_PLAN_ID;
+        const planSeq = ACADEMIC_PLAN_SEQUENCES[planKey]?.[idioma];
+        if (planSeq && planSeq.length > 0) {
+          const seqIdx = planSeq.findIndex(
+            (s) => normalizeLevelKey(s) === normalizeLevelKey(rec.sublevelKey)
+          );
           if (seqIdx > highestSeqIdx) {
             highestSeqIdx = seqIdx;
             highestSublevelKey = rec.sublevelKey;
             highestLabel = rec.levelDisplay;
+            highestPlan = rec.planEstudios;
           }
         }
       }
 
+      const defaultSeq = ACADEMIC_PLAN_SEQUENCES[DEFAULT_ACADEMIC_PLAN_ID]?.[idioma];
       const uniqueAccreditedLevels = Array.from(uniqueAccreditedMap.entries()).map(([key, label]) => ({
         key,
         label
       }));
 
-      // Ordenar niveles únicos acreditados según secuencia cuando esté disponible
-      if (sequence && sequence.length > 0) {
+      if (defaultSeq && defaultSeq.length > 0) {
         uniqueAccreditedLevels.sort((a, b) => {
-          const idxA = sequence.indexOf(a.key);
-          const idxB = sequence.indexOf(b.key);
+          const idxA = defaultSeq.findIndex((s) => normalizeLevelKey(s) === a.key);
+          const idxB = defaultSeq.findIndex((s) => normalizeLevelKey(s) === b.key);
           if (idxA !== -1 && idxB !== -1) return idxA - idxB;
           return a.label.localeCompare(b.label, 'es-MX');
         });
@@ -269,7 +302,7 @@ class AcademicHistoryService {
           : null;
 
       const nextLevelText = highestSublevelKey
-        ? gradeService.resolveNextLevel(idioma, highestSublevelKey, true, allActivities)
+        ? gradeService.resolveNextLevel(idioma, highestSublevelKey, true, allActivities, highestPlan)
         : 'Nivel siguiente no disponible';
 
       summaries.push({
