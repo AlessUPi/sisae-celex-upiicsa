@@ -1493,6 +1493,108 @@ h3 {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28);
 }
 
+.portal-page-wrapper {
+  padding: 1.5rem 1rem;
+}
+
+.portal-shell {
+  background-color: var(--bg-card);
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 639px) {
+  .portal-page-wrapper.portal-student-mobile-full {
+    padding: 0;
+  }
+
+  .portal-student-mobile-full .container {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .portal-student-mobile-full .portal-shell {
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+
+  .portal-student-mobile-full .portal-main {
+    padding: 0.875rem;
+  }
+
+  .portal-student-mobile-full .portal-section-card {
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+  }
+}
+
+.support-hero-banner {
+  background: var(--ipn-guinda);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 1rem 0.875rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 640px) {
+  .support-hero-banner {
+    padding: 1.25rem;
+    margin-bottom: 1.1rem;
+  }
+}
+
+.support-nav-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+
+@media (min-width: 360px) {
+  .support-nav-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .support-nav-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+}
+
+.support-guides-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+
+@media (min-width: 640px) {
+  .support-guides-grid {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+}
+
+.support-linkable-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+}
+
+@media (min-width: 640px) {
+  .support-linkable-grid {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.85rem;
+  }
+}
+
+
 
 
 

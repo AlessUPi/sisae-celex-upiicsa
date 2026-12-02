@@ -340,15 +340,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
         </div>
 
         {/* Buscador superior institucional */}
-        <div
-          style={{
-            background: 'var(--ipn-guinda)',
-            color: '#ffffff',
-            borderRadius: '12px',
-            padding: '1.25rem',
-            marginBottom: '1.1rem'
-          }}
-        >
+        <div className="support-hero-banner">
           <h3 style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', fontWeight: 800, color: '#ffffff' }}>
             ¿En qué podemos ayudarte?
           </h3>
@@ -380,13 +372,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
         </div>
 
         {/* Navegación interna de 4 tarjetas */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
-            gap: '0.75rem'
-          }}
-        >
+        <div className="support-nav-grid">
           {navCards.map((card) => {
             const Icon = card.icon;
             const isActive = activeSection === card.id;
@@ -397,8 +383,9 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
                 onClick={() => setActiveSection(card.id)}
                 aria-pressed={isActive}
                 style={{
+                  minWidth: 0,
                   textAlign: 'left',
-                  padding: '0.95rem 1rem',
+                  padding: '0.85rem 0.9rem',
                   borderRadius: '10px',
                   border: isActive
                     ? '1.5px solid var(--header-sub-oro, #c59b27)'
@@ -621,13 +608,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
             </p>
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: '0.9rem'
-            }}
-          >
+          <div className="support-guides-grid">
             {userGuides.map((guide) => (
               <article
                 key={guide.id}
@@ -840,13 +821,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
             </div>
 
             {/* Vínculo opcional exclusivamente a registros propios */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                gap: '0.85rem'
-              }}
-            >
+            <div className="support-linkable-grid">
               <div>
                 <label
                   htmlFor="soporte-solicitud-rel"

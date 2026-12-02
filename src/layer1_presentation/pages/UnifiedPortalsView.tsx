@@ -323,13 +323,15 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   ];
 
   return (
-    <div style={{
-      backgroundColor: 'var(--bg-main)',
-      minHeight: '100vh',
-      color: 'var(--text-main)',
-      padding: '1.5rem 1rem'
-    }}>
-      <div className="container" style={{ maxWidth: '1240px', margin: '0 auto' }}>
+    <div
+      className={`portal-page-wrapper${selectedRole === 'ALUMNO' ? ' portal-student-mobile-full' : ''}`}
+      style={{
+        backgroundColor: 'var(--bg-main)',
+        minHeight: '100vh',
+        color: 'var(--text-main)'
+      }}
+    >
+      <div className="container">
 
         {/* Notificación de Acción Administrativa */}
         {actionSuccessMsg && (
@@ -411,13 +413,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
         )}
 
         {/* ESTRUCTURA PRINCIPAL DEL PORTAL INSTITUCIONAL */}
-        <div style={{
-          backgroundColor: 'var(--bg-card)',
-          borderRadius: '12px',
-          border: '1px solid var(--border-color)',
-          overflow: 'hidden',
-          boxShadow: 'var(--shadow-md)'
-        }}>
+        <div className="portal-shell">
 
           {/* CABECERA INSTITUCIONAL GUINDA SOBRIA */}
           <div className="portal-header-bar">
