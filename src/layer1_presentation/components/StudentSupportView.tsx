@@ -113,7 +113,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
   );
 
   // Formulario de nueva solicitud
-  const [formCategory, setFormCategory] = useState<SupportCategory>('INSCRIPCIONES_PRERREGISTRO');
+  const [formCategory, setFormCategory] = useState<SupportCategory | ''>('');
   const [formSubject, setFormSubject] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formRelatedRequestId, setFormRelatedRequestId] = useState('');
@@ -219,6 +219,12 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
 
     setFormError(null);
     setFormSuccessFolio(null);
+
+    if (!formCategory) {
+      setFormError('Selecciona una categoría para tu solicitud de soporte.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -236,6 +242,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
       }
 
       setFormSuccessFolio(result.ticket.folio);
+      setFormCategory('');
       setFormSubject('');
       setFormDescription('');
       setFormRelatedRequestId('');
@@ -357,7 +364,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
                 left: '0.85rem',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                color: 'rgba(255,255,255,0.78)',
+                color: 'rgba(255,255,255,0.9)',
                 pointerEvents: 'none'
               }}
             />
@@ -367,16 +374,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
               onChange={(e) => handleFaqSearchChange(e.target.value)}
               placeholder="Buscar una pregunta frecuente..."
               aria-label="Buscar una pregunta frecuente"
-              style={{
-                width: '100%',
-                padding: '0.68rem 0.9rem 0.68rem 2.4rem',
-                borderRadius: '8px',
-                border: '1px solid rgba(255,255,255,0.3)',
-                backgroundColor: 'rgba(0,0,0,0.18)',
-                color: '#ffffff',
-                fontSize: '0.9rem',
-                outline: 'none'
-              }}
+              className="support-faq-search-input"
             />
           </div>
         </div>
@@ -709,7 +707,7 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--nav-active-color)' }}>
               <ShieldCheck size={15} aria-hidden="true" />
-              <span>Solicitante autenticado (datos protegidos por sesión)</span>
+              <span>Datos del solicitante autenticado</span>
             </div>
             <div style={{ fontSize: '0.84rem', color: 'var(--text-main)', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
               <span><strong>Alumno:</strong> {session.user.nombre}</span>
@@ -780,10 +778,11 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
               <select
                 id="soporte-categoria"
                 value={formCategory}
-                onChange={(e) => setFormCategory(e.target.value as SupportCategory)}
+                onChange={(e) => setFormCategory(e.target.value as SupportCategory | '')}
                 className="form-control"
                 required
               >
+                <option value="">Selecciona una categoría</option>
                 {SUPPORT_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
                     {SUPPORT_CATEGORY_LABELS[cat]}
@@ -893,6 +892,27 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
               </div>
             </div>
 
+            <div
+              role="note"
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '0.55rem',
+                padding: '0.75rem 0.9rem',
+                borderRadius: '8px',
+                border: '1px solid var(--color-warning, #d97706)',
+                backgroundColor: 'var(--color-warning-bg, rgba(245, 158, 11, 0.12))',
+                color: 'var(--text-main)',
+                fontSize: '0.82rem',
+                lineHeight: 1.45
+              }}
+            >
+              <AlertCircle size={16} aria-hidden="true" style={{ color: 'var(--color-warning, #d97706)', flexShrink: 0, marginTop: '0.1rem' }} />
+              <span>
+                Protege tu información personal. No incluyas contraseñas, datos bancarios, códigos de acceso ni información personal innecesaria en tu solicitud de soporte.
+              </span>
+            </div>
+
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="submit" disabled={isSubmitting} className="btn btn-primary">
                 <Send size={15} aria-hidden="true" />
@@ -917,25 +937,56 @@ export const StudentSupportView: React.FC<StudentSupportViewProps> = ({
 
           {/* 4 Indicadores dinámicos */}
           <div className="requests-stats-grid" style={{ marginBottom: '1rem' }}>
-            <div className="requests-stat-card">
-              <span className="requests-stat-label">Total de reportes</span>
-              <strong className="requests-stat-value">{indicators.total}</strong>
-              <span className="requests-stat-sub">Solicitudes registradas</span>
+            <div className="requests-stat-card" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  Total de reportes
+                </span>
+                <ClipboardList size={16} style={{ color: 'var(--portal-icon-color)', flexShrink: 0 }} aria-hidden="true" />
+              </div>
+              <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--text-main)' }}>
+                {indicators.total}
+              </div>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Solicitudes registradas</span>
             </div>
-            <div className="requests-stat-card">
-              <span className="requests-stat-label">Pendientes</span>
-              <strong className="requests-stat-value">{indicators.pending}</strong>
-              <span className="requests-stat-sub">Registradas o requieren info</span>
+
+            <div className="requests-stat-card" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  Pendientes
+                </span>
+                <Clock size={16} style={{ color: 'var(--color-warning, #d97706)', flexShrink: 0 }} aria-hidden="true" />
+              </div>
+              <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-warning, #d97706)' }}>
+                {indicators.pending}
+              </div>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Registradas o requieren info</span>
             </div>
-            <div className="requests-stat-card">
-              <span className="requests-stat-label">En atención</span>
-              <strong className="requests-stat-value">{indicators.inAttention}</strong>
-              <span className="requests-stat-sub">En revisión actual</span>
+
+            <div className="requests-stat-card" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  En atención
+                </span>
+                <Info size={16} style={{ color: 'var(--color-info, #2563eb)', flexShrink: 0 }} aria-hidden="true" />
+              </div>
+              <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-info, #2563eb)' }}>
+                {indicators.inAttention}
+              </div>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>En revisión actual</span>
             </div>
-            <div className="requests-stat-card">
-              <span className="requests-stat-label">Resueltos</span>
-              <strong className="requests-stat-value">{indicators.resolved}</strong>
-              <span className="requests-stat-sub">Resueltos o cerrados</span>
+
+            <div className="requests-stat-card" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  Resueltos
+                </span>
+                <CheckCircle2 size={16} style={{ color: 'var(--color-success, #059669)', flexShrink: 0 }} aria-hidden="true" />
+              </div>
+              <div style={{ fontSize: 'clamp(1.35rem, 3.5vw, 1.75rem)', fontWeight: 800, color: 'var(--color-success, #059669)' }}>
+                {indicators.resolved}
+              </div>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Resueltos o cerrados</span>
             </div>
           </div>
 
