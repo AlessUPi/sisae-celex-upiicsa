@@ -31,6 +31,7 @@ import type {
   CelexCourse 
 } from '../../types';
 import { gradesService } from '../../layer2_business/gradesService';
+import { resolveEnrollmentAttendance } from '../../layer2_business/coordinationRules';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
@@ -574,9 +575,20 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
                       {/* Asistencia */}
                       <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
-                        <span className={`badge ${enr.porcentajeAsistencia >= 80 ? 'badge-success' : 'badge-danger'}`} style={{ fontWeight: 700 }}>
-                          {enr.porcentajeAsistencia}%
-                        </span>
+                        {(() => {
+                          const att = resolveEnrollmentAttendance(enr, []);
+                          const badgeClass =
+                            att.porcentaje === null
+                              ? 'badge-secondary'
+                              : att.porcentaje >= 80
+                              ? 'badge-success'
+                              : 'badge-danger';
+                          return (
+                            <span className={`badge ${badgeClass}`} style={{ fontWeight: 700 }}>
+                              {att.displayLabel}
+                            </span>
+                          );
+                        })()}
                       </td>
 
                       {/* 1er Ordinario (Examen Medio) */}

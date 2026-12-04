@@ -5,7 +5,10 @@
 
 import { dbRepository } from '../layer3_data/dbRepository';
 import { layerLogger } from './layerLogger';
-import type { CelexCourse } from '../types';
+import { authorizeLocalOperation, type AuthorizationOptions } from './adminAuthorizationPolicy';
+import { computeCourseOccupancySnapshot } from './adminPortalService';
+import { academicCatalogReader } from './catalogReadContracts';
+import type { AuditSecurityLog, CelexCourse } from '../types';
 
 class ActivityService {
   public getAllActivities(): CelexCourse[] {
@@ -35,7 +38,9 @@ class ActivityService {
   }
 
   public getActiveActivities(): CelexCourse[] {
-    return this.getAllActivities().filter(a => a.activa);
+    return this.getAllActivities().filter(
+      (a) => a.activa && academicCatalogReader.isLanguageActive(a.idioma)
+    );
   }
 
   public getActivityById(id: string): CelexCourse | undefined {
@@ -87,18 +92,50 @@ class ActivityService {
     return list;
   }
 
-  public createOrUpdateActivity(data: Partial<CelexCourse>): { success: boolean; message: string; activity?: CelexCourse } {
+  public createOrUpdateActivity(
+    data: Partial<CelexCourse>,
+    options?: AuthorizationOptions
+  ): { success: boolean; code?: string; message: string; activity?: CelexCourse } {
+    const auth = authorizeLocalOperation('COURSES_WRITE', options);
+    if (!auth.ok) {
+      return { success: false, code: auth.code, message: auth.error };
+    }
+
     if (!data.nombre || data.nombre.trim() === '') {
       return { success: false, message: 'El nombre del curso de idioma es obligatorio.' };
     }
     if (!data.idioma) {
       return { success: false, message: 'Debes seleccionar el idioma del curso.' };
     }
-    if (!data.cupoMaximo || data.cupoMaximo <= 0) {
+    if (!data.cupoMaximo || Number(data.cupoMaximo) <= 0) {
       return { success: false, message: 'El cupo máximo debe ser mayor a 0.' };
     }
 
-    const isEdit = Boolean(data.id && dbRepository.getActivityById(data.id));
+    const existing = data.id ? dbRepository.getActivityById(data.id) : undefined;
+    const isEdit = Boolean(existing);
+
+    if (existing) {
+      const occupancy = computeCourseOccupancySnapshot(existing, dbRepository.getEnrollments());
+      if (Number(data.cupoMaximo) < occupancy.effectiveOccupancy) {
+        return {
+          success: false,
+          code: 'INVALID_CAPACITY',
+          message: `No es posible reducir el cupo máximo por debajo de la ocupación vigente (${occupancy.effectiveOccupancy}).`,
+        };
+      }
+    }
+
+    const requestedTeacherId = (data.profesorId ?? existing?.profesorId ?? '').trim();
+    const resolvedTeacher = requestedTeacherId
+      ? dbRepository.getTeacherById(requestedTeacherId)
+      : undefined;
+    if (requestedTeacherId && (!resolvedTeacher || resolvedTeacher.activo === false)) {
+      return {
+        success: false,
+        code: 'INVALID_TEACHER_ASSIGNMENT',
+        message: 'El docente especificado no existe o se encuentra inactivo.',
+      };
+    }
 
     const courseToSave: CelexCourse = {
       id: data.id || `celex-${Date.now()}`,
@@ -107,11 +144,12 @@ class ActivityService {
       categoria: data.idioma || 'Inglés',
       nivel: data.nivel || 'Básico',
       subnivel: data.subnivel || 'B1',
+      codigoGrupo: data.codigoGrupo || existing?.codigoGrupo,
       modalidad: data.modalidad || 'Regular',
-      profesorId: data.profesorId || 'prof-01',
-      profesorNombre: data.profesorNombre,
+      profesorId: resolvedTeacher ? resolvedTeacher.id : '',
+      profesorNombre: resolvedTeacher ? resolvedTeacher.nombreCompleto : data.profesorNombre,
       cupoMaximo: Number(data.cupoMaximo),
-      cupoOcupado: Number(data.cupoOcupado) || 0,
+      cupoOcupado: existing ? existing.cupoOcupado : Math.max(0, Number(data.cupoOcupado) || 0),
       salonOEspacio: data.salonOEspacio || 'Aula CELEX UPIICSA',
       dias: data.dias && data.dias.length > 0 ? data.dias : ['Lunes', 'Miércoles'],
       horaInicio: data.horaInicio || '07:00',
@@ -130,42 +168,155 @@ class ActivityService {
       fechaExamenDiagnostico: data.fechaExamenDiagnostico || '28/01/2026'
     };
 
-    const saved = dbRepository.saveActivity(courseToSave);
+    const activities = dbRepository.getActivities();
+    const idx = activities.findIndex((a) => a.id === courseToSave.id);
+    const nextActivities = [...activities];
+    if (idx >= 0) {
+      nextActivities[idx] = courseToSave;
+    } else {
+      nextActivities.unshift(courseToSave);
+    }
 
-    dbRepository.addAuditLog({
-      usuario: 'Coordinador UDI / CELEX',
-      rol: 'ADMIN',
+    const auditEntry: AuditSecurityLog = {
+      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+      usuario: `${auth.actor.nombre} (${auth.actor.id})`,
+      rol: auth.actor.rol,
       accion: isEdit ? 'ACTUALIZAR_CURSO_CELEX' : 'CREAR_CURSO_CELEX',
-      ipOrigen: '148.204.64.2',
-      detalles: `${isEdit ? 'Actualizado' : 'Creado'} curso: ${saved.nombre} (${saved.idioma} - ${saved.subnivel}).`,
+      ipOrigen: 'LOCAL_DEMO_SIN_IP',
+      detalles: `${isEdit ? 'Actualizado' : 'Creado'} curso: ${courseToSave.nombre} (${courseToSave.idioma} - ${courseToSave.subnivel}).`,
       modulo: 'CELEX',
-      nivelSeguridad: 'SUCCESS'
-    });
+      nivelSeguridad: 'SUCCESS',
+      actorId: auth.actor.id,
+      entidad: 'CelexCourse',
+      entidadId: courseToSave.id,
+      estadoAnterior: existing ? (existing.activa ? 'ACTIVO' : 'INACTIVO') : undefined,
+      estadoPosterior: courseToSave.activa ? 'ACTIVO' : 'INACTIVO',
+      resultado: 'PERMITIDO',
+      origenEntorno: 'DEMO_ISOLATED_LOCAL',
+    };
+
+    try {
+      dbRepository.commitCoherentBatch({
+        activities: nextActivities,
+        auditLogs: [auditEntry, ...dbRepository.getAuditLogs()],
+      });
+    } catch {
+      return {
+        success: false,
+        code: 'PERSISTENCE_ERROR',
+        message: 'Error de persistencia local al guardar el curso.',
+      };
+    }
 
     return {
       success: true,
       message: isEdit ? 'Curso actualizado exitosamente.' : 'Curso de idioma creado en el catálogo.',
-      activity: saved
+      activity: courseToSave
     };
   }
 
-  public deleteActivity(id: string): { success: boolean; message: string } {
-    const act = dbRepository.getActivityById(id);
-    if (!act) return { success: false, message: 'Curso no encontrado.' };
+  /**
+   * Bloquea el borrado físico peligroso (F.2.6):
+   * - Rechaza si existen inscripciones o solicitudes activas.
+   * - Si no hay dependencias activas, desactiva lógicamente (activa = false)
+   *   preservando todas las referencias históricas sin invocar deleteActivity físico.
+   */
+  public deleteActivity(
+    id: string,
+    motivo?: string,
+    options?: AuthorizationOptions
+  ): { success: boolean; code?: string; message: string } {
+    const auth = authorizeLocalOperation('COURSES_DEACTIVATE', options);
+    if (!auth.ok) {
+      return { success: false, code: auth.code, message: auth.error };
+    }
 
-    dbRepository.deleteActivity(id);
+    const activities = dbRepository.getActivities();
+    const index = activities.findIndex((a) => a.id === id);
+    if (index < 0) {
+      return { success: false, code: 'COURSE_NOT_FOUND', message: 'Curso no encontrado.' };
+    }
+    const act = activities[index];
 
-    dbRepository.addAuditLog({
-      usuario: 'Coordinador UDI / CELEX',
-      rol: 'ADMIN',
-      accion: 'ELIMINAR_CURSO_CELEX',
-      ipOrigen: '148.204.64.2',
-      detalles: `Deshabilitado curso de idiomas: ${act.nombre}`,
+    const enrollments = dbRepository.getEnrollments().filter((e) => e.actividadId === id);
+    const activeEnrollments = enrollments.filter(
+      (e) => e.estado === 'INSCRITO' || e.estado === 'EN_CURSO'
+    );
+    const activeRequests = dbRepository
+      .getRequests()
+      .filter(
+        (r) =>
+          r.cursoId === id &&
+          (r.estado === 'REGISTRADA' ||
+            r.estado === 'EN_REVISION' ||
+            r.estado === 'REQUIERE_CORRECCION' ||
+            r.estado === 'APROBADA')
+      );
+
+    if (activeEnrollments.length > 0 || activeRequests.length > 0) {
+      return {
+        success: false,
+        code: 'PHYSICAL_DELETE_BLOCKED_ACTIVE_DEPENDENCIES',
+        message:
+          'Borrado físico bloqueado: el curso cuenta con inscripciones o solicitudes activas que deben resolverse antes de desactivarlo.',
+      };
+    }
+
+    const hasHistoricalRefs =
+      enrollments.length > 0 ||
+      dbRepository.getRequests().some((r) => r.cursoId === id);
+
+    if (hasHistoricalRefs) {
+      return {
+        success: false,
+        code: 'PHYSICAL_DELETE_BLOCKED_HISTORICAL_REFERENCES',
+        message:
+          'Borrado físico bloqueado: el curso posee referencias históricas (inscripciones o solicitudes previas). Utiliza la desactivación lógica desde Coordinación.',
+      };
+    }
+
+    const cleanReason = (motivo || '').trim() || 'Desactivación lógica autorizada de curso sin referencias activas.';
+    const nextActivities = [...activities];
+    nextActivities[index] = { ...act, activa: false };
+
+    const auditEntry: AuditSecurityLog = {
+      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+      usuario: `${auth.actor.nombre} (${auth.actor.id})`,
+      rol: auth.actor.rol,
+      accion: 'DESACTIVAR_CURSO_CELEX',
+      ipOrigen: 'LOCAL_DEMO_SIN_IP',
+      detalles: `Desactivado lógicamente curso ${act.nombre} (${act.id}) conservando el registro en catálogo.`,
       modulo: 'CELEX',
-      nivelSeguridad: 'WARNING'
-    });
+      nivelSeguridad: 'WARNING',
+      actorId: auth.actor.id,
+      entidad: 'CelexCourse',
+      entidadId: act.id,
+      estadoAnterior: act.activa ? 'ACTIVO' : 'INACTIVO',
+      estadoPosterior: 'INACTIVO',
+      motivo: cleanReason,
+      resultado: 'PERMITIDO',
+      origenEntorno: 'DEMO_ISOLATED_LOCAL',
+    };
 
-    return { success: true, message: 'Curso retirado del catálogo oficial.' };
+    try {
+      dbRepository.commitCoherentBatch({
+        activities: nextActivities,
+        auditLogs: [auditEntry, ...dbRepository.getAuditLogs()],
+      });
+    } catch {
+      return {
+        success: false,
+        code: 'PERSISTENCE_ERROR',
+        message: 'Error de persistencia local al desactivar el curso.',
+      };
+    }
+
+    return {
+      success: true,
+      message: 'Curso desactivado lógicamente (borrado físico bloqueado para proteger trazabilidad).',
+    };
   }
 
   public getSystemMetrics() {

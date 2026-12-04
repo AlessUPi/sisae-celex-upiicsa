@@ -6,6 +6,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import type { Enrollment } from '../../types';
+import { resolveReceiptQrDisplay } from '../../layer2_business/qrContainment';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
@@ -24,9 +25,9 @@ export const EnrollmentReceiptModal: React.FC<EnrollmentReceiptModalProps> = ({
     window.print();
   };
 
-  const qrUrl = enrollment.qrCodeUrl || `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
-    `SISAE-CELEX-IPN|FOLIO:${enrollment.folio}|BOLETA:${enrollment.alumnoBoleta}|CURSO:${enrollment.actividadNombre}|GRUPO:${enrollment.grupo}|VALIDADO_UDI`
-  )}`;
+  // Contención obligatoria B.3.7 (RB2-13): nunca construir ni renderizar URLs QR
+  // externas (incluyendo qrCodeUrl persistidos previamente, sin borrar el registro).
+  const qrDisplay = resolveReceiptQrDisplay(enrollment);
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -231,15 +232,30 @@ export const EnrollmentReceiptModal: React.FC<EnrollmentReceiptModalProps> = ({
                 </div>
               </div>
 
-              {/* QR Code */}
-              <div style={{ textAlign: 'center' }}>
-                <img
-                  src={qrUrl}
-                  alt="QR Verificación CELEX"
-                  style={{ width: '110px', height: '110px', borderRadius: '4px', border: '1px solid #94a3b8' }}
-                />
-                <div style={{ fontSize: '0.65rem', color: '#64748b', marginTop: '0.2rem' }}>
-                  Escanear para verificar
+              {/* Bloque de Validación Local (Contención QR externo B.3.7 / RB2-13) */}
+              <div
+                data-qr-containment="local-placeholder"
+                data-blocked-external-qr={qrDisplay.blockedPersistedExternalUrl ? 'true' : 'false'}
+                style={{
+                  textAlign: 'center',
+                  width: '150px',
+                  padding: '0.65rem',
+                  borderRadius: '6px',
+                  border: '1px dashed #64748b',
+                  backgroundColor: '#ffffff'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.3rem', color: '#6c1d45' }}>
+                  <ShieldCheck size={24} />
+                </div>
+                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#111827' }}>
+                  {qrDisplay.title}
+                </div>
+                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6c1d45', marginTop: '0.2rem', wordBreak: 'break-all' }}>
+                  {qrDisplay.validationFolio}
+                </div>
+                <div style={{ fontSize: '0.62rem', color: '#475569', marginTop: '0.3rem', lineHeight: 1.3 }}>
+                  {qrDisplay.notice}
                 </div>
               </div>
             </div>

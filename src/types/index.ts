@@ -7,7 +7,7 @@ export type UserRole = 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR' |
 
 export type TipoAspirante = 'INTERNO_IPN' | 'EXTERNO';
 
-export type CareerUPIICSA =
+export type KnownCareerUPIICSA =
   | 'Licenciatura en Ciencias de la Informática'
   | 'Ingeniería en Informática'
   | 'Ingeniería en Inteligencia Artificial'
@@ -16,13 +16,46 @@ export type CareerUPIICSA =
   | 'Licenciatura en Administración Industrial'
   | 'Público Externo / Otra Institución';
 
-export type LanguageCategory =
+export type CareerUPIICSA = KnownCareerUPIICSA | (string & {});
+
+export type AcademicProgramType =
+  | 'Licenciatura'
+  | 'Ingeniería'
+  | 'Posgrado'
+  | 'Técnico Superior'
+  | 'Otro programa';
+
+export interface AcademicCareer {
+  id: string;                 // Identificador interno inmutable (ej. "car-lci")
+  clave: string;              // Clave única en mayúsculas dentro de la unidad académica (ej. "LCI")
+  nombre: string;             // Nombre completo único dentro de la unidad académica
+  tipoPrograma: AcademicProgramType;
+  unidadAcademica: string;    // Ej. "UPIICSA"
+  activo: boolean;            // Estado activo o inactivo
+  fechaCreacion: string;      // ISO 8601
+  fechaActualizacion: string; // ISO 8601
+}
+
+export type KnownLanguageCategory =
   | 'Inglés'
   | 'Francés'
   | 'Alemán'
   | 'Italiano'
   | 'Portugués'
   | 'Japonés';
+
+export type LanguageCategory = KnownLanguageCategory | (string & {});
+
+export interface AcademicLanguage {
+  id: string;                 // Identificador único e inmutable (ej. "lang-en", "lang-chi")
+  nombre: string;             // Nombre único normalizado (sin distinción de mayúsculas/espacios)
+  codigo: string;             // Código único en mayúsculas (2-10 caracteres, inmutable)
+  descripcion?: string;       // Descripción opcional
+  flagAssetId?: string;       // Recurso visual local representativo opcional (bandera / genérico)
+  activo: boolean;            // Estado administrativo/académico en catálogo
+  fechaCreacion: string;      // ISO 8601
+  fechaActualizacion: string; // ISO 8601
+}
 
 // Alias para compatibilidad con código existente
 export type WorkshopCategory = LanguageCategory;
@@ -48,10 +81,13 @@ export type PreRegistrationStatus =
   | 'EN_REVISION'
   | 'REQUIERE_CORRECCION'
   | 'APROBADA'
-  | 'RECHAZADA';
+  | 'INSCRITA'
+  | 'RECHAZADA'
+  | 'CANCELADA';
 
 export interface CorrectionHistoryEntry {
   id: string;
+  correlationId?: string;
   fechaReenvio: string;
   camposCorregidos: string[];
   observacionAtendida?: string;
@@ -60,6 +96,24 @@ export interface CorrectionHistoryEntry {
 }
 
 export type EnrollmentStatus = 'INSCRITO' | 'EN_CURSO' | 'ACREDITADO' | 'CANCELADO';
+
+export type StudentAdministrativeStatus = 'ACTIVO' | 'BAJA_TEMPORAL' | 'BAJA_DEFINITIVA';
+
+export type StudentAccessAccountStatus = 'SIN_CUENTA_AUTH' | 'CUENTA_DEMO_LOCAL';
+
+export interface StudentAdminStatusHistoryEntry {
+  id: string;
+  correlationId?: string;
+  fecha: string;
+  accion: string;
+  estadoAnterior: StudentAdministrativeStatus | null;
+  estadoPosterior: StudentAdministrativeStatus;
+  actorId: string;
+  actorNombre: string;
+  actorRol: UserRole;
+  motivo: string;
+  observaciones?: string;
+}
 
 export type AnnouncementPriority = 'URGENTE' | 'CONVOCATORIA' | 'EVENTO' | 'GENERAL';
 
@@ -84,6 +138,16 @@ export interface Student {
   creditosAcumulados: number;    // Para acreditación de titulación IPN
   password?: string;
   fechaRegistro: string;
+  // Fase F.4 — Ciclo de vida administrativo (compatible con registros previos sin estos campos)
+  estadoAdministrativo?: StudentAdministrativeStatus;
+  institucionProcedencia?: string;
+  motivoBaja?: string;
+  observacionesEstado?: string;
+  fechaCambioEstado?: string;
+  actualizadoEn?: string;
+  actualizadoPorId?: string;
+  cuentaAccesoEstado?: StudentAccessAccountStatus;
+  historialEstadosAdmin?: StudentAdminStatusHistoryEntry[];
 }
 
 export interface Teacher {
@@ -169,6 +233,56 @@ export interface PreRegistrationRequest {
   profesorAsignado?: string;
   horarioAsignado?: string;
   diasAsignados?: string[];
+  alumnoId?: string;
+  profesorIdAsignado?: string;
+  motivoRechazo?: string;
+  motivoCancelacion?: string;
+  aprobadoEn?: string;
+  aprobadoPorId?: string;
+  regularizadoEn?: string;
+  regularizadoPorId?: string;
+  confirmadoEn?: string;
+  confirmadoPorId?: string;
+  confirmacionOperationId?: string;
+  inscripcionId?: string;
+  canceladoEn?: string;
+  canceladoPorId?: string;
+  validacionDocumentalDemo?: {
+    metadatosRevisados: boolean;
+    referenciaRevisada: boolean;
+    nota?: string;
+    revisadoEn?: string;
+    revisadoPorId?: string;
+    alcance: 'DEMO_METADATOS_LOCALES_NO_CONCILIACION_BANCARIA';
+  };
+  revisionDocumentalDemo?: {
+    estado: 'PENDIENTE' | 'REVISION_DEMO_REGISTRADA' | 'CORRECCION_REQUERIDA';
+    revisadoEn?: string;
+    revisadoPorId?: string;
+    nota?: string;
+    reviewedDocumentSnapshot?: string;
+    alcance: 'DEMO_METADATOS_LOCALES_SIN_INSPECCION_FISICA';
+  };
+  revisionComprobanteDemo?: {
+    estado: 'PENDIENTE' | 'REVISION_DEMO_REGISTRADA' | 'CORRECCION_REQUERIDA';
+    revisadoEn?: string;
+    revisadoPorId?: string;
+    nota?: string;
+    reviewedDocumentSnapshot?: string;
+    alcance: 'DEMO_VALIDACION_NO_CONCILIACION_BANCARIA';
+  };
+  historialEstados?: Array<{
+    id: string;
+    correlationId?: string;
+    fecha: string;
+    accion: string;
+    estadoAnterior: PreRegistrationStatus | null;
+    estadoPosterior: PreRegistrationStatus;
+    actorId: string;
+    actorNombre: string;
+    actorRol: UserRole;
+    motivo?: string;
+  }>;
   notificacionEnviada?: {
     correo: boolean;
     whatsApp: boolean;
@@ -236,7 +350,19 @@ export interface Enrollment {
   salon: string;
   fechaInscripcion: string;
   estado: EnrollmentStatus;
-  porcentajeAsistencia: number;  // 0 - 100
+  porcentajeAsistencia: number;  // 0 - 100 (compatibilidad histórica; usar asistenciaEstado para distinguir ausencia de captura)
+  asistenciaEstado?: 'SIN_REGISTRO' | 'CON_REGISTRO' | 'HISTORICA';
+  solicitudOrigenId?: string;
+  confirmadoEn?: string;
+  confirmadoPorId?: string;
+  confirmacionOperationId?: string;
+  motivoCancelacion?: string;
+  canceladoEn?: string;
+  canceladoPorId?: string;
+  canceladoPorRol?: UserRole;
+  cupoContabilizado?: boolean;
+  cupoLiberado?: boolean;
+  cupoLiberadoEn?: string;
   calificacionOConstancia?: string;
   evaluacion?: EvaluationRecord;  // Calificaciones por ordinarios
   referenciaBancariaValidada: string;
@@ -358,20 +484,42 @@ export interface AuditSecurityLog {
   detalles: string;
   modulo: 'CELEX' | 'SEMINARIOS' | 'DIPLOMADOS' | 'UDI_SEGURIDAD';
   nivelSeguridad: 'INFO' | 'SUCCESS' | 'WARNING' | 'CRITICAL';
+  actorId?: string;
+  entidad?: string;
+  entidadId?: string;
+  correlationId?: string;
+  operationId?: string;
+  estadoAnterior?: string;
+  estadoPosterior?: string;
+  motivo?: string;
+  resultado?: 'PERMITIDO' | 'RECHAZADO' | 'DENEGADO' | 'ERROR';
+  origenEntorno?: 'DEMO_ISOLATED_LOCAL';
 }
 
 // ---------------------------------------------------------------------------
 // Sesión y Auth
 // ---------------------------------------------------------------------------
 
+export type AuthExecutionMode = 'DEMO_ISOLATED' | 'SUPABASE_AUTH';
+
+export type AuthAccountLifecycleStatus =
+  | 'REGISTRATION_REQUESTED'
+  | 'PENDING_EMAIL_VERIFICATION'
+  | 'PENDING_PROFILE_LINK'
+  | 'LINKED_ACTIVE'
+  | 'DISABLED';
+
 export interface AuthSession {
   user: {
-    id: string;
-    identificador: string;       // Boleta, RFC, usuario admin o correo docente
+    authUserId?: string;         // UUID de Supabase Auth (distinto al ID interno del expediente)
+    id: string;                  // ID interno estable del expediente (ej. alu-01, prof-01)
+    identificador: string;       // Identificador académico (Boleta IPN o RFC), no sustituido por correo
+    boleta?: string;             // Boleta IPN cuando corresponde
     rfc?: string;
     curp?: string;
     nombre: string;
-    correo: string;
+    correoAuth?: string;         // Correo de inicio de sesión en Supabase Auth
+    correo: string;              // Correo de contacto del expediente
     telefono?: string;
     rol: UserRole;
     tipoAspirante?: TipoAspirante;
@@ -384,7 +532,9 @@ export interface AuthSession {
     certificaciones?: string;
     avatarUrl?: string;
   } | null;
-  token?: string;                // JWT institucional simulado
+  token?: string;                // Token de sesión vigente (gestionado por Supabase en SUPABASE_AUTH)
+  authMode?: AuthExecutionMode;
+  accountStatus?: AuthAccountLifecycleStatus;
   isAuthenticated: boolean;
 }
 
@@ -423,7 +573,20 @@ export type NotificationPriority = 'ALTA' | 'MEDIA' | 'BAJA';
 
 export type NotificationFilterStatus = 'TODAS' | 'SIN_LEER' | 'LEIDAS';
 
-export type StudentPortalFunctionalTab = 'inicio' | 'perfil' | 'calificaciones' | 'constancias';
+export type StudentPortalFunctionalTab =
+  | 'inicio'
+  | 'perfil'
+  | 'oferta'
+  | 'prerregistro'
+  | 'solicitudes'
+  | 'comprobantes'
+  | 'cursos'
+  | 'horarios'
+  | 'calificaciones'
+  | 'historial'
+  | 'constancias'
+  | 'notificaciones'
+  | 'ayuda';
 
 export interface StudentNotification {
   id: string;
@@ -439,4 +602,66 @@ export interface StudentNotification {
   relatedReference?: string;     // Folio o referencia del trámite relacionado
   targetTab?: StudentPortalFunctionalTab; // Ruta funcional existente en el portal del alumno
   targetLabel?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Portal Docente (Fase D)
+// ---------------------------------------------------------------------------
+
+export type AttendanceStatus = 'ASISTENCIA' | 'RETARDO' | 'FALTA';
+
+export interface AttendanceRecord {
+  id: string;            // `${groupId}|${enrollmentId}|${fecha}`
+  groupId: string;       // course.id o id de grupo huérfano
+  enrollmentId: string;
+  alumnoId: string;
+  teacherId: string;
+  fecha: string;         // 'YYYY-MM-DD'
+  estado: AttendanceStatus;
+  registradoEn: string;  // ISO 8601
+}
+
+export type TeacherNotificationType = 'ASIGNACION' | 'PUBLICACION' | 'ASISTENCIA' | 'REASIGNACION' | 'HORARIO';
+
+export interface TeacherNotification {
+  id: string;
+  teacherId: string;
+  tipo: TeacherNotificationType;
+  titulo: string;
+  detalle: string;
+  createdAt: string;
+  isRead: boolean;
+  relatedGroupId?: string;
+  relatedEnrollmentId?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Portal de Coordinación (Fase E)
+// ---------------------------------------------------------------------------
+
+export interface CoordinatorProfileOverrides {
+  telefono: string;
+  extension: string;
+  horarioAtencion: string;
+  actualizadoEn?: string;
+}
+
+export type CoordinationNotificationType =
+  | 'ASIGNACION'
+  | 'REASIGNACION'
+  | 'HORARIO'
+  | 'CONFLICTO'
+  | 'PUBLICACION'
+  | 'EVENTO';
+
+export interface CoordinationNotification {
+  id: string;
+  coordinatorId: string;
+  tipo: CoordinationNotificationType;
+  titulo: string;
+  detalle: string;
+  createdAt: string;
+  isRead: boolean;
+  relatedGroupId?: string;
+  relatedTeacherId?: string;
 }

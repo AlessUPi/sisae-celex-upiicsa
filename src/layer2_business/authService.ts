@@ -6,18 +6,161 @@
 
 import { dbRepository } from '../layer3_data/dbRepository';
 import { layerLogger } from './layerLogger';
-import type { 
-  AuthSession, 
-  Student, 
-  CareerUPIICSA, 
-  TurnoType, 
-  TipoAspirante, 
-  PersistedSessionData, 
-  UserRole 
+import {
+  getConfiguredAuthMode,
+  getResolvedAuthConfiguration,
+  isDemoIsolatedMode
+} from './authModeConfig';
+import { sha256Hex } from './auth/sha256';
+import {
+  isRoleAllowedForAuthContext,
+  isValidAuthPortalContext,
+  type AuthPortalContext,
+} from './portalAuthContext';
+import {
+  findManagedAccountByIdentifier,
+  isLocalAccountDisabled,
+  readLocalManagedAccounts,
+  upsertLocalManagedAccount,
+  type LocalManagedAccount,
+  type ManagedStaffRole,
+} from './localManagedAccountsStore';
+import type {
+  AuthExecutionMode,
+  AuthSession,
+  Student,
+  CareerUPIICSA,
+  TurnoType,
+  TipoAspirante,
+  PersistedSessionData,
+  UserRole
 } from '../types';
 
 export const SESSION_STORAGE_KEY = 'sisae_celex_auth_session';
 export const NAV_STORAGE_KEY = 'sisae_celex_nav_state';
+export const LOCAL_CREDENTIALS_STORAGE_KEY = 'sisae_celex_local_credentials_v1';
+export const MIN_LOCAL_PASSWORD_LENGTH = 8;
+
+const COMMON_DISALLOWED_PASSWORDS: ReadonlySet<string> = new Set([
+  '123456',
+  '12345678',
+  '123456789',
+  '1234567890',
+  '00000000',
+  '11111111',
+  'password',
+  'password1',
+  'password123',
+  'qwerty',
+  'qwerty123',
+  'abc12345',
+  'letmein',
+  'welcome1',
+  'contraseña',
+  'contrasena',
+  'admin',
+  'admin123',
+  'admin1234',
+  'docente123',
+  'ventanilla123',
+  'alumno123',
+  'externo123',
+  'ipn12345',
+  'upiicsa123',
+  'celex123',
+  'sisae123'
+]);
+
+interface LocalCredentialRecord {
+  accountKey: string;
+  salt: string;
+  hash: string;
+  updatedAt: string;
+}
+
+export interface LocalAccountSummary {
+  accountKey: string;
+  rol: UserRole;
+  nombre: string;
+  identificadorPrincipal: string;
+  activo: boolean;
+  hasConfiguredPassword: boolean;
+}
+
+export interface BootstrapAccountInput {
+  rol: ManagedStaffRole;
+  nombre: string;
+  correo: string;
+  identificador?: string;
+  password: string;
+  confirmPassword?: string;
+}
+
+export interface BootstrapStatusSummary {
+  hasConfiguredAdmin: boolean;
+  hasConfiguredCoordinator: boolean;
+  hasConfiguredAdministrative: boolean;
+  activeAdmins: number;
+  activeCoordinators: number;
+  activeAdministrative: number;
+}
+
+export function validateNewLocalPassword(
+  password: string,
+  confirmPassword?: string
+): { valid: boolean; error?: string } {
+  const raw = typeof password === 'string' ? password : '';
+  if (!raw || raw.trim().length === 0) {
+    return { valid: false, error: 'La contraseña es obligatoria y no puede estar vacía.' };
+  }
+  if (raw.length < MIN_LOCAL_PASSWORD_LENGTH) {
+    return {
+      valid: false,
+      error: `La contraseña debe contener al menos ${MIN_LOCAL_PASSWORD_LENGTH} caracteres.`
+    };
+  }
+  if (COMMON_DISALLOWED_PASSWORDS.has(raw.trim().toLowerCase())) {
+    return {
+      valid: false,
+      error: 'La contraseña elegida es demasiado común o de demostración. Elige una contraseña individual más segura.'
+    };
+  }
+  if (confirmPassword !== undefined && raw !== confirmPassword) {
+    return {
+      valid: false,
+      error: 'La confirmación de contraseña no coincide.'
+    };
+  }
+  return { valid: true };
+}
+
+function generateLocalSalt(accountKey: string): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch {
+    // Fallback determinista-aleatorio para entornos sin crypto.getRandomValues
+  }
+  return sha256Hex(`${accountKey}|${Date.now()}|${Math.random()}`).slice(0, 32);
+}
+
+function hashLocalPassword(salt: string, password: string): string {
+  return sha256Hex(`sisae-local-cred-v1:${salt}:${password}`);
+}
+
+const GENERIC_INVALID_CREDENTIALS_MSG =
+  'Credenciales incorrectas. Verifica tu identificador y contraseña.';
+
+const GENERIC_CONTEXTUAL_AUTH_ERROR_MSG =
+  'Credenciales incorrectas o no autorizadas para el portal seleccionado. Verifica tus datos de acceso.';
+
+const UNCONFIGURED_LOCAL_CREDENTIAL_MSG =
+  'Esta cuenta aún no tiene una contraseña individual configurada en este entorno local. Configura primero tus credenciales privadas locales.';
 
 // Configuración de inactividad institucional (10 minutos por defecto, 2 minutos de pre-aviso)
 export const DEFAULT_INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
@@ -39,17 +182,22 @@ class AuthService {
   private listeners: ((session: AuthSession) => void)[] = [];
 
   constructor() {
-    this.restoreSession();
+    if (isDemoIsolatedMode()) {
+      this.restoreSession();
+    }
     this.initCrossTabSync();
   }
 
   /**
    * Sincronización en tiempo real entre pestañas del navegador (storage event).
-   * Si otra pestaña cierra sesión o renueva actividad, esta pestaña se sincroniza inmediatamente.
+   * Activa únicamente en DEMO_ISOLATED (nunca contamina SUPABASE_AUTH ni CONFIG_ERROR).
    */
   private initCrossTabSync() {
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', (event: StorageEvent) => {
+        if (!isDemoIsolatedMode()) {
+          return;
+        }
         if (event.key === SESSION_STORAGE_KEY) {
           if (!event.newValue) {
             // Cierre de sesión en otra pestaña
@@ -75,9 +223,17 @@ class AuthService {
 
   /**
    * Restaura la sesión desde localStorage validando su vigencia contra el temporizador de inactividad.
-   * Si la sesión ha superado los 10 minutos sin actividad, se invalida de inmediato.
+   * Exclusivo de DEMO_ISOLATED; en SUPABASE_AUTH o CONFIG_ERROR permanece fail-closed.
    */
   private restoreSession() {
+    if (!isDemoIsolatedMode()) {
+      this.session = { user: null, isAuthenticated: false };
+      return;
+    }
+    if (typeof localStorage === 'undefined') {
+      this.session = { user: null, isAuthenticated: false };
+      return;
+    }
     try {
       const stored = localStorage.getItem(SESSION_STORAGE_KEY);
       if (!stored) {
@@ -118,11 +274,11 @@ class AuthService {
         // Sesión caducada por inactividad
         const prevUserName = sessionData.user.nombre || sessionData.user.identificador;
         const prevUserRole = sessionData.user.rol || 'ALUMNO';
-        
+
         this.session = { user: null, isAuthenticated: false };
         this.lastActivityTime = 0;
         this.sessionExpiredNotice = `Tu sesión en SISAE-CELEX ha expirado tras ${timeoutMin} minutos de inactividad por seguridad institucional.`;
-        
+
         localStorage.removeItem(SESSION_STORAGE_KEY);
         localStorage.removeItem(NAV_STORAGE_KEY);
 
@@ -165,7 +321,7 @@ class AuthService {
         'CAPA_2_NEGOCIO',
         'RESTORE_SESSION',
         `Sesión restaurada exitosamente para: ${this.session.user?.nombre} (${this.session.user?.rol})`,
-        { 
+        {
           userId: this.session.user?.id,
           rol: this.session.user?.rol,
           lastActivity: new Date(lastActivity).toLocaleTimeString()
@@ -183,6 +339,9 @@ class AuthService {
    * NUNCA almacena contraseñas.
    */
   private savePersistedSession() {
+    if (!isDemoIsolatedMode() || typeof localStorage === 'undefined') {
+      return;
+    }
     try {
       if (this.session.isAuthenticated && this.session.user) {
         const safeUser = { ...this.session.user };
@@ -210,6 +369,9 @@ class AuthService {
   }
 
   public getSession(): AuthSession {
+    if (!isDemoIsolatedMode()) {
+      return { user: null, isAuthenticated: false };
+    }
     return this.session;
   }
 
@@ -229,7 +391,7 @@ class AuthService {
   // -------------------------------------------------------------------------
   // CONTROL DE VIGENCIA, INACTIVIDAD Y RENOVACIÓN DE SESIÓN
   // -------------------------------------------------------------------------
-  
+
   /**
    * Registra una interacción del usuario (clic, scroll, tecla) con estrangulamiento (throttle de 10s).
    */
@@ -328,6 +490,22 @@ class AuthService {
     this.sessionExpiredNotice = null;
   }
 
+  public getAuthMode(): AuthExecutionMode | null {
+    return getConfiguredAuthMode();
+  }
+
+  public isInitializing(): boolean {
+    return false;
+  }
+
+  private getBlockedDemoModeMessage(): string {
+    const resolved = getResolvedAuthConfiguration();
+    if (!resolved.ok) {
+      return resolved.error.userMessage;
+    }
+    return 'La autenticación simulada de demostración está bloqueada en modalidad SUPABASE_AUTH (flujo real reservado a Fase B.4).';
+  }
+
   // -------------------------------------------------------------------------
   // VALIDACIÓN DE AUTORIZACIÓN Y ROLES EN CAPA 2 (NO CONFIAR EN EL CLIENTE)
   // -------------------------------------------------------------------------
@@ -407,186 +585,129 @@ class AuthService {
   }
 
   // -------------------------------------------------------------------------
-  // DETECCIÓN AUTOMÁTICA INTELIGENTE DE ROL MEDIANTE CREDENCIALES
-  // Permite un punto único de acceso redirigiendo a los 4 portales
+  // ALMACÉN LOCAL DE HASHES CON SAL POR CUENTA (SOLO DEMO_ISOLATED)
+  // Nunca almacena contraseñas en texto plano ni las expone en consola/UI.
+  // ADVERTENCIA: No sustituye autenticación de servidor (Supabase Auth).
   // -------------------------------------------------------------------------
-  public detectRoleFromIdentifier(identificador: string): 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR' | null {
-    const cleanId = (identificador || '').trim().toLowerCase();
-    if (!cleanId) return null;
-
-    // 1. Coordinador General / UDI
-    if (['admin', 'coordinador', 'udi', 'udi.celex.upiicsa@ipn.mx', 'mario.bizarro@ipn.mx', 'coord'].includes(cleanId) || cleanId.includes('coord')) {
-      return 'COORDINADOR';
+  private readLocalCredentials(): Record<string, LocalCredentialRecord> {
+    if (!isDemoIsolatedMode() || typeof localStorage === 'undefined') {
+      return {};
     }
-
-    // 2. Personal Administrativo / Control Escolar / Ventanilla
-    if (['ventanilla', 'administrativo', 'escolar', 'servicios.escolares', 'patricia.morales@ipn.mx', 'ventanilla.celex@ipn.mx', 'admin_ventanilla'].includes(cleanId) || cleanId.includes('ventanilla') || cleanId.includes('adminis')) {
-      return 'ADMINISTRATIVO';
+    try {
+      const raw = localStorage.getItem(LOCAL_CREDENTIALS_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, LocalCredentialRecord>) : {};
+    } catch {
+      return {};
     }
-
-    // 3. Docentes de Lenguas Extranjeras
-    const isTeacher = dbRepository.getTeachers().some(
-      t => t.id.toLowerCase() === cleanId ||
-           t.correo.toLowerCase() === cleanId ||
-           t.nombreCompleto.toLowerCase().includes(cleanId)
-    );
-    if (isTeacher || cleanId.startsWith('prof-') || (cleanId.includes('@ipn.mx') && !cleanId.includes('alumno') && !cleanId.includes('udi'))) {
-      return 'DOCENTE';
-    }
-
-    // 4. Alumnos y Aspirantes
-    const isStudent = dbRepository.getStudents().some(
-      s => s.boleta.toLowerCase() === cleanId ||
-           (s.rfc && s.rfc.toLowerCase() === cleanId) ||
-           (s.curp && s.curp.toLowerCase() === cleanId) ||
-           s.correo.toLowerCase() === cleanId
-    );
-    if (isStudent || /^\d{10}$/.test(cleanId) || cleanId.startsWith('ext-') || cleanId.includes('@alumno.ipn.mx')) {
-      return 'ALUMNO';
-    }
-
-    return null;
   }
 
-  // -------------------------------------------------------------------------
-  // LOGIN DE USUARIO (ALUMNO O ADMINISTRADOR UDI)
-  // -------------------------------------------------------------------------
-  public login(identificador: string, password?: string): { success: boolean; message: string; session?: AuthSession } {
-    const cleanId = identificador.trim();
-    this.lastActivityTime = Date.now();
-    this.createdAtTime = Date.now();
-    this.clearExpiredNotice();
+  private writeLocalCredentials(records: Record<string, LocalCredentialRecord>): void {
+    if (!isDemoIsolatedMode() || typeof localStorage === 'undefined') {
+      return;
+    }
+    localStorage.setItem(LOCAL_CREDENTIALS_STORAGE_KEY, JSON.stringify(records));
+  }
 
-    layerLogger.addLog(
-      'CAPA_2_NEGOCIO',
-      'AUTH_LOGIN_REQUEST',
-      `Intento de autenticación para identificador: ${cleanId}`,
-      { identificador: cleanId }
-    );
+  private resolveLocalAccountByIdentifier(identificador: string): {
+    accountKey: string;
+    rol: UserRole;
+    nombre: string;
+    identificadorPrincipal: string;
+    activo: boolean;
+    userPayload: NonNullable<AuthSession['user']>;
+    auditAction: string;
+    auditDetail: string;
+  } | null {
+    const cleanId = (identificador || '').trim();
+    const lower = cleanId.toLowerCase();
+    if (!lower) return null;
 
-    // 1. Caso Administrador / Coordinador UDI - CELEX UPIICSA
-    if (cleanId.toLowerCase() === 'admin' || cleanId.toLowerCase() === 'coordinador' || cleanId.toLowerCase() === 'udi' || cleanId.toLowerCase() === 'mario.bizarro@ipn.mx') {
-      if (!password || password === 'admin123' || password === 'admin' || password === 'ipn12345') {
-        this.session = {
-          user: {
-            id: 'coord-udi-celex-01',
-            identificador: 'coordinador',
-            nombre: 'Ing. Mario Bizarro Moreno',
-            correo: 'udi.celex.upiicsa@ipn.mx',
-            rol: 'COORDINADOR',
-            tipoAspirante: 'INTERNO_IPN'
-          },
-          token: `jwt-sisae-coord-${Date.now()}`,
-          isAuthenticated: true
-        };
-
-        dbRepository.addAuditLog({
-          usuario: 'Ing. Mario Bizarro Moreno (Coordinador UDI - CELEX)',
-          rol: 'COORDINADOR',
-          accion: 'LOGIN_COORDINADOR_SUCCESS',
-          ipOrigen: '148.204.64.2 (UDI Nodo Central)',
-          detalles: 'Acceso autenticado al portal de Coordinación General del módulo CELEX.',
-          modulo: 'CELEX',
-          nivelSeguridad: 'SUCCESS'
-        });
-
-        this.notify();
-        return { success: true, message: 'Bienvenido al Portal del Coordinador General CELEX', session: this.session };
-      } else {
-        return { success: false, message: 'Contraseña de coordinador incorrecta (Usa "admin123").' };
-      }
+    // 1. Cuentas institucionales gestionadas (ADMIN, COORDINADOR, ADMINISTRATIVO)
+    const managed = findManagedAccountByIdentifier(cleanId);
+    if (managed) {
+      const auditMap: Record<ManagedStaffRole, { action: string; detail: string }> = {
+        ADMIN: {
+          action: 'LOGIN_ADMIN_SUCCESS',
+          detail: 'Acceso autenticado con credencial individual como Administrador del sistema CELEX.'
+        },
+        COORDINADOR: {
+          action: 'LOGIN_COORDINADOR_SUCCESS',
+          detail: 'Acceso autenticado con credencial individual al portal de Coordinación CELEX.'
+        },
+        ADMINISTRATIVO: {
+          action: 'LOGIN_ADMINISTRATIVO_SUCCESS',
+          detail: 'Acceso autenticado con credencial individual al portal Administrativo CELEX.'
+        },
+      };
+      return {
+        accountKey: managed.id,
+        rol: managed.rol,
+        nombre: managed.nombre,
+        identificadorPrincipal: managed.correo,
+        activo: managed.activo,
+        userPayload: {
+          id: managed.id,
+          identificador: managed.identificador,
+          nombre: managed.nombre,
+          correo: managed.correo,
+          telefono: managed.telefono,
+          rfc: managed.rfc,
+          rol: managed.rol,
+          tipoAspirante: 'INTERNO_IPN'
+        },
+        auditAction: auditMap[managed.rol].action,
+        auditDetail: auditMap[managed.rol].detail
+      };
     }
 
-    // 2. Caso Personal Administrativo / Control Escolar / Ventanilla
-    if (cleanId.toLowerCase() === 'ventanilla' || cleanId.toLowerCase() === 'administrativo' || cleanId.toLowerCase() === 'escolar' || cleanId.toLowerCase() === 'patricia.morales@ipn.mx' || cleanId.toLowerCase() === 'ventanilla.celex@ipn.mx') {
-      if (!password || password === 'admin123' || password === 'admin' || password === 'ventanilla123' || password === 'ipn12345') {
-        this.session = {
-          user: {
-            id: 'admin-ventanilla-01',
-            identificador: 'ventanilla',
-            nombre: 'Lic. Patricia Morales Estrada',
-            correo: 'ventanilla.celex@ipn.mx',
-            rol: 'ADMINISTRATIVO',
-            tipoAspirante: 'INTERNO_IPN'
-          },
-          token: `jwt-sisae-admin-${Date.now()}`,
-          isAuthenticated: true
-        };
-
-        dbRepository.addAuditLog({
-          usuario: 'Lic. Patricia Morales Estrada (Ventanilla Escolar)',
-          rol: 'ADMINISTRATIVO',
-          accion: 'LOGIN_ADMINISTRATIVO_SUCCESS',
-          ipOrigen: '148.204.67.5 (Ventanilla CELEX Edificio A)',
-          detalles: 'Acceso autenticado al portal administrativo de validación y control escolar CELEX.',
-          modulo: 'CELEX',
-          nivelSeguridad: 'SUCCESS'
-        });
-
-        this.notify();
-        return { success: true, message: 'Bienvenido al Portal Administrativo y Control Escolar CELEX', session: this.session };
-      } else {
-        return { success: false, message: 'Contraseña administrativa incorrecta (Usa "admin123").' };
-      }
-    }
-
-    // 2. Caso Docente / Profesor CELEX (por ID prof-01, correo @ipn.mx, o nombre)
+    // 2. Docentes de Lenguas Extranjeras (coincidencia exacta por ID o correo; sin subcadenas de nombre)
     const teacher = dbRepository.getTeachers().find(
-      t => t.id.toLowerCase() === cleanId.toLowerCase() ||
-           t.correo.toLowerCase() === cleanId.toLowerCase() ||
-           t.nombreCompleto.toLowerCase().includes(cleanId.toLowerCase())
+      (t) => t.id.toLowerCase() === lower || t.correo.toLowerCase() === lower
     );
-
     if (teacher) {
-      if (!password || password === 'docente123' || password === teacher.password || password === 'admin' || password === 'ipn12345') {
-        this.session = {
-          user: {
-            id: teacher.id,
-            identificador: teacher.correo,
-            nombre: teacher.nombreCompleto,
-            correo: teacher.correo,
-            rol: 'DOCENTE',
-            teacherId: teacher.id,
-            especialidad: teacher.especialidad,
-            certificaciones: teacher.certificaciones,
-            avatarUrl: teacher.avatarUrl
-          },
-          token: `jwt-sisae-doc-${Date.now()}`,
-          isAuthenticated: true
-        };
-
-        dbRepository.addAuditLog({
-          usuario: `${teacher.nombreCompleto} (Docente CELEX)`,
+      return {
+        accountKey: teacher.id,
+        rol: 'DOCENTE',
+        nombre: teacher.nombreCompleto,
+        identificadorPrincipal: teacher.correo,
+        activo: teacher.activo !== false && !isLocalAccountDisabled(teacher.id),
+        userPayload: {
+          id: teacher.id,
+          identificador: teacher.correo,
+          nombre: teacher.nombreCompleto,
+          correo: teacher.correo,
           rol: 'DOCENTE',
-          accion: 'LOGIN_DOCENTE_SUCCESS',
-          ipOrigen: '148.204.64.18 (Red Académica CELEX)',
-          detalles: `Inicio de sesión exitoso en el portal docente de calificaciones ordinarias CELEX.`,
-          modulo: 'CELEX',
-          nivelSeguridad: 'SUCCESS'
-        });
-
-        this.notify();
-        return { success: true, message: `Bienvenido(a) Prof(a). ${teacher.nombreCompleto}`, session: this.session };
-      } else {
-        return { success: false, message: 'Contraseña de docente incorrecta (Usa "docente123").' };
-      }
+          teacherId: teacher.id,
+          especialidad: teacher.especialidad,
+          certificaciones: teacher.certificaciones,
+          avatarUrl: teacher.avatarUrl
+        },
+        auditAction: 'LOGIN_DOCENTE_SUCCESS',
+        auditDetail: 'Inicio de sesión con credencial individual en el portal docente CELEX.'
+      };
     }
 
-    // 3. Caso Alumno / Aspirante (por Boleta o por RFC o CURP o Correo)
+    // 3. Alumnos / Aspirantes (coincidencia exacta por boleta, RFC, CURP o correo)
     const student = dbRepository.getStudents().find(
-      s => s.boleta.toLowerCase() === cleanId.toLowerCase() ||
-           (cleanId === '2022601144' && s.boleta === '2022600790') ||
-           (cleanId === '2022600790' && s.boleta === '2022601144') ||
-           (s.rfc && s.rfc.toLowerCase() === cleanId.toLowerCase()) ||
-           (s.curp && s.curp.toLowerCase() === cleanId.toLowerCase()) ||
-           s.correo.toLowerCase() === cleanId.toLowerCase()
+      (s) =>
+        s.boleta.toLowerCase() === lower ||
+        (s.rfc && s.rfc.toLowerCase() === lower) ||
+        (s.curp && s.curp.toLowerCase() === lower) ||
+        s.correo.toLowerCase() === lower
     );
-
     if (student) {
-      this.session = {
-        user: {
+      return {
+        accountKey: student.id,
+        rol: 'ALUMNO',
+        nombre: student.nombreCompleto,
+        identificadorPrincipal: student.boleta,
+        activo: !isLocalAccountDisabled(student.id),
+        userPayload: {
           id: student.id,
           identificador: student.boleta,
+          boleta: student.boleta,
           rfc: student.rfc,
           curp: student.curp,
           nombre: student.nombreCompleto,
@@ -595,36 +716,482 @@ class AuthService {
           rol: 'ALUMNO',
           tipoAspirante: student.tipoAspirante,
           carrera: student.carrera,
-          unidadAcademica: student.unidadAcademica || (student.tipoAspirante === 'INTERNO_IPN' ? 'UPIICSA' : 'CELEX UPIICSA'),
+          unidadAcademica:
+            student.unidadAcademica ||
+            (student.tipoAspirante === 'INTERNO_IPN' ? 'UPIICSA' : 'CELEX UPIICSA'),
           semestre: student.semestre,
           turno: student.turno
         },
-        token: `jwt-sisae-std-${Date.now()}`,
-        isAuthenticated: true
+        auditAction: 'LOGIN_STUDENT_SUCCESS',
+        auditDetail: `Inicio de sesión con credencial individual en el portal del alumno CELEX (${student.tipoAspirante}).`
       };
-
-      dbRepository.addAuditLog({
-        usuario: `${student.nombreCompleto} (${student.boleta})`,
-        rol: 'ALUMNO',
-        accion: 'LOGIN_STUDENT_SUCCESS',
-        ipOrigen: '148.204.67.12 (Red UPIICSA)',
-        detalles: `Inicio de sesión exitoso en el portal del alumno CELEX (${student.tipoAspirante}).`,
-        modulo: 'CELEX',
-        nivelSeguridad: 'INFO'
-      });
-
-      this.notify();
-      return { success: true, message: `Bienvenido(a), ${student.nombreCompleto}`, session: this.session };
     }
 
+    return null;
+  }
+
+  /**
+   * Configura o actualiza de forma privada la contraseña individual de una cuenta local
+   * en DEMO_ISOLATED, almacenando exclusivamente su hash SHA-256 con sal única por cuenta
+   * e impidiendo contraseñas compartidas entre cuentas distintas.
+   */
+  public configureLocalCredential(
+    identificador: string,
+    newPassword: string,
+    confirmPassword?: string
+  ): { success: boolean; message: string } {
+    if (!isDemoIsolatedMode()) {
+      return { success: false, message: this.getBlockedDemoModeMessage() };
+    }
+
+    const account = this.resolveLocalAccountByIdentifier(identificador);
+    if (!account) {
+      return {
+        success: false,
+        message: 'No se encontró una cuenta local asociada al identificador indicado.'
+      };
+    }
+
+    const pwCheck = validateNewLocalPassword(newPassword, confirmPassword);
+    if (!pwCheck.valid) {
+      return { success: false, message: pwCheck.error! };
+    }
+
+    const records = this.readLocalCredentials();
+    for (const [existingKey, rec] of Object.entries(records)) {
+      if (existingKey !== account.accountKey && hashLocalPassword(rec.salt, newPassword) === rec.hash) {
+        return {
+          success: false,
+          message: 'No se permiten contraseñas compartidas entre cuentas distintas. Asigna una contraseña individual.'
+        };
+      }
+    }
+
+    const salt = generateLocalSalt(account.accountKey);
+    records[account.accountKey] = {
+      accountKey: account.accountKey,
+      salt,
+      hash: hashLocalPassword(salt, newPassword),
+      updatedAt: new Date().toISOString()
+    };
+    this.writeLocalCredentials(records);
+
     return {
-      success: false,
-      message: 'No se encontró ningún alumno con esa Boleta, RFC o Correo. Si es tu primera vez, puedes registrarte o utilizar un acceso rápido de prueba.'
+      success: true,
+      message: `Credencial individual configurada para la cuenta ${account.identificadorPrincipal} (${account.rol}).`
+    };
+  }
+
+  public hasLocalCredential(identificador: string): boolean {
+    if (!isDemoIsolatedMode()) return false;
+    const account = this.resolveLocalAccountByIdentifier(identificador);
+    if (!account) return false;
+    const records = this.readLocalCredentials();
+    return Boolean(records[account.accountKey]);
+  }
+
+  public hasConfiguredCredentialForKey(accountKey: string): boolean {
+    if (!isDemoIsolatedMode()) return false;
+    const records = this.readLocalCredentials();
+    return Boolean(records[accountKey]);
+  }
+
+  /**
+   * Sincroniza únicamente los metadatos de perfil de la sesión activa cuando un ADMIN
+   * actualiza su propia cuenta desde Gestión de usuarios. Jamás modifica id, rol ni contraseña.
+   */
+  public syncActiveSessionUserProfile(
+    accountKey: string,
+    patch: {
+      nombre?: string;
+      correo?: string;
+      telefono?: string;
+      rfc?: string;
+      identificador?: string;
+    }
+  ): void {
+    if (!isDemoIsolatedMode() || !this.session.isAuthenticated || !this.session.user) {
+      return;
+    }
+    if (this.session.user.id !== accountKey) {
+      return;
+    }
+    this.session = {
+      ...this.session,
+      user: {
+        ...this.session.user,
+        nombre: patch.nombre !== undefined ? patch.nombre : this.session.user.nombre,
+        correo: patch.correo !== undefined ? patch.correo : this.session.user.correo,
+        telefono: patch.telefono !== undefined ? patch.telefono : this.session.user.telefono,
+        rfc: patch.rfc !== undefined ? patch.rfc : this.session.user.rfc,
+        identificador:
+          patch.identificador !== undefined ? patch.identificador : this.session.user.identificador,
+      },
+    };
+    this.notify();
+  }
+
+  /**
+   * Procedimiento técnico controlado de aprovisionamiento inicial (Bootstrap)
+   * exclusivo de DEMO_ISOLATED. Permite inicializar de forma privada el primer
+   * ADMIN, el primer COORDINADOR o el personal ADMINISTRATIVO inicial sin
+   * almacenar contraseñas en texto plano ni en código fuente.
+   *
+   * Una vez inicializada una cuenta activa de un rol privilegiado, bloquea
+   * nuevos bootstraps para ese rol y exige operar autenticado como ADMIN en
+   * Gestión de usuarios.
+   */
+  public bootstrapInitialAccount(input: BootstrapAccountInput): {
+    success: boolean;
+    message: string;
+    account?: LocalManagedAccount;
+  } {
+    if (!isDemoIsolatedMode()) {
+      return { success: false, message: this.getBlockedDemoModeMessage() };
+    }
+
+    const allowedBootstrapRoles: readonly ManagedStaffRole[] = [
+      'ADMIN',
+      'COORDINADOR',
+      'ADMINISTRATIVO',
+    ];
+    if (!allowedBootstrapRoles.includes(input.rol)) {
+      return {
+        success: false,
+        message: 'El procedimiento de bootstrap inicial únicamente admite roles ADMIN, COORDINADOR o ADMINISTRATIVO.'
+      };
+    }
+
+    const cleanNombre = (input.nombre || '').trim();
+    if (cleanNombre.length < 3) {
+      return { success: false, message: 'Ingresa un nombre válido de al menos 3 caracteres.' };
+    }
+
+    const cleanCorreo = (input.correo || '').trim().toLowerCase();
+    if (!cleanCorreo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanCorreo)) {
+      return { success: false, message: 'Ingresa un correo electrónico ficticio válido.' };
+    }
+
+    const cleanIdentificador = (input.identificador || cleanCorreo).trim().toLowerCase();
+    const confirmPw = input.confirmPassword !== undefined ? input.confirmPassword : input.password;
+    const pwCheck = validateNewLocalPassword(input.password, confirmPw);
+    if (!pwCheck.valid) {
+      return { success: false, message: pwCheck.error! };
+    }
+
+    const records = this.readLocalCredentials();
+    const managedAccounts = readLocalManagedAccounts();
+
+    // Verificar si ya existe al menos una cuenta activa con credencial configurada para este rol
+    const alreadyConfiguredForRole = managedAccounts.some(
+      (acc) => acc.rol === input.rol && acc.activo && Boolean(records[acc.id])
+    );
+    if (alreadyConfiguredForRole) {
+      return {
+        success: false,
+        message: `Ya existe una cuenta activa de rol ${input.rol} inicializada en este entorno. Inicia sesión como ADMIN y utiliza la sección interna Gestión de usuarios.`
+      };
+    }
+
+    // Buscar si coincide con una cuenta base sin configurar del mismo rol
+    const existingByCorreo = findManagedAccountByIdentifier(cleanCorreo);
+    const existingById = findManagedAccountByIdentifier(cleanIdentificador);
+    const matchedManaged = existingByCorreo || existingById;
+
+    if (matchedManaged && matchedManaged.rol !== input.rol) {
+      return {
+        success: false,
+        message: 'El correo o identificador indicado ya pertenece a otra cuenta de distinto rol.'
+      };
+    }
+
+    if (!matchedManaged) {
+      const collidesTeacher = dbRepository
+        .getTeachers()
+        .some((t) => t.correo.toLowerCase() === cleanCorreo || t.id.toLowerCase() === cleanIdentificador);
+      const collidesStudent = dbRepository
+        .getStudents()
+        .some(
+          (s) =>
+            s.correo.toLowerCase() === cleanCorreo ||
+            s.boleta.toLowerCase() === cleanIdentificador ||
+            (s.rfc && s.rfc.toLowerCase() === cleanIdentificador)
+        );
+      if (collidesTeacher || collidesStudent) {
+        return {
+          success: false,
+          message: 'El correo o identificador indicado ya está registrado en el sistema.'
+        };
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const targetAccount: LocalManagedAccount = matchedManaged
+      ? {
+          ...matchedManaged,
+          nombre: cleanNombre,
+          activo: true,
+          actualizadoEn: nowIso,
+        }
+      : {
+          id: `${input.rol.toLowerCase()}-boot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          rol: input.rol,
+          nombre: cleanNombre,
+          correo: cleanCorreo,
+          identificador: cleanIdentificador,
+          aliases: cleanIdentificador !== cleanCorreo ? [cleanIdentificador, cleanCorreo] : [cleanCorreo],
+          activo: true,
+          origen: 'BOOTSTRAP_LOCAL',
+          creadoEn: nowIso,
+          actualizadoEn: nowIso,
+          creadoPor: 'BOOTSTRAP_TECNICO_LOCAL',
+        };
+
+    // Impedir contraseñas compartidas con cualquier otra cuenta configurada
+    for (const [existingKey, rec] of Object.entries(records)) {
+      if (existingKey !== targetAccount.id && hashLocalPassword(rec.salt, input.password) === rec.hash) {
+        return {
+          success: false,
+          message: 'No se permiten contraseñas compartidas entre cuentas distintas. Asigna una contraseña individual.'
+        };
+      }
+    }
+
+    upsertLocalManagedAccount(targetAccount);
+
+    const salt = generateLocalSalt(targetAccount.id);
+    records[targetAccount.id] = {
+      accountKey: targetAccount.id,
+      salt,
+      hash: hashLocalPassword(salt, input.password),
+      updatedAt: nowIso
+    };
+    this.writeLocalCredentials(records);
+
+    dbRepository.addAuditLog({
+      usuario: 'BOOTSTRAP_TECNICO_LOCAL',
+      rol: 'ADMIN',
+      accion: 'BOOTSTRAP_CUENTA_INICIAL',
+      ipOrigen: 'LOCAL_DEMO_SIN_IP',
+      detalles: `Aprovisionamiento inicial controlado completado para ${targetAccount.nombre} (${targetAccount.correo}) con rol ${targetAccount.rol}.`,
+      modulo: 'CELEX',
+      nivelSeguridad: 'SUCCESS'
+    });
+
+    return {
+      success: true,
+      message: `Cuenta inicial ${targetAccount.rol} configurada correctamente (${targetAccount.correo}).`,
+      account: targetAccount
+    };
+  }
+
+  public getBootstrapStatus(): BootstrapStatusSummary {
+    if (!isDemoIsolatedMode()) {
+      return {
+        hasConfiguredAdmin: false,
+        hasConfiguredCoordinator: false,
+        hasConfiguredAdministrative: false,
+        activeAdmins: 0,
+        activeCoordinators: 0,
+        activeAdministrative: 0,
+      };
+    }
+    const managed = readLocalManagedAccounts();
+    const records = this.readLocalCredentials();
+    const activeAdmins = managed.filter((a) => a.rol === 'ADMIN' && a.activo);
+    const activeCoordinators = managed.filter((a) => a.rol === 'COORDINADOR' && a.activo);
+    const activeAdministrative = managed.filter((a) => a.rol === 'ADMINISTRATIVO' && a.activo);
+
+    return {
+      hasConfiguredAdmin: activeAdmins.some((a) => Boolean(records[a.id])),
+      hasConfiguredCoordinator: activeCoordinators.some((a) => Boolean(records[a.id])),
+      hasConfiguredAdministrative: activeAdministrative.some((a) => Boolean(records[a.id])),
+      activeAdmins: activeAdmins.length,
+      activeCoordinators: activeCoordinators.length,
+      activeAdministrative: activeAdministrative.length,
+    };
+  }
+
+  public listLocalAccountSummary(): LocalAccountSummary[] {
+    if (!isDemoIsolatedMode()) return [];
+    const records = this.readLocalCredentials();
+    const list: LocalAccountSummary[] = [];
+
+    for (const acc of readLocalManagedAccounts()) {
+      list.push({
+        accountKey: acc.id,
+        rol: acc.rol,
+        nombre: acc.nombre,
+        identificadorPrincipal: acc.correo,
+        activo: acc.activo,
+        hasConfiguredPassword: Boolean(records[acc.id])
+      });
+    }
+
+    for (const t of dbRepository.getTeachers()) {
+      list.push({
+        accountKey: t.id,
+        rol: 'DOCENTE',
+        nombre: t.nombreCompleto,
+        identificadorPrincipal: t.correo,
+        activo: t.activo !== false && !isLocalAccountDisabled(t.id),
+        hasConfiguredPassword: Boolean(records[t.id])
+      });
+    }
+
+    for (const s of dbRepository.getStudents()) {
+      list.push({
+        accountKey: s.id,
+        rol: 'ALUMNO',
+        nombre: s.nombreCompleto,
+        identificadorPrincipal: s.boleta,
+        activo: !isLocalAccountDisabled(s.id),
+        hasConfiguredPassword: Boolean(records[s.id])
+      });
+    }
+
+    return list;
+  }
+
+  // Enumeración previa de rol deshabilitada para evitar fuga de cuentas existentes (P0 Tramo A)
+  public detectRoleFromIdentifier(_identificador: string): 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR' | null {
+    return null;
+  }
+
+  // -------------------------------------------------------------------------
+  // LOGIN DE USUARIO CON VERIFICACIÓN ESTRICTA DE CREDENCIALES INDIVIDUALES
+  // Y VALIDACIÓN CONTEXTUAL POR PORTAL (P0 — TRAMO A.3)
+  // -------------------------------------------------------------------------
+  public login(
+    identificador: string,
+    password?: string,
+    options?: { portalContext?: AuthPortalContext }
+  ): { success: boolean; message: string; session?: AuthSession } {
+    // Barrera estricta de modo (B.3.3): jamás autenticar con lógica demo fuera de DEMO_ISOLATED
+    if (!isDemoIsolatedMode()) {
+      return {
+        success: false,
+        message: this.getBlockedDemoModeMessage()
+      };
+    }
+
+    const portalContext = options?.portalContext;
+    if (portalContext !== undefined && !isValidAuthPortalContext(portalContext)) {
+      return {
+        success: false,
+        message: GENERIC_CONTEXTUAL_AUTH_ERROR_MSG
+      };
+    }
+
+    const genericErrorMsg = portalContext
+      ? GENERIC_CONTEXTUAL_AUTH_ERROR_MSG
+      : GENERIC_INVALID_CREDENTIALS_MSG;
+
+    const cleanId = (identificador || '').trim();
+    const rawPassword = typeof password === 'string' ? password : '';
+
+    if (!cleanId || rawPassword.trim().length === 0) {
+      return {
+        success: false,
+        message: 'Debes ingresar tu identificador y contraseña.'
+      };
+    }
+
+    layerLogger.addLog(
+      'CAPA_2_NEGOCIO',
+      'AUTH_LOGIN_REQUEST',
+      'Solicitud de inicio de sesión recibida.'
+    );
+
+    const account = this.resolveLocalAccountByIdentifier(cleanId);
+    if (!account) {
+      return {
+        success: false,
+        message: genericErrorMsg
+      };
+    }
+
+    // Validación contextual por portal ANTES de exponer estado de cuenta o establecer sesión:
+    // jamás revela el rol real ni redirige hacia otro portal si no corresponde.
+    if (portalContext && !isRoleAllowedForAuthContext(account.rol, portalContext)) {
+      dbRepository.addAuditLog({
+        usuario: 'ACCESO_CONTEXTUAL_RECHAZADO',
+        rol: 'ALUMNO',
+        accion: 'LOGIN_CONTEXTO_PORTAL_RECHAZADO',
+        ipOrigen: 'LOCAL_DEMO_SIN_IP',
+        detalles: `Intento de acceso rechazado en el contexto de portal "${portalContext}" por no corresponder al perfil autorizado.`,
+        modulo: 'CELEX',
+        nivelSeguridad: 'WARNING'
+      });
+      return {
+        success: false,
+        message: GENERIC_CONTEXTUAL_AUTH_ERROR_MSG
+      };
+    }
+
+    if (!account.activo) {
+      dbRepository.addAuditLog({
+        usuario: `${account.nombre} (${account.identificadorPrincipal})`,
+        rol: account.rol,
+        accion: 'LOGIN_CUENTA_INACTIVA_BLOQUEADO',
+        ipOrigen: 'LOCAL_DEMO_SIN_IP',
+        detalles: `Intento de inicio de sesión bloqueado porque la cuenta ${account.identificadorPrincipal} se encuentra inactiva.`,
+        modulo: 'CELEX',
+        nivelSeguridad: 'WARNING'
+      });
+      return {
+        success: false,
+        message: 'Esta cuenta se encuentra inactiva. Contacta al administrador del sistema CELEX.'
+      };
+    }
+
+    const records = this.readLocalCredentials();
+    const credentialRecord = records[account.accountKey];
+    if (!credentialRecord) {
+      return {
+        success: false,
+        message: UNCONFIGURED_LOCAL_CREDENTIAL_MSG
+      };
+    }
+
+    const computedHash = hashLocalPassword(credentialRecord.salt, rawPassword);
+    if (computedHash !== credentialRecord.hash) {
+      return {
+        success: false,
+        message: genericErrorMsg
+      };
+    }
+
+    this.lastActivityTime = Date.now();
+    this.createdAtTime = Date.now();
+    this.clearExpiredNotice();
+
+    this.session = {
+      user: account.userPayload,
+      authMode: 'DEMO_ISOLATED',
+      isAuthenticated: true
+    };
+
+    dbRepository.addAuditLog({
+      usuario: `${account.nombre} (${account.identificadorPrincipal})`,
+      rol: account.rol,
+      accion: account.auditAction,
+      ipOrigen: 'LOCAL_DEMO_SIN_IP',
+      detalles: account.auditDetail,
+      modulo: 'CELEX',
+      nivelSeguridad: 'INFO'
+    });
+
+    this.notify();
+    return {
+      success: true,
+      message: `Bienvenido(a), ${account.nombre}`,
+      session: this.session
     };
   }
 
   // -------------------------------------------------------------------------
-  // REGISTRO DE NUEVO ALUMNO / ASPIRANTE (CON RFC)
+  // AUTORREGISTRO DE ALUMNO INTERNO / EXTERNO (ROL FIJO: ALUMNO)
   // -------------------------------------------------------------------------
   public registerStudent(data: {
     tipoAspirante: TipoAspirante;
@@ -638,9 +1205,22 @@ class AuthService {
     semestre?: number;
     turno: TurnoType;
     password?: string;
+    confirmPassword?: string;
   }): { success: boolean; message: string; student?: Student } {
-    if (data.tipoAspirante === 'INTERNO_IPN' && data.boleta) {
-      const boletaValidation = this.validateBoleta(data.boleta);
+    if (!isDemoIsolatedMode()) {
+      return {
+        success: false,
+        message: this.getBlockedDemoModeMessage()
+      };
+    }
+
+    const pwCheck = validateNewLocalPassword(data.password || '', data.confirmPassword);
+    if (!pwCheck.valid) {
+      return { success: false, message: pwCheck.error! };
+    }
+
+    if (data.tipoAspirante === 'INTERNO_IPN') {
+      const boletaValidation = this.validateBoleta(data.boleta || '');
       if (!boletaValidation.valid) {
         return { success: false, message: boletaValidation.error! };
       }
@@ -651,26 +1231,53 @@ class AuthService {
       return { success: false, message: rfcValidation.error! };
     }
 
-    const cleanBoleta = data.tipoAspirante === 'INTERNO_IPN' 
-      ? (data.boleta || '').trim() 
+    const cleanEmail = (data.correo || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { success: false, message: 'Ingresa un correo electrónico válido.' };
+    }
+
+    const cleanPhone = (data.telefono || '').trim();
+    if (cleanPhone.replace(/\D/g, '').length < 10) {
+      return { success: false, message: 'El teléfono móvil debe contener al menos 10 dígitos.' };
+    }
+
+    const cleanNombre = (data.nombreCompleto || '').trim();
+    if (cleanNombre.length < 3) {
+      return { success: false, message: 'Ingresa tu nombre completo.' };
+    }
+
+    const cleanBoleta = data.tipoAspirante === 'INTERNO_IPN'
+      ? (data.boleta || '').trim()
       : `EXT-${data.rfc.trim().toUpperCase().substring(0, 10)}`;
 
-    const existing = dbRepository.getStudents().find(s => 
+    const existing = dbRepository.getStudents().find(s =>
       s.boleta.toLowerCase() === cleanBoleta.toLowerCase() ||
-      (s.rfc && s.rfc.toUpperCase() === data.rfc.trim().toUpperCase())
+      (s.rfc && s.rfc.toUpperCase() === data.rfc.trim().toUpperCase()) ||
+      s.correo.toLowerCase() === cleanEmail
     );
     if (existing) {
-      return { success: false, message: 'Ya existe un usuario registrado con esa Boleta o RFC.' };
+      return { success: false, message: 'Ya existe un usuario registrado con esa Boleta, RFC o correo electrónico.' };
+    }
+
+    // Impedir contraseñas compartidas con otras cuentas locales existentes
+    const existingCredentials = this.readLocalCredentials();
+    for (const rec of Object.values(existingCredentials)) {
+      if (hashLocalPassword(rec.salt, data.password!) === rec.hash) {
+        return {
+          success: false,
+          message: 'Elige una contraseña individual distinta a las ya utilizadas en el sistema.'
+        };
+      }
     }
 
     const newStudent: Student = {
-      id: `alu-${Date.now()}`,
+      id: `alu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       boleta: cleanBoleta,
       rfc: data.rfc.trim().toUpperCase(),
       curp: data.curp ? data.curp.trim().toUpperCase() : undefined,
-      nombreCompleto: data.nombreCompleto.trim(),
-      correo: data.correo.trim().toLowerCase(),
-      telefono: data.telefono.trim(),
+      nombreCompleto: cleanNombre,
+      correo: cleanEmail,
+      telefono: cleanPhone,
       tipoAspirante: data.tipoAspirante,
       carrera: data.carrera,
       unidadAcademica: data.tipoAspirante === 'INTERNO_IPN' ? 'UPIICSA' : 'CELEX UPIICSA',
@@ -678,20 +1285,31 @@ class AuthService {
       turno: data.turno,
       nivelesAcreditados: [],
       creditosAcumulados: 0,
-      password: data.password || 'ipn12345',
       fechaRegistro: new Date().toISOString().split('T')[0]
     };
 
     dbRepository.saveStudent(newStudent);
 
+    // Guardar únicamente hash con sal (jamás contraseña en texto plano ni dentro de Student)
+    const salt = generateLocalSalt(newStudent.id);
+    existingCredentials[newStudent.id] = {
+      accountKey: newStudent.id,
+      salt,
+      hash: hashLocalPassword(salt, data.password!),
+      updatedAt: new Date().toISOString()
+    };
+    this.writeLocalCredentials(existingCredentials);
+
     this.session = {
       user: {
         id: newStudent.id,
         identificador: newStudent.boleta,
+        boleta: newStudent.boleta,
         rfc: newStudent.rfc,
         curp: newStudent.curp,
         nombre: newStudent.nombreCompleto,
         correo: newStudent.correo,
+        telefono: newStudent.telefono,
         rol: 'ALUMNO',
         tipoAspirante: newStudent.tipoAspirante,
         carrera: newStudent.carrera,
@@ -699,7 +1317,7 @@ class AuthService {
         semestre: newStudent.semestre,
         turno: newStudent.turno
       },
-      token: `jwt-sisae-new-${Date.now()}`,
+      authMode: 'DEMO_ISOLATED',
       isAuthenticated: true
     };
 
@@ -707,8 +1325,8 @@ class AuthService {
       usuario: `${newStudent.nombreCompleto} (${newStudent.boleta})`,
       rol: 'ALUMNO',
       accion: 'REGISTRO_NUEVO_ASPIRANTE',
-      ipOrigen: '148.204.67.12',
-      detalles: `Nuevo aspirante ${data.tipoAspirante} registrado en SISAE-CELEX.`,
+      ipOrigen: 'LOCAL_DEMO_SIN_IP',
+      detalles: `Nuevo aspirante ${data.tipoAspirante} registrado con credencial individual.`,
       modulo: 'CELEX',
       nivelSeguridad: 'SUCCESS'
     });
@@ -721,31 +1339,24 @@ class AuthService {
   }
 
   // -------------------------------------------------------------------------
-  // INICIOS RÁPIDOS PARA DEMOSTRACIÓN INSTITUCIONAL
+  // ACCESOS DIRECTOS DEMOSTRATIVOS DESHABILITADOS (P0 — TRAMO A)
   // -------------------------------------------------------------------------
-  public quickDemoLogin(role: 'ALUMNO_INTERNO' | 'ALUMNO_EXTERNO' | 'ADMIN' | 'ALUMNO' | 'DOCENTE' | 'DOCENTE_VANCE' | 'DOCENTE_WEBER' | 'ALUMNO_AVILA' | 'ADMINISTRATIVO' | 'COORDINADOR') {
-    if (role === 'COORDINADOR' || role === 'ADMIN') {
-      this.login('coordinador', 'admin123');
-    } else if (role === 'ADMINISTRATIVO') {
-      this.login('ventanilla', 'admin123');
-    } else if (role === 'DOCENTE' || role === 'DOCENTE_VANCE') {
-      this.login('rvanceg@ipn.mx', 'docente123');
-    } else if (role === 'DOCENTE_WEBER') {
-      this.login('hweberm@ipn.mx', 'docente123');
-    } else if (role === 'ALUMNO_EXTERNO') {
-      this.login('ROAA980512RB1');
-    } else if (role === 'ALUMNO_AVILA') {
-      this.login('2022600790');
-    } else {
-      // Alumno interno por defecto (Daniel Hernández)
-      this.login('2023600123');
-    }
+  public quickDemoLogin(
+    _role: 'ALUMNO_INTERNO' | 'ALUMNO_EXTERNO' | 'ADMIN' | 'ALUMNO' | 'DOCENTE' | 'DOCENTE_VANCE' | 'DOCENTE_WEBER' | 'ALUMNO_AVILA' | 'ADMINISTRATIVO' | 'COORDINADOR'
+  ): { success: false; message: string } {
+    return {
+      success: false,
+      message: 'Los accesos directos demostrativos están deshabilitados. Inicia sesión con tus credenciales individuales.'
+    };
   }
 
   // -------------------------------------------------------------------------
   // GESTIÓN DE PERFIL DEL ALUMNO (AUTORIZACIÓN Y PERSISTENCIA CONTROLADA)
   // -------------------------------------------------------------------------
   public getStudentProfile(identifierOrId: string): { success: boolean; student?: Student; error?: string } {
+    if (!isDemoIsolatedMode()) {
+      return { success: false, error: this.getBlockedDemoModeMessage() };
+    }
     if (!this.session.isAuthenticated || !this.session.user) {
       return { success: false, error: 'Sesión no iniciada o expirada.' };
     }
@@ -755,7 +1366,7 @@ class AuthService {
 
     // Regla de Autorización: un alumno sólo puede consultar su propia información
     if (currentUser.rol === 'ALUMNO') {
-      const isSelf = 
+      const isSelf =
         currentUser.id.toLowerCase() === cleanId ||
         currentUser.identificador.toLowerCase() === cleanId ||
         (currentUser.rfc && currentUser.rfc.toLowerCase() === cleanId);
@@ -774,9 +1385,12 @@ class AuthService {
   }
 
   public updateStudentContact(
-    studentId: string, 
+    studentId: string,
     data: { correo: string; telefono: string }
   ): { success: boolean; message: string; student?: Student } {
+    if (!isDemoIsolatedMode()) {
+      return { success: false, message: this.getBlockedDemoModeMessage() };
+    }
     // 1. Control de autorización: Verificar sesión válida
     if (!this.session.isAuthenticated || !this.session.user) {
       return { success: false, message: 'Acceso no autorizado: Se requiere una sesión activa.' };
@@ -786,7 +1400,10 @@ class AuthService {
 
     // 2. Control de autorización estricto: El alumno SOLO puede modificar su propio perfil
     if (currentUser.rol === 'ALUMNO') {
-      const isOwner = 
+      const isOwner =
+
+
+
         currentUser.id === studentId ||
         currentUser.identificador.toLowerCase() === studentId.toLowerCase() ||
         (currentUser.rfc && currentUser.rfc.toLowerCase() === studentId.toLowerCase());
@@ -854,6 +1471,11 @@ class AuthService {
     this.lastActivityTime = 0;
     this.createdAtTime = 0;
 
+    if (!isDemoIsolatedMode()) {
+      this.listeners.forEach(l => l(this.session));
+      return;
+    }
+
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
       localStorage.removeItem(NAV_STORAGE_KEY);
@@ -879,3 +1501,17 @@ class AuthService {
 }
 
 export const authService = new AuthService();
+
+// Utilidad privada exclusiva de DEMO_ISOLATED para bootstrap inicial controlado y
+// configuración/recuperación de contraseñas individuales en el navegador local,
+// sin incluir contraseñas en código fuente ni en la interfaz pública.
+if (typeof window !== 'undefined' && isDemoIsolatedMode()) {
+  (window as unknown as Record<string, unknown>).__SISAE_LOCAL_AUTH_SETUP__ = Object.freeze({
+    bootstrapAccount: (input: BootstrapAccountInput) =>
+      authService.bootstrapInitialAccount(input),
+    setAccountPassword: (identificador: string, password: string) =>
+      authService.configureLocalCredential(identificador, password, password),
+    listAccounts: () => authService.listLocalAccountSummary(),
+    getBootstrapStatus: () => authService.getBootstrapStatus(),
+  });
+}

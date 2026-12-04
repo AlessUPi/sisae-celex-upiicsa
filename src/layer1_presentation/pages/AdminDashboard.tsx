@@ -30,6 +30,7 @@ import type {
 import { activityService } from '../../layer2_business/activityService';
 import { announcementService } from '../../layer2_business/announcementService';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
+import { authorizeAnyLocalOperation } from '../../layer2_business/adminAuthorizationPolicy';
 import { dbRepository } from '../../layer3_data/dbRepository';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
@@ -85,6 +86,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Partial<CelexCourse> | null>(null);
 
+  // Guarda fail-closed (F.3.2): bloquea acceso no autorizado a la vista heredada #admin
+  const legacyAccessCheck = authorizeAnyLocalOperation([
+    'REQUESTS_READ_ALL',
+    'COURSES_WRITE',
+    'SYSTEM_GOVERNANCE',
+  ]);
+  if (!legacyAccessCheck.ok) {
+    return (
+      <div style={{ padding: '3rem 1rem', minHeight: '65vh' }}>
+        <div
+          className="container"
+          style={{
+            maxWidth: '580px',
+            backgroundColor: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '10px',
+            padding: '2rem',
+            textAlign: 'center',
+          }}
+        >
+          <ShieldCheck size={34} color="var(--portal-icon-color)" />
+          <h2 style={{ margin: '0.75rem 0 0.5rem 0', color: 'var(--header-title-color)' }}>
+            Acceso restringido
+          </h2>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+            {legacyAccessCheck.error}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const requests = dbRepository.getRequests();
   const auditLogs = dbRepository.getAuditLogs();
   const metrics = activityService.getSystemMetrics();
@@ -128,13 +161,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!assigningRequest) return;
 
     const course = activities.find(a => a.id === assigningRequest.cursoId);
-    const result = enrollmentService.approveAndAssignRequest(assigningRequest.id, {
+    const assignmentPayload = {
       grupo: assignGroup.trim(),
       salon: assignSalon.trim(),
       profesorNombre: assignTeacher.trim(),
       horarioTexto: assigningRequest.horarioDeseado || `${course?.dias.join(', ')} ${course?.horaInicio} - ${course?.horaFin}`,
       dias: course ? course.dias : ['Lunes', 'Miércoles']
-    });
+    };
+
+    const result =
+      assigningRequest.estado === 'APROBADA'
+        ? enrollmentService.confirmEnrollment(assigningRequest.id, assignmentPayload)
+        : enrollmentService.approveAndAssignRequest(assigningRequest.id, assignmentPayload);
 
     if (result.success) {
       showNotice(result.message);
@@ -183,11 +221,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleDeleteCourse = (id: string, name: string) => {
-    if (window.confirm(`¿Deseas retirar el curso "${name}" del catálogo oficial?`)) {
+    if (window.confirm(`¿Deseas desactivar lógicamente el curso "${name}" del catálogo oficial?`)) {
       const res = activityService.deleteActivity(id);
       if (res.success) {
         showNotice(res.message);
         onRefreshData();
+      } else {
+        alert(res.message);
       }
     }
   };

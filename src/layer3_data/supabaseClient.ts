@@ -1,6 +1,26 @@
-import { createClient } from '@supabase/supabase-js';
+// ============================================================================
+// SISAE – MÓDULO CELEX UPIICSA IPN
+// PUNTO DE ACCESO LAZY AL CLIENTE SUPABASE (FASE 17.4.2.2-B.3.4)
+// ============================================================================
+// - Eliminados los endpoints remotos y llaves codificadas en el código fuente.
+// - Eliminada la instanciación automática al importar el módulo.
+// - Toda obtención de cliente pasa obligatoriamente por AuthClientFactory.
+// ============================================================================
 
-export const SUPABASE_URL = 'https://ggfososkxgadtzomitxb.supabase.co';
-export const SUPABASE_ANON_KEY = 'sb_publishable_A2TdypNSQJC7ZZOLJBO3ag_sI9katME';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  AuthClientFactory,
+  authClientFactory,
+  type CreateEpochClientOptions,
+} from './auth/authClientFactory';
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export interface LazySupabaseClientOptions extends CreateEpochClientOptions {
+  readonly factory?: AuthClientFactory;
+}
+
+export function getLazySupabaseClient(
+  options?: LazySupabaseClientOptions
+): SupabaseClient | null {
+  const targetFactory = options?.factory ?? authClientFactory;
+  return targetFactory.getOrCreateClient(options);
+}

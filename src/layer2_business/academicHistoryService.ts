@@ -4,7 +4,6 @@
 // ============================================================================
 
 import { dbRepository } from '../layer3_data/dbRepository';
-import { calculateCourseTemporalProgress } from '../utils/dateFormatter';
 import { enrollmentService } from './enrollmentService';
 import {
   ACADEMIC_PLAN_SEQUENCES,
@@ -87,15 +86,16 @@ class AcademicHistoryService {
     const fechaInicio = snap?.fechaInicio || course?.fechaInicio;
     const fechaFin = snap?.fechaFin || course?.fechaFin;
 
-    const temporal = calculateCourseTemporalProgress(fechaInicio, fechaFin, referenceDate);
+    void referenceDate;
     const grade = gradeService.resolveEnrollmentGrade(enrollment, course, allActivities);
 
     const hasFinalPublishedResult =
       grade.status === 'ACREDITADO' || grade.status === 'NO_ACREDITADO';
-    const isConcludedByPeriod = temporal.available && temporal.phase === 'FINISHED';
     const isConcludedByState = enrollment.estado === 'ACREDITADO';
 
-    if (!hasFinalPublishedResult && !isConcludedByPeriod && !isConcludedByState) {
+    // F.3-OBS-02: No incorporar automáticamente una inscripción como concluida en el historial
+    // académico únicamente porque haya transcurrido fechaFin sin cierre o evaluación final.
+    if (!hasFinalPublishedResult && !isConcludedByState) {
       return null;
     }
 

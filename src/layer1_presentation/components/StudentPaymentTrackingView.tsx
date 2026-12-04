@@ -25,10 +25,10 @@ import {
 import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { dbRepository } from '../../layer3_data/dbRepository';
 import {
-  formatDateTimeMexicoCity,
   isLegacyServiceUtcFormat,
   parseInstitutionDate
 } from '../../utils/dateFormatter';
+import { formatMexicoCityDateTime } from '../../utils/mexicoDateTime';
 import {
   buildLocalDocumentMetadata,
   computeDocumentFingerprint,
@@ -58,17 +58,33 @@ const STATUS_LABELS: Record<PreRegistrationStatus, string> = {
   EN_REVISION: 'En revisión',
   REQUIERE_CORRECCION: 'Requiere corrección',
   APROBADA: 'Aprobada',
-  RECHAZADA: 'Rechazada'
+  INSCRITA: 'Inscrita',
+  RECHAZADA: 'Rechazada',
+  CANCELADA: 'Cancelada'
 };
 
 const getStatusBadge = (estado: PreRegistrationStatus) => {
   switch (estado) {
+    case 'INSCRITA':
+      return {
+        label: STATUS_LABELS.INSCRITA,
+        color: 'var(--color-success)',
+        bg: 'var(--color-success-bg)',
+        icon: CheckCircle2
+      };
     case 'APROBADA':
       return {
         label: STATUS_LABELS.APROBADA,
         color: 'var(--color-success)',
         bg: 'var(--color-success-bg)',
         icon: CheckCircle2
+      };
+    case 'CANCELADA':
+      return {
+        label: STATUS_LABELS.CANCELADA,
+        color: 'var(--color-danger)',
+        bg: 'var(--color-danger-bg)',
+        icon: XCircle
       };
     case 'REQUIERE_CORRECCION':
       return {
@@ -933,9 +949,7 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
           {filteredRequests.map((req) => {
             const badge = getStatusBadge(req.estado);
             const BadgeIcon = badge.icon;
-            const formattedDate = formatDateTimeMexicoCity(req.fechaRegistro, {
-              assumeUtcForNaiveServiceFormat: isLegacyServiceUtcFormat(req.id, req.fechaRegistro)
-            });
+            const formattedDate = formatMexicoCityDateTime(req.fechaRegistro);
             const voucherInfo = describeStoredDocument(req.comprobantePagoUrl);
             const idInfo = describeStoredDocument(req.identificacionUrl);
             const historyCount = req.historialCorrecciones?.length || 0;
@@ -1000,23 +1014,89 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                     )}
                   </div>
 
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.25rem 0.7rem',
-                      borderRadius: '999px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      backgroundColor: badge.bg,
-                      color: badge.color,
-                      flexShrink: 0
-                    }}
-                  >
-                    <BadgeIcon size={13} aria-hidden="true" />
-                    <span>{badge.label}</span>
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        padding: '0.25rem 0.7rem',
+                        borderRadius: '999px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        backgroundColor: badge.bg,
+                        color: badge.color,
+                        flexShrink: 0
+                      }}
+                    >
+                      <BadgeIcon size={13} aria-hidden="true" />
+                      <span>{badge.label}</span>
+                    </span>
+                    {(() => {
+                      const ctx = enrollmentService.getStudentRequestContext(req);
+                      if (ctx.isApprovedPendingEnrollment) {
+                        return (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '0.25rem 0.65rem',
+                              borderRadius: '999px',
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              backgroundColor: 'var(--color-info-bg)',
+                              color: 'var(--color-info)',
+                              border: '1px solid var(--border-color)',
+                              flexShrink: 0
+                            }}
+                          >
+                            Pendiente de inscripción
+                          </span>
+                        );
+                      }
+                      if (ctx.consistency.scenario === 'CON_INSCRIPCION_HISTORICA_CONCLUIDA') {
+                        return (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '0.25rem 0.65rem',
+                              borderRadius: '999px',
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              backgroundColor: 'var(--bg-alt)',
+                              color: 'var(--text-secondary)',
+                              border: '1px solid var(--border-color)',
+                              flexShrink: 0
+                            }}
+                          >
+                            Inscripción histórica concluida
+                          </span>
+                        );
+                      }
+                      if (ctx.consistency.scenario === 'CON_INSCRIPCION_CONFIRMADA') {
+                        return (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '0.25rem 0.65rem',
+                              borderRadius: '999px',
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              backgroundColor: 'var(--color-success-bg)',
+                              color: 'var(--color-success)',
+                              border: '1px solid var(--border-color)',
+                              flexShrink: 0
+                            }}
+                          >
+                            Inscripción confirmada
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
+                  </div>
                 </div>
 
                 {/* Curso e información del aspirante */}
@@ -1054,7 +1134,7 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                     <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                       Referencia bancaria
                     </span>
-                    <span style={{ display: 'block', fontFamily: 'monospace', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '0.15rem', wordBreak: 'break-word' }}>
+                    <span style={{ display: 'block', fontFamily: 'monospace', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '0.15rem', overflowWrap: 'anywhere' }}>
                       {req.numeroReferenciaPago || 'No registrada'}
                     </span>
                   </div>
@@ -1070,7 +1150,8 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                       padding: '0.65rem 0.8rem',
                       display: 'flex',
                       alignItems: 'flex-start',
-                      gap: '0.5rem'
+                      gap: '0.5rem',
+                      minWidth: 0
                     }}
                   >
                     <FileCheck2 size={16} style={{ color: 'var(--portal-icon-color)', flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
@@ -1078,7 +1159,7 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                       <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-main)' }}>
                         Comprobante de pago
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', wordBreak: 'break-word', marginTop: '0.1rem' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere', marginTop: '0.1rem' }}>
                         {voucherInfo.status}
                       </div>
                     </div>
@@ -1092,7 +1173,8 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                       padding: '0.65rem 0.8rem',
                       display: 'flex',
                       alignItems: 'flex-start',
-                      gap: '0.5rem'
+                      gap: '0.5rem',
+                      minWidth: 0
                     }}
                   >
                     <FileCheck2 size={16} style={{ color: 'var(--portal-icon-color)', flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
@@ -1100,12 +1182,33 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                       <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-main)' }}>
                         Identificación registrada
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', wordBreak: 'break-word', marginTop: '0.1rem' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere', marginTop: '0.1rem' }}>
                         {idInfo.status}
                       </div>
                     </div>
                   </div>
                 </div>
+
+                {/* Aviso explícito OBS-24: Aprobada administrativamente con inscripción pendiente */}
+                {enrollmentService.getStudentRequestContext(req).isApprovedPendingEnrollment && (
+                  <div
+                    role="status"
+                    style={{
+                      borderRadius: 'var(--radius-sm)',
+                      padding: '0.8rem 0.95rem',
+                      border: '1px solid var(--color-info)',
+                      backgroundColor: 'var(--color-info-bg)',
+                      fontSize: '0.82rem',
+                      lineHeight: 1.45,
+                      color: 'var(--text-main)'
+                    }}
+                  >
+                    <strong style={{ display: 'block', marginBottom: '0.2rem' }}>
+                      Solicitud aprobada administrativamente
+                    </strong>
+                    Tu solicitud ha sido aprobada. La confirmación de tu inscripción académica se encuentra pendiente. Una vez confirmada, podrás consultar tu curso, grupo, docente, aula y horario en Mis cursos.
+                  </div>
+                )}
 
                 {/* Mensaje informativo según estado y observaciones */}
                 {req.estado === 'REQUIERE_CORRECCION' && (
@@ -1205,10 +1308,10 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
           aria-labelledby="tracking-detail-title"
           onClick={() => setDetailRequest(null)}
         >
-          <div className="modal-content" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header" style={{ alignItems: 'flex-start', gap: '1rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
+          <div className="modal-content" style={{ maxWidth: 'min(720px, 100%)', minWidth: 0 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header" style={{ alignItems: 'flex-start', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minWidth: 0, flex: '1 1 0%' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem', minWidth: 0 }}>
                   <span
                     style={{
                       fontFamily: 'monospace',
@@ -1218,7 +1321,9 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                       borderRadius: '6px',
                       backgroundColor: 'var(--bg-alt)',
                       border: '1px solid var(--border-color)',
-                      color: 'var(--text-main)'
+                      color: 'var(--text-main)',
+                      overflowWrap: 'anywhere',
+                      maxWidth: '100%'
                     }}
                   >
                     {detailRequest.folio}
@@ -1226,38 +1331,71 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                   {(() => {
                     const badge = getStatusBadge(detailRequest.estado);
                     const BadgeIcon = badge.icon;
+                    const detailCtx = enrollmentService.getStudentRequestContext(detailRequest);
+                    const situationBadge =
+                      detailCtx.isApprovedPendingEnrollment
+                        ? {
+                            label: 'Pendiente de inscripción',
+                            color: 'var(--color-info)',
+                            bg: 'var(--color-info-bg)'
+                          }
+                        : detailCtx.consistency.scenario === 'CON_INSCRIPCION_HISTORICA_CONCLUIDA'
+                        ? {
+                            label: 'Inscripción histórica concluida',
+                            color: 'var(--text-secondary)',
+                            bg: 'var(--bg-alt)'
+                          }
+                        : detailCtx.consistency.scenario === 'CON_INSCRIPCION_CONFIRMADA'
+                        ? {
+                            label: 'Inscripción confirmada',
+                            color: 'var(--color-success)',
+                            bg: 'var(--color-success-bg)'
+                          }
+                        : null;
                     return (
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          padding: '0.2rem 0.65rem',
-                          borderRadius: '999px',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          backgroundColor: badge.bg,
-                          color: badge.color
-                        }}
-                      >
-                        <BadgeIcon size={13} aria-hidden="true" />
-                        <span>{badge.label}</span>
-                      </span>
+                      <>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.2rem 0.65rem',
+                            borderRadius: '999px',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            backgroundColor: badge.bg,
+                            color: badge.color
+                          }}
+                        >
+                          <BadgeIcon size={13} aria-hidden="true" />
+                          <span>{badge.label}</span>
+                        </span>
+                        {situationBadge && (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '0.2rem 0.6rem',
+                              borderRadius: '999px',
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              backgroundColor: situationBadge.bg,
+                              color: situationBadge.color,
+                              border: '1px solid var(--border-color)'
+                            }}
+                          >
+                            {situationBadge.label}
+                          </span>
+                        )}
+                      </>
                     );
                   })()}
                 </div>
-                <h3 id="tracking-detail-title" style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                <h3 id="tracking-detail-title" style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                   {detailRequest.cursoNombre}
                 </h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  Registrado el{' '}
-                  {formatDateTimeMexicoCity(detailRequest.fechaRegistro, {
-                    assumeUtcForNaiveServiceFormat: isLegacyServiceUtcFormat(
-                      detailRequest.id,
-                      detailRequest.fechaRegistro
-                    )
-                  })}{' '}
-                  (hora del centro de México)
+                  Registrado el {formatMexicoCityDateTime(detailRequest.fechaRegistro)}
                 </p>
               </div>
 
@@ -1273,6 +1411,27 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
             </div>
 
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {/* Homologación Sección 7 F.2-R3: aviso OBS-24 en modal de comprobantes (solo aprobadas sin inscripción previa) */}
+              {enrollmentService.getStudentRequestContext(detailRequest).isApprovedPendingEnrollment && (
+                <section
+                  role="status"
+                  style={{
+                    backgroundColor: 'var(--color-info-bg)',
+                    border: '1px solid var(--color-info)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.85rem 1rem',
+                    fontSize: '0.83rem',
+                    lineHeight: 1.5,
+                    color: 'var(--text-main)'
+                  }}
+                >
+                  <strong style={{ display: 'block', marginBottom: '0.2rem' }}>
+                    Solicitud aprobada administrativamente
+                  </strong>
+                  Tu solicitud ha sido aprobada. La confirmación de tu inscripción académica se encuentra pendiente. Una vez confirmada, podrás consultar tu curso, grupo, docente, aula y horario en Mis cursos.
+                </section>
+              )}
+
               <div className="requests-detail-grid">
                 <section
                   style={{
@@ -1325,15 +1484,15 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                     Estado documental (solo metadatos)
                   </h4>
                   <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.82rem' }}>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <dt style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Comprobante de pago</dt>
-                      <dd style={{ margin: 0, fontWeight: 600, color: 'var(--text-main)', wordBreak: 'break-word' }}>
+                      <dd style={{ margin: 0, fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                         {describeStoredDocument(detailRequest.comprobantePagoUrl).status}
                       </dd>
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <dt style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Identificación</dt>
-                      <dd style={{ margin: 0, fontWeight: 600, color: 'var(--text-main)', wordBreak: 'break-word' }}>
+                      <dd style={{ margin: 0, fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                         {describeStoredDocument(detailRequest.identificacionUrl).status}
                       </dd>
                     </div>
@@ -1341,7 +1500,7 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                       <div>
                         <dt style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Último reenvío registrado</dt>
                         <dd style={{ margin: 0, fontWeight: 600, color: 'var(--text-main)' }}>
-                          {formatDateTimeMexicoCity(detailRequest.fechaReenvio)}
+                          {formatMexicoCityDateTime(detailRequest.fechaReenvio)}
                         </dd>
                       </div>
                     )}
@@ -1416,7 +1575,7 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.35rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                          <span>{formatDateTimeMexicoCity(entry.fechaReenvio)}</span>
+                          <span>{formatMexicoCityDateTime(entry.fechaReenvio)}</span>
                           <span>
                             {STATUS_LABELS[entry.estadoAnterior]} → {STATUS_LABELS[entry.estadoPosterior]}
                           </span>
@@ -1468,7 +1627,7 @@ export const StudentPaymentTrackingView: React.FC<StudentPaymentTrackingViewProp
           aria-labelledby="correction-modal-title"
           onClick={closeCorrectionModal}
         >
-          <div className="modal-content" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: 'min(720px, 100%)', minWidth: 0 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header" style={{ alignItems: 'flex-start', gap: '1rem' }}>
               <div>
                 <span

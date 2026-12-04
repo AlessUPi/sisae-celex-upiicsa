@@ -319,8 +319,13 @@ class GradesService {
     const evaluacionActual = activeEnrollment?.evaluacion;
     const finalScore = evaluacionActual?.calificacionFinal ?? 0;
     const estaAcreditado = evaluacionActual ? this.isAccredited(finalScore) : false;
-    const asistencia = activeEnrollment?.porcentajeAsistencia || 100;
-    const asistenciaOk = asistencia >= 80;
+    const asistenciaSinRegistro = activeEnrollment?.asistenciaEstado === 'SIN_REGISTRO';
+    const asistencia = asistenciaSinRegistro
+      ? null
+      : typeof activeEnrollment?.porcentajeAsistencia === 'number'
+      ? activeEnrollment.porcentajeAsistencia
+      : null;
+    const asistenciaOk = asistencia === null ? true : asistencia >= 80;
 
     // Regla de oportunidades (RN-06)
     const oportunidadActual = evaluacionActual?.oportunidad || 1;

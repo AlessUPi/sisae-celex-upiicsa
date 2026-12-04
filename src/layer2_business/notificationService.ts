@@ -4,13 +4,267 @@
 // ============================================================================
 
 import { notificationRepository } from '../layer3_data/notificationRepository';
+import { dbRepository } from '../layer3_data/dbRepository';
+import { resolveRequestEnrollmentConsistency } from './adminDocumentAndPaymentRules';
 import { authService } from './authService';
 import { layerLogger } from './layerLogger';
 import type {
+  Enrollment,
   NotificationCategory,
   NotificationFilterStatus,
-  StudentNotification
+  PreRegistrationRequest,
+  Student,
+  StudentNotification,
+  StudentPortalFunctionalTab
 } from '../types';
+
+const VALID_STUDENT_TABS = new Set<StudentPortalFunctionalTab>([
+  'inicio',
+  'perfil',
+  'oferta',
+  'prerregistro',
+  'solicitudes',
+  'comprobantes',
+  'cursos',
+  'horarios',
+  'calificaciones',
+  'historial',
+  'constancias',
+  'notificaciones',
+  'ayuda',
+]);
+
+function normalizeText(value: string | undefined): string {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Resuelve de forma determinista el destino interno del Portal del Alumno para una notificación.
+ * Evita redirecciones silenciosas a 'inicio' cuando existe un destino válido (p. ej. 'solicitudes'
+ * o 'comprobantes'), incluyendo compatibilidad retroactiva con notificaciones ya persistidas en F.2/F.3.
+ */
+export function resolveStudentNotificationTarget(
+  notification: Pick<StudentNotification, 'targetTab' | 'targetLabel' | 'title' | 'category'>
+): StudentPortalFunctionalTab | null {
+  const declared = notification.targetTab;
+  if (declared && declared !== 'inicio' && VALID_STUDENT_TABS.has(declared)) {
+    return declared;
+  }
+
+  const label = normalizeText(notification.targetLabel);
+  const title = normalizeText(notification.title);
+  const combined = `${label} ${title}`;
+
+  if (
+    label.includes('mis solicitudes') ||
+    title.includes('solicitud aprobada') ||
+    title.includes('solicitud rechazada') ||
+    title.includes('solicitud cancelada') ||
+    title.includes('prerregistro')
+  ) {
+    return 'solicitudes';
+  }
+
+  if (
+    label.includes('comprobante') ||
+    label.includes('atender observacion') ||
+    title.includes('correccion') ||
+    notification.category === 'Pagos y comprobantes'
+  ) {
+    return 'comprobantes';
+  }
+
+  if (combined.includes('horario')) {
+    return 'horarios';
+  }
+
+  if (combined.includes('calificacion')) {
+    return 'calificaciones';
+  }
+
+  if (combined.includes('constancia')) {
+    return 'constancias';
+  }
+
+  if (combined.includes('soporte') || combined.includes('ticket') || combined.includes('ayuda')) {
+    return 'ayuda';
+  }
+
+  if (
+    combined.includes('inscripcion acreditada') ||
+    combined.includes('confirmacion de inscripcion') ||
+    combined.includes('mis cursos')
+  ) {
+    return 'cursos';
+  }
+
+  if (combined.includes('perfil')) {
+    return 'perfil';
+  }
+
+  if (notification.category === 'Prerregistro e inscripciones') {
+    return 'solicitudes';
+  }
+
+  if (declared && VALID_STUDENT_TABS.has(declared)) {
+    return declared;
+  }
+
+  return null;
+}
+
+export interface NotificationAcademicClarification {
+  kind: 'HISTORICAL_CONCLUDED' | 'ENROLLMENT_CONFIRMED' | 'MISSING_REQUEST_REFERENCE';
+  badgeLabel: string;
+  message: string;
+}
+
+/**
+ * Evalúa de forma no destructiva la situación académica actual asociada a una notificación
+ * (Sección 6 F.2-R3). Nunca sobrescribe ni elimina la notificación histórica ni su estado de lectura.
+ */
+export function resolveNotificationAcademicClarification(
+  notification: Pick<StudentNotification, 'relatedReference' | 'title' | 'description' | 'detail' | 'category'>,
+  requests: readonly PreRegistrationRequest[],
+  students: readonly Student[],
+  enrollments: readonly Enrollment[]
+): NotificationAcademicClarification | null {
+  const ref = (notification.relatedReference || '').trim();
+  if (!ref) return null;
+
+  const combinedText = normalizeText(
+    `${notification.title} ${notification.description} ${notification.detail}`
+  );
+  const isRequestRelated =
+    notification.category === 'Prerregistro e inscripciones' ||
+    combinedText.includes('solicitud') ||
+    combinedText.includes('pendiente de confirmacion') ||
+    combinedText.includes('pendiente de inscripcion');
+
+  if (!isRequestRelated) return null;
+
+  const normalizedRef = ref.toLowerCase();
+  const matchedRequest = requests.find(
+    (r) => (r.folio || '').trim().toLowerCase() === normalizedRef
+  );
+
+  if (!matchedRequest) {
+    const matchedEnrollment = enrollments.find(
+      (e) => (e.folio || '').trim().toLowerCase() === normalizedRef
+    );
+    if (matchedEnrollment) {
+      return null;
+    }
+    return {
+      kind: 'MISSING_REQUEST_REFERENCE',
+      badgeLabel: 'Registro histórico',
+      message:
+        'La referencia asociada no corresponde a una solicitud activa ni a una inscripción localizable en los registros actuales, por lo que no existe una acción ejecutable vigente sobre este folio (sin asumir que el trámite haya quedado resuelto). El aviso original se conserva íntegro como antecedente histórico.'
+    };
+  }
+
+  const consistency = resolveRequestEnrollmentConsistency(matchedRequest, students, enrollments);
+  const mentionsPending =
+    combinedText.includes('pendiente') ||
+    combinedText.includes('requiere confirmacion') ||
+    combinedText.includes('aprobada administrativamente');
+
+  if (!mentionsPending) return null;
+
+  if (consistency.scenario === 'CON_INSCRIPCION_HISTORICA_CONCLUIDA' && consistency.linkedEnrollment) {
+    return {
+      kind: 'HISTORICAL_CONCLUDED',
+      badgeLabel: 'Inscripción histórica concluida',
+      message: `Situación académica actual: el folio ${matchedRequest.folio} cuenta con una inscripción histórica concluida (${consistency.linkedEnrollment.id}, grupo ${consistency.linkedEnrollment.grupo}, estado ACREDITADO). El mensaje original se conserva íntegro como registro histórico.`
+    };
+  }
+
+  if (consistency.scenario === 'CON_INSCRIPCION_CONFIRMADA' && consistency.linkedEnrollment) {
+    return {
+      kind: 'ENROLLMENT_CONFIRMED',
+      badgeLabel: 'Inscripción confirmada',
+      message: `Situación académica actual: la inscripción académica del folio ${matchedRequest.folio} ya se encuentra confirmada (${consistency.linkedEnrollment.id}, grupo ${consistency.linkedEnrollment.grupo}). El mensaje original se conserva íntegro como registro histórico.`
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Determina de forma no destructiva si una notificación representa una acción vigente
+ * para el alumno (Auditoría residual B — F.2-R3-CLOSE).
+ *
+ * Distingue explícitamente entre prioridad original (`priority`), estado de lectura (`isRead`),
+ * situación de la entidad referenciada y necesidad real de ejecutar una acción actualmente.
+ */
+export function hasActiveActionableAttention(
+  notification: Pick<
+    StudentNotification,
+    | 'isRead'
+    | 'requiresAttention'
+    | 'priority'
+    | 'relatedReference'
+    | 'title'
+    | 'description'
+    | 'detail'
+    | 'category'
+  >,
+  requests: readonly PreRegistrationRequest[],
+  students: readonly Student[],
+  enrollments: readonly Enrollment[]
+): boolean {
+  if (notification.isRead) return false;
+  if (!notification.requiresAttention && notification.priority !== 'ALTA') return false;
+
+  const clarification = resolveNotificationAcademicClarification(
+    notification,
+    requests,
+    students,
+    enrollments
+  );
+  if (
+    clarification &&
+    (clarification.kind === 'MISSING_REQUEST_REFERENCE' ||
+      clarification.kind === 'HISTORICAL_CONCLUDED' ||
+      clarification.kind === 'ENROLLMENT_CONFIRMED')
+  ) {
+    return false;
+  }
+
+  const ref = (notification.relatedReference || '').trim().toLowerCase();
+  if (ref) {
+    const matchedRequest = requests.find(
+      (r) => (r.folio || '').trim().toLowerCase() === ref
+    );
+    if (matchedRequest) {
+      const combinedText = normalizeText(
+        `${notification.title} ${notification.description} ${notification.detail}`
+      );
+      const isCorrectionNotice =
+        notification.category === 'Pagos y comprobantes' ||
+        combinedText.includes('correccion') ||
+        combinedText.includes('observacion') ||
+        combinedText.includes('subsanar');
+
+      if (isCorrectionNotice && matchedRequest.estado !== 'REQUIERE_CORRECCION') {
+        return false;
+      }
+      if (
+        matchedRequest.estado === 'RECHAZADA' ||
+        matchedRequest.estado === 'CANCELADA' ||
+        matchedRequest.estado === 'INSCRITA'
+      ) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
 
 export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   'Prerregistro e inscripciones',
@@ -76,12 +330,22 @@ class NotificationService {
 
     const allForUser = notificationRepository
       .getByRecipient(recipientId)
+      .map((n) => {
+        const resolved = resolveStudentNotificationTarget(n);
+        return resolved ? { ...n, targetTab: resolved } : n;
+      })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    const requests = dbRepository.getRequests();
+    const students = dbRepository.getStudents();
+    const enrollments = dbRepository.getEnrollments();
 
     const summary: NotificationSummary = {
       total: allForUser.length,
       unread: allForUser.filter(n => !n.isRead).length,
-      attention: allForUser.filter(n => !n.isRead && (n.requiresAttention || n.priority === 'ALTA')).length
+      attention: allForUser.filter(n =>
+        hasActiveActionableAttention(n, requests, students, enrollments)
+      ).length
     };
 
     const filtered = allForUser.filter(n => {
@@ -92,6 +356,42 @@ class NotificationService {
     });
 
     return { notifications: filtered, summary, recipientId };
+  }
+
+  /**
+   * Obtiene aclaración no destructiva de situación académica actual para una notificación,
+   * sin alterar el texto original ni su estado de lectura (Sección 6 F.2-R3).
+   */
+  public getAcademicClarification(
+    notification: StudentNotification
+  ): NotificationAcademicClarification | null {
+    try {
+      return resolveNotificationAcademicClarification(
+        notification,
+        dbRepository.getRequests(),
+        dbRepository.getStudents(),
+        dbRepository.getEnrollments()
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Evalúa si una notificación requiere acción vigente del alumno sin alterar su prioridad
+   * original, mensaje ni estado de lectura (Auditoría residual B — F.2-R3-CLOSE).
+   */
+  public isNotificationActionable(notification: StudentNotification): boolean {
+    try {
+      return hasActiveActionableAttention(
+        notification,
+        dbRepository.getRequests(),
+        dbRepository.getStudents(),
+        dbRepository.getEnrollments()
+      );
+    } catch {
+      return !notification.isRead && (notification.requiresAttention || notification.priority === 'ALTA');
+    }
   }
 
   /**

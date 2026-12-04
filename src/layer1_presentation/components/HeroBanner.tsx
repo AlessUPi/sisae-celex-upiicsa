@@ -7,6 +7,8 @@ import {
   Calendar,
   FileText
 } from 'lucide-react';
+import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
+import { GENERIC_LANGUAGE_VISUAL_URI, resolveLanguageVisual } from '../../utils/languageVisuals';
 import logoCelex from '../../assets/logo_celex.jpg';
 
 interface HeroBannerProps {
@@ -23,6 +25,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   onOpenManual
 }) => {
   const [showCuotas, setShowCuotas] = React.useState(false);
+  const activeLanguages = academicCatalogReader.getActiveLanguages();
 
   return (
     <div style={{
@@ -178,25 +181,46 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               </h3>
 
               <div className="languages-grid">
-                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>EN</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Inglés</div>
-                </div>
-
-                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>FR</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Francés</div>
-                </div>
-
-                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>DE</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Alemán</div>
-                </div>
-
-                <div style={{ padding: '0.75rem 0.5rem', backgroundColor: 'var(--lang-siglas-bg)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--lang-siglas-color)' }}>IT</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Italiano</div>
-                </div>
+                {activeLanguages.map((lang) => {
+                  const visual = resolveLanguageVisual({
+                    nombre: lang.nombre,
+                    codigo: lang.codigo,
+                    flagAssetId: lang.flagAssetId,
+                  });
+                  return (
+                    <div
+                      key={lang.id}
+                      style={{
+                        padding: '0.65rem 0.5rem',
+                        backgroundColor: 'var(--lang-siglas-bg)',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-color)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                      }}
+                    >
+                      <img
+                        src={visual.imageUri || GENERIC_LANGUAGE_VISUAL_URI}
+                        alt={`Bandera de ${lang.nombre}`}
+                        style={{
+                          width: '32px',
+                          height: '21px',
+                          objectFit: 'cover',
+                          borderRadius: '3px',
+                          border: '1px solid var(--border-color)',
+                        }}
+                      />
+                      <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--lang-siglas-color)', lineHeight: 1.1 }}>
+                        {lang.codigo}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.2 }}>
+                        {lang.nombre}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

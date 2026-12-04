@@ -17,7 +17,12 @@ import {
   GraduationCap
 } from 'lucide-react';
 import { activityService } from '../../layer2_business/activityService';
-import { dbRepository } from '../../layer3_data/dbRepository';
+import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
+import {
+  enrollmentService,
+  validateCourseOpenForPreRegistration,
+} from '../../layer2_business/enrollmentService';
+import { GENERIC_LANGUAGE_VISUAL_URI } from '../../utils/languageVisuals';
 import type {
   AuthSession,
   CelexCourse,
@@ -37,7 +42,6 @@ interface StudentAcademicOfferViewProps {
   onOpenPreRegister: (course: CelexCourse) => void;
 }
 
-const LANGUAGES: LanguageCategory[] = ['Inglés', 'Francés', 'Alemán', 'Italiano', 'Portugués', 'Japonés'];
 const LEVELS: CourseLevel[] = ['Básico', 'Intermedio', 'Avanzado', 'Certificación'];
 const MODALITIES: CourseModality[] = ['Regular', 'Intensivo', 'Sabatino'];
 const TURNOS: TurnoType[] = ['Matutino', 'Vespertino', 'Sabatino', 'Mixto'];
@@ -73,9 +77,9 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
   const [repoVersion, setRepoVersion] = useState<number>(0);
   const [detailCourse, setDetailCourse] = useState<CelexCourse | null>(null);
 
-  // Mantener sincronización reactiva si se modifican cursos/cupos en Capa 3
+  // Mantener sincronización reactiva si se modifican cursos/cupos o catálogo de idiomas
   useEffect(() => {
-    const unsub = dbRepository.subscribe(() => {
+    const unsub = enrollmentService.subscribeToPreRegistrationCatalogChanges(() => {
       setRepoVersion(v => v + 1);
     });
     return () => unsub();
@@ -99,6 +103,13 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
     const id = (session.user?.identificador || '').toUpperCase();
     return id.startsWith('EXT-') || !/^\d{10}$/.test(id);
   }, [session.user]);
+
+  // Idiomas activos dinámicos desde AcademicCatalogReader (E-R2-MVP)
+  const availableLanguages = useMemo<LanguageCategory[]>(() => {
+    void activities;
+    void repoVersion;
+    return academicCatalogReader.getActiveLanguages().map((l) => l.nombre);
+  }, [activities, repoVersion]);
 
   // Cursos activos totales (fuente única: activityService)
   const activeCourses = useMemo(() => {
@@ -159,7 +170,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
       return {
         blocked: true,
         type: 'ENROLLED' as const,
-        label: `Ya inscrito (${activeEnrollment.grupo})`
+        label: `Inscripción confirmada (${activeEnrollment.grupo})`
       };
     }
 
@@ -167,6 +178,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
       r =>
         r.cursoId === courseId &&
         r.estado !== 'RECHAZADA' &&
+        r.estado !== 'CANCELADA' &&
         (userIdentifiers.has((r.identificador || '').toLowerCase()) ||
           userIdentifiers.has((r.boleta || '').toLowerCase()) ||
           userIdentifiers.has((r.rfc || '').toLowerCase()))
@@ -176,7 +188,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
       return {
         blocked: true,
         type: 'REQUESTED' as const,
-        label: `Solicitud activa (${activeRequest.folio})`
+        label: `Solicitud registrada (${activeRequest.folio})`
       };
     }
 
@@ -201,13 +213,13 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
   };
 
   const handleStartPreRegister = (course: CelexCourse) => {
-    const availableSlots = Math.max(0, course.cupoMaximo - course.cupoOcupado);
+    const eligibility = enrollmentService.validateCourseIdOpenForPreRegistration(course.id);
     const userStatus = getCourseUserStatus(course.id);
-    if (!course.activa || availableSlots <= 0 || userStatus.blocked) {
+    if (!eligibility.allowed || userStatus.blocked) {
       return;
     }
     setDetailCourse(null);
-    onOpenPreRegister(course);
+    onOpenPreRegister(eligibility.course ?? course);
   };
 
   return (
@@ -358,7 +370,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
             }}
           >
             <option value="TODAS">Idioma: Todos</option>
-            {LANGUAGES.map(lang => (
+            {availableLanguages.map(lang => (
               <option key={lang} value={lang}>{lang}</option>
             ))}
           </select>
@@ -505,12 +517,16 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           {filteredCourses.map((course) => {
-            const availableSlots = Math.max(0, course.cupoMaximo - course.cupoOcupado);
-            const occupancyPct = course.cupoMaximo > 0 ? Math.min(100, Math.round((course.cupoOcupado / course.cupoMaximo) * 100)) : 100;
-            const isFull = availableSlots <= 0;
+            const eligibility = validateCourseOpenForPreRegistration(course, enrollments);
+            const availableSlots =
+              eligibility.availableSlots ?? Math.max(0, course.cupoMaximo - course.cupoOcupado);
+            const effectiveOccupancy = eligibility.effectiveOccupancy ?? course.cupoOcupado;
+            const occupancyPct = course.cupoMaximo > 0 ? Math.min(100, Math.round((effectiveOccupancy / course.cupoMaximo) * 100)) : 100;
+            const isFull = eligibility.code === 'COURSE_FULL';
             const isLowSlots = !isFull && availableSlots <= 5;
             const fee = isExternalStudent ? course.costoExterno : course.costoInterno;
             const userStatus = getCourseUserStatus(course.id);
+            const cannotStart = !eligibility.allowed || userStatus.blocked;
 
             const statusBadge = isFull
               ? { text: 'Cupo agotado', color: 'var(--color-danger)', bg: 'var(--color-danger-bg)' }
@@ -518,6 +534,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
               ? { text: `Últimos ${availableSlots} lugares`, color: 'var(--color-warning)', bg: 'var(--color-warning-bg)' }
               : { text: 'Disponible', color: 'var(--color-success)', bg: 'var(--color-success-bg)' };
 
+            const courseVisual = academicCatalogReader.resolveCourseVisual(course.idioma);
             return (
               <article
                 key={course.id}
@@ -532,7 +549,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                   minWidth: 0
                 }}
               >
-                {/* Fila superior: Título + Idioma/Nivel + Estado */}
+                {/* Fila superior: Título + Idioma/Bandera/Nivel + Estado */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -543,10 +560,25 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                           padding: '2px 8px',
                           borderRadius: '4px',
                           backgroundColor: 'var(--portal-icon-bg)',
-                          color: 'var(--nav-active-color)'
+                          color: 'var(--nav-active-color)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem'
                         }}
                       >
-                        {course.idioma}
+                        <img
+                          src={courseVisual.imageUri || GENERIC_LANGUAGE_VISUAL_URI}
+                          alt={`Bandera de ${course.idioma}`}
+                          style={{
+                            width: '18px',
+                            height: '12px',
+                            objectFit: 'cover',
+                            borderRadius: '2px',
+                            border: '1px solid var(--border-color)',
+                            flexShrink: 0
+                          }}
+                        />
+                        <span>{course.idioma}</span>
                       </span>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                         {course.nivel} · {course.subnivel} · {course.modalidad} · Periodo {course.semestrePeriodo}
@@ -683,7 +715,7 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
 
                     <button
                       type="button"
-                      disabled={isFull || !course.activa || userStatus.blocked}
+                      disabled={cannotStart}
                       onClick={() => handleStartPreRegister(course)}
                       className="btn btn-primary btn-sm"
                       style={{
@@ -692,8 +724,8 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                         gap: '0.35rem',
                         minHeight: '38px',
                         padding: '0.45rem 0.9rem',
-                        opacity: isFull || !course.activa || userStatus.blocked ? 0.55 : 1,
-                        cursor: isFull || !course.activa || userStatus.blocked ? 'not-allowed' : 'pointer'
+                        opacity: cannotStart ? 0.55 : 1,
+                        cursor: cannotStart ? 'not-allowed' : 'pointer'
                       }}
                     >
                       <FileCheck2 size={14} aria-hidden="true" />
@@ -702,6 +734,10 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                           ? userStatus.type === 'ENROLLED'
                             ? 'Ya inscrito'
                             : 'Solicitud registrada'
+                          : eligibility.code === 'LANGUAGE_INACTIVE'
+                          ? 'Idioma no disponible'
+                          : eligibility.code === 'COURSE_INACTIVE' || eligibility.code === 'COURSE_NOT_FOUND'
+                          ? 'Curso inactivo'
                           : isFull
                           ? 'Cupo agotado'
                           : 'Iniciar prerregistro'}
@@ -725,10 +761,22 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
 
       {/* Modal de Detalles Completos del Curso */}
       {detailCourse && (() => {
-        const availableSlots = Math.max(0, detailCourse.cupoMaximo - detailCourse.cupoOcupado);
-        const isFull = availableSlots <= 0;
-        const userStatus = getCourseUserStatus(detailCourse.id);
-        const fee = isExternalStudent ? detailCourse.costoExterno : detailCourse.costoInterno;
+        void repoVersion;
+        const liveDetailCourse =
+          activities.find((a) => a.id === detailCourse.id) || detailCourse;
+        const eligibility = enrollmentService.validateCourseIdOpenForPreRegistration(
+          liveDetailCourse.id
+        );
+        const availableSlots =
+          eligibility.availableSlots ??
+          Math.max(0, liveDetailCourse.cupoMaximo - liveDetailCourse.cupoOcupado);
+        const isFull = eligibility.code === 'COURSE_FULL';
+        const isLanguageInactive = eligibility.code === 'LANGUAGE_INACTIVE';
+        const isCourseInactive =
+          eligibility.code === 'COURSE_INACTIVE' || eligibility.code === 'COURSE_NOT_FOUND';
+        const userStatus = getCourseUserStatus(liveDetailCourse.id);
+        const cannotStartPreReg = !eligibility.allowed || userStatus.blocked;
+        const fee = isExternalStudent ? liveDetailCourse.costoExterno : liveDetailCourse.costoInterno;
 
         return (
           <div
@@ -853,24 +901,50 @@ export const StudentAcademicOfferView: React.FC<StudentAcademicOfferViewProps> =
                   </div>
                 )}
 
+                {!userStatus.blocked && (isLanguageInactive || isCourseInactive) && (
+                  <div
+                    role="alert"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.5rem',
+                      padding: '0.75rem 0.9rem',
+                      borderRadius: '6px',
+                      backgroundColor: 'var(--color-danger-bg)',
+                      border: '1px solid var(--color-danger)',
+                      color: 'var(--color-danger)',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      lineHeight: 1.45
+                    }}
+                  >
+                    <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <span>{eligibility.message}</span>
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border-color)' }}>
                   <button type="button" onClick={() => setDetailCourse(null)} className="btn btn-secondary btn-sm">
                     Cerrar
                   </button>
                   <button
                     type="button"
-                    disabled={isFull || !detailCourse.activa || userStatus.blocked}
-                    onClick={() => handleStartPreRegister(detailCourse)}
+                    disabled={cannotStartPreReg}
+                    onClick={() => handleStartPreRegister(liveDetailCourse)}
                     className="btn btn-primary btn-sm"
                     style={{
-                      opacity: isFull || !detailCourse.activa || userStatus.blocked ? 0.55 : 1,
-                      cursor: isFull || !detailCourse.activa || userStatus.blocked ? 'not-allowed' : 'pointer'
+                      opacity: cannotStartPreReg ? 0.55 : 1,
+                      cursor: cannotStartPreReg ? 'not-allowed' : 'pointer'
                     }}
                   >
                     {userStatus.blocked
                       ? userStatus.type === 'ENROLLED'
                         ? 'Ya inscrito'
                         : 'Solicitud registrada'
+                      : isLanguageInactive
+                      ? 'Idioma no disponible'
+                      : isCourseInactive
+                      ? 'Curso inactivo'
                       : isFull
                       ? 'Cupo agotado'
                       : 'Iniciar prerregistro'}

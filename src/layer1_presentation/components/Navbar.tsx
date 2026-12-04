@@ -605,7 +605,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                     >
                       <GraduationCap size={16} color="var(--text-secondary)" />
-                      <span>{session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN' ? 'Portal de coordinación' : session.user.rol === 'ADMINISTRATIVO' ? 'Portal administrativo' : session.user.rol === 'DOCENTE' ? 'Portal docente' : 'Portal del alumno'}</span>
+                      <span>
+                        {session.user.rol === 'ADMIN'
+                          ? 'Administración del sistema'
+                          : session.user.rol === 'COORDINADOR'
+                          ? 'Portal de coordinación'
+                          : session.user.rol === 'ADMINISTRATIVO'
+                          ? 'Portal administrativo'
+                          : session.user.rol === 'DOCENTE'
+                          ? 'Portal docente'
+                          : 'Portal del alumno'}
+                      </span>
                     </button>
 
                     <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '0.25rem 0' }} />
@@ -1141,7 +1151,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                   >
                     <UserCheck size={18} />
                     <span>
-                      {session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN' ? 'Portal de coordinación' : session.user.rol === 'ADMINISTRATIVO' ? 'Portal administrativo' : session.user.rol === 'DOCENTE' ? 'Portal docente' : 'Portal del alumno'}
+                      {session.user.rol === 'ADMIN'
+                        ? 'Administración del sistema'
+                        : session.user.rol === 'COORDINADOR'
+                        ? 'Portal de coordinación'
+                        : session.user.rol === 'ADMINISTRATIVO'
+                        ? 'Portal administrativo'
+                        : session.user.rol === 'DOCENTE'
+                        ? 'Portal docente'
+                        : 'Portal del alumno'}
                     </span>
                   </button>
 

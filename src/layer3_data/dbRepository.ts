@@ -1,30 +1,44 @@
+
 // ============================================================================
 // SISTEMA DE ADMINISTRACIÓN ESCOLAR (SISAE) – MÓDULO CELEX UPIICSA IPN
 // CAPA 3: ACCESO A DATOS Y PERSISTENCIA (DATA ACCESS LAYER / REPOSITORY)
 // ============================================================================
 
-import type { 
-  Student, 
-  Teacher, 
-  CelexCourse, 
-  Enrollment, 
-  Announcement, 
-  PreRegistrationRequest, 
+import type {
+  Student,
+  Teacher,
+  CelexCourse,
+  Enrollment,
+  Announcement,
+  PreRegistrationRequest,
   AuditSecurityLog,
   EvaluationRecord,
   SupportTicket
 } from '../types';
 
-import { 
-  SEED_STUDENTS, 
-  SEED_TEACHERS, 
-  SEED_ACTIVITIES, 
-  SEED_REQUESTS, 
-  SEED_ENROLLMENTS, 
-  SEED_ANNOUNCEMENTS, 
-  SEED_AUDIT_LOGS 
+import {
+  SEED_STUDENTS,
+  SEED_TEACHERS,
+  SEED_ACTIVITIES,
+  SEED_REQUESTS,
+  SEED_ENROLLMENTS,
+  SEED_ANNOUNCEMENTS,
+  SEED_AUDIT_LOGS
 } from '../data/dbSeed';
-import { supabase } from './supabaseClient';
+import { getConfiguredAuthMode, isDemoIsolatedMode } from '../layer2_business/authModeConfig';
+import { toCanonicalIsoTimestamp } from '../utils/mexicoDateTime';
+import { languageCatalogRepository } from './languageCatalogRepository';
+import {
+  InactiveCourseRequestError,
+  InactiveLanguageRequestError,
+  ModeBlockedRepositoryError,
+} from './repositoryErrors';
+
+export {
+  InactiveCourseRequestError,
+  InactiveLanguageRequestError,
+  ModeBlockedRepositoryError,
+};
 
 const STORAGE_KEYS = {
   STUDENTS: 'sisae_celex_alumnos_v3',
@@ -38,116 +52,47 @@ const STORAGE_KEYS = {
   INITIALIZED: 'sisae_celex_initialized_v3'
 };
 
+const WATCHED_STORAGE_KEYS = new Set<string>(Object.values(STORAGE_KEYS));
+
 class DataRepository {
   private listeners: (() => void)[] = [];
+  private storageListener: ((event: StorageEvent) => void) | null = null;
 
   constructor() {
-    this.initDatabase();
-    this.syncFromSupabase();
-  }
-
-  // Sincroniza en segundo plano con PostgreSQL en Supabase
-  public async syncFromSupabase() {
-    try {
-      // 1. Alumnos desde PostgreSQL
-      const { data: dbStudents } = await supabase.from('alumnos_celex').select('*');
-      if (dbStudents && dbStudents.length > 0) {
-        const mappedStudents: Student[] = dbStudents.map((s: Record<string, any>) => ({
-          id: s.id,
-          boleta: s.boleta,
-          rfc: s.rfc,
-          curp: s.curp,
-          tipoAspirante: s.tipo_aspirante,
-          nombreCompleto: s.nombre_completo,
-          correo: s.correo,
-          telefono: s.telefono || '',
-          carrera: s.carrera,
-          semestre: s.semestre,
-          turno: s.turno,
-          creditosAcumulados: s.creditos_acumulados || 0,
-          nivelesAcreditados: [],
-          fechaRegistro: s.fecha_registro
-        }));
-        localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(mappedStudents));
-      }
-
-      // 2. Pre-registros desde PostgreSQL
-      const { data: dbRequests } = await supabase.from('solicitudes_preregistro').select('*').order('fecha_registro', { ascending: false });
-      if (dbRequests && dbRequests.length > 0) {
-        const mappedRequests: PreRegistrationRequest[] = dbRequests.map((r: Record<string, any>) => ({
-          id: r.id,
-          folio: r.folio,
-          aspiranteNombre: r.aspirante_nombre,
-          tipoAspirante: r.tipo_aspirante,
-          identificador: r.identificador,
-          rfc: r.rfc,
-          curp: r.curp,
-          correo: r.correo,
-          telefono: r.telefono,
-          carrera: r.carrera,
-          cursoId: r.curso_id,
-          cursoNombre: r.curso_nombre,
-          idioma: r.idioma,
-          nivel: r.nivel,
-          modalidad: r.modalidad,
-          horarioDeseado: r.horario_deseado,
-          numeroReferenciaPago: r.numero_referencia_pago,
-          montoPago: Number(r.monto_pago),
-          bancoConvenio: r.banco_convenio,
-          comprobantePagoUrl: r.comprobante_pago_url,
-          identificacionUrl: r.identificacion_url,
-          fechaRegistro: r.fecha_registro,
-          estado: r.estado,
-          observacionesAdmin: r.observaciones_admin,
-          grupoAsignado: r.grupo_asignado,
-          salonAsignado: r.salon_asignado,
-          profesorAsignado: r.profesor_asignado,
-          horarioAsignado: r.horario_asignado,
-          notificacionEnviada: { correo: true, whatsApp: true, fechaEnvio: r.fecha_registro }
-        }));
-        localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(mappedRequests));
-      }
-
-      // 3. Inscripciones acreditadas desde PostgreSQL
-      const { data: dbEnrollments } = await supabase.from('inscripciones_acreditadas').select('*');
-      if (dbEnrollments && dbEnrollments.length > 0) {
-        const mappedEnrollments: Enrollment[] = dbEnrollments.map((e: Record<string, any>) => ({
-          id: e.id,
-          folio: e.folio,
-          alumnoId: e.alumno_id,
-          alumnoBoleta: e.alumno_boleta,
-          alumnoRfc: e.alumno_rfc,
-          alumnoCurp: e.alumno_curp,
-          alumnoNombre: e.alumno_nombre,
-          alumnoTipo: e.alumno_tipo,
-          alumnoCarrera: e.alumno_carrera,
-          actividadId: e.curso_id,
-          actividadNombre: e.curso_nombre,
-          actividadCategoria: e.idioma,
-          idioma: e.idioma,
-          nivel: e.nivel,
-          grupo: e.grupo,
-          profesorNombre: e.profesor_nombre,
-          horarioTexto: e.horario_texto,
-          salon: e.salon,
-          fechaInscripcion: e.fecha_inscripcion,
-          estado: e.estado,
-          porcentajeAsistencia: e.porcentaje_asistencia,
-          calificacionOConstancia: e.calificacion_o_constancia,
-          referenciaBancariaValidada: e.referencia_bancaria_validada,
-          montoPagado: Number(e.monto_pagado)
-        }));
-        localStorage.setItem(STORAGE_KEYS.ENROLLMENTS, JSON.stringify(mappedEnrollments));
-      }
-
-      this.notifyListeners();
-    } catch (err) {
-      console.warn('Sync from Supabase fallback to localStorage:', err);
+    // Fase B.3.3: jamás sembrar datos demo ni consultar Supabase automáticamente
+    // fuera de DEMO_ISOLATED.
+    if (isDemoIsolatedMode()) {
+      this.initDatabase();
     }
   }
 
-  // Inicializa la base de datos con los seeds institucionales de CELEX UPIICSA
+  private assertDemoWriteAllowed(operation: string): void {
+    if (!isDemoIsolatedMode()) {
+      throw new ModeBlockedRepositoryError(operation, getConfiguredAuthMode());
+    }
+  }
+
+  /**
+   * Sincronización heredada explícitamente deshabilitada (B.3.3):
+   * - En DEMO_ISOLATED: retorna sin red (0 consultas Supabase).
+   * - En SUPABASE_AUTH / CONFIG_ERROR: bloqueada fail-closed porque las consultas
+   *   directas `select('*')` son incompatibles con la Migración 03 (Bloques C/D).
+   */
+  public async syncFromSupabase(): Promise<void> {
+    if (isDemoIsolatedMode()) {
+      return;
+    }
+    throw new ModeBlockedRepositoryError('syncFromSupabase', getConfiguredAuthMode());
+  }
+
+  // Inicializa la base de datos con los seeds institucionales SOLO en DEMO_ISOLATED
   public initDatabase(forceReset: boolean = false) {
+    if (!isDemoIsolatedMode()) {
+      return;
+    }
+    if (typeof localStorage === 'undefined') {
+      return;
+    }
     if (forceReset || !localStorage.getItem(STORAGE_KEYS.INITIALIZED)) {
       localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(SEED_STUDENTS));
       localStorage.setItem(STORAGE_KEYS.TEACHERS, JSON.stringify(SEED_TEACHERS));
@@ -161,21 +106,46 @@ class DataRepository {
     }
   }
 
+  private attachStorageListenerIfNeeded(): void {
+    if (this.storageListener !== null) return;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+
+    this.storageListener = (event: StorageEvent) => {
+      if (event.key === null || WATCHED_STORAGE_KEYS.has(event.key)) {
+        this.notifyListeners();
+      }
+    };
+    window.addEventListener('storage', this.storageListener);
+  }
+
+  private detachStorageListenerIfUnused(): void {
+    if (this.listeners.length > 0 || this.storageListener === null) return;
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('storage', this.storageListener);
+    }
+    this.storageListener = null;
+  }
+
   public subscribe(listener: () => void): () => void {
     this.listeners.push(listener);
+    this.attachStorageListenerIfNeeded();
     return () => {
       this.listeners = this.listeners.filter(l => l !== listener);
+      this.detachStorageListenerIfUnused();
     };
   }
 
   private notifyListeners() {
-    this.listeners.forEach(l => l());
+    [...this.listeners].forEach(l => l());
   }
 
   // -------------------------------------------------------------------------
   // TABLA: ALUMNOS / ASPIRANTES (INTERNOS Y EXTERNOS)
   // -------------------------------------------------------------------------
   public getStudents(): Student[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     try {
       const data = localStorage.getItem(STORAGE_KEYS.STUDENTS);
       return data ? JSON.parse(data) : SEED_STUDENTS;
@@ -187,8 +157,8 @@ class DataRepository {
   public getStudentByBoleta(boleta: string): Student | undefined {
     return this.getStudents().find(
       s => s.boleta.trim().toLowerCase() === boleta.trim().toLowerCase() ||
-           (s.rfc && s.rfc.trim().toLowerCase() === boleta.trim().toLowerCase()) ||
-           (s.curp && s.curp.trim().toLowerCase() === boleta.trim().toLowerCase())
+        (s.rfc && s.rfc.trim().toLowerCase() === boleta.trim().toLowerCase()) ||
+        (s.curp && s.curp.trim().toLowerCase() === boleta.trim().toLowerCase())
     );
   }
 
@@ -197,6 +167,7 @@ class DataRepository {
   }
 
   public saveStudent(student: Student): Student {
+    this.assertDemoWriteAllowed('saveStudent');
     const students = this.getStudents();
     const index = students.findIndex(s => s.id === student.id || s.boleta === student.boleta);
     if (index >= 0) {
@@ -206,25 +177,39 @@ class DataRepository {
     }
     localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students));
     this.notifyListeners();
+    return student;
+  }
 
-    // Persistencia en PostgreSQL (Supabase)
-    supabase.from('alumnos_celex').upsert({
-      id: student.id,
-      boleta: student.boleta,
-      rfc: student.rfc,
-      curp: student.curp,
-      tipo_aspirante: student.tipoAspirante,
-      nombre_completo: student.nombreCompleto,
-      correo: student.correo,
-      telefono: student.telefono,
-      carrera: student.carrera,
-      semestre: student.semestre || 1,
-      turno: student.turno,
-      creditos_acumulados: student.creditosAcumulados || 0
-    }).then(({ error }) => {
-      if (error) console.warn('Supabase saveStudent warning:', error.message);
-    });
+  /**
+   * Crea un nuevo expediente de alumno verificando colisión por ID interno.
+   * Nunca sobrescribe registros existentes.
+   */
+  public createStudent(student: Student): Student {
+    this.assertDemoWriteAllowed('createStudent');
+    const students = this.getStudents();
+    if (students.some((s) => s.id === student.id)) {
+      throw new Error(`Colisión de identificador interno de alumno: ${student.id}`);
+    }
+    students.unshift(student);
+    localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students));
+    this.notifyListeners();
+    return student;
+  }
 
+  /**
+   * Actualiza un expediente de alumno exclusivamente por su ID interno estable.
+   * Nunca localiza ni sobrescribe registros por coincidencia de nombre o boleta.
+   */
+  public updateStudent(student: Student): Student {
+    this.assertDemoWriteAllowed('updateStudent');
+    const students = this.getStudents();
+    const index = students.findIndex((s) => s.id === student.id);
+    if (index < 0) {
+      throw new Error(`No se encontró el alumno con ID ${student.id} para actualizar.`);
+    }
+    students[index] = student;
+    localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students));
+    this.notifyListeners();
     return student;
   }
 
@@ -232,6 +217,9 @@ class DataRepository {
   // TABLA: PROFESORES / DOCENTES DE LENGUAS EXTRANJERAS
   // -------------------------------------------------------------------------
   public getTeachers(): Teacher[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     try {
       const data = localStorage.getItem(STORAGE_KEYS.TEACHERS);
       return data ? JSON.parse(data) : SEED_TEACHERS;
@@ -245,6 +233,7 @@ class DataRepository {
   }
 
   public saveTeacher(teacher: Teacher): Teacher {
+    this.assertDemoWriteAllowed('saveTeacher');
     const teachers = this.getTeachers();
     const index = teachers.findIndex(t => t.id === teacher.id);
     if (index >= 0) {
@@ -258,6 +247,7 @@ class DataRepository {
   }
 
   public deleteTeacher(id: string): boolean {
+    this.assertDemoWriteAllowed('deleteTeacher');
     const teachers = this.getTeachers().filter(t => t.id !== id);
     localStorage.setItem(STORAGE_KEYS.TEACHERS, JSON.stringify(teachers));
     this.notifyListeners();
@@ -268,6 +258,9 @@ class DataRepository {
   // TABLA: CURSOS DE IDIOMAS (OFERTA ACADÉMICA CELEX)
   // -------------------------------------------------------------------------
   public getActivities(): CelexCourse[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     try {
       const data = localStorage.getItem(STORAGE_KEYS.ACTIVITIES);
       return data ? JSON.parse(data) : SEED_ACTIVITIES;
@@ -281,6 +274,7 @@ class DataRepository {
   }
 
   public saveActivity(activity: CelexCourse): CelexCourse {
+    this.assertDemoWriteAllowed('saveActivity');
     const activities = this.getActivities();
     const index = activities.findIndex(a => a.id === activity.id);
     if (index >= 0) {
@@ -294,16 +288,99 @@ class DataRepository {
   }
 
   public deleteActivity(id: string): boolean {
+    this.assertDemoWriteAllowed('deleteActivity');
     const activities = this.getActivities().filter(a => a.id !== id);
     localStorage.setItem(STORAGE_KEYS.ACTIVITIES, JSON.stringify(activities));
     this.notifyListeners();
     return true;
   }
 
+  /**
+   * Escritura coherente por lote en localStorage (DEMO_ISOLATED):
+   * - Pre-serializa todos los documentos antes de escribir.
+   * - Si ocurre un fallo de almacenamiento (p. ej. QuotaExceededError o error inyectado),
+   *   intenta restaurar el snapshot previo de todas las claves tocadas en el lote
+   *   y propaga la excepción sin emitir notificaciones ni reportar éxito ficticio.
+   * Nota: No constituye una transacción ACID ni garantiza atomicidad entre pestañas.
+   */
+  public commitCoherentBatch(batch: {
+    students?: Student[];
+    activities?: CelexCourse[];
+    requests?: PreRegistrationRequest[];
+    enrollments?: Enrollment[];
+    announcements?: Announcement[];
+    auditLogs?: AuditSecurityLog[];
+    extraStorageEntries?: Array<{ key: string; serialized: string }>;
+  }): void {
+    this.assertDemoWriteAllowed('commitCoherentBatch');
+
+    const entries: Array<[string, string]> = [];
+    if (batch.students !== undefined) {
+      entries.push([STORAGE_KEYS.STUDENTS, JSON.stringify(batch.students)]);
+    }
+    if (batch.activities !== undefined) {
+      entries.push([STORAGE_KEYS.ACTIVITIES, JSON.stringify(batch.activities)]);
+    }
+    if (batch.requests !== undefined) {
+      entries.push([STORAGE_KEYS.REQUESTS, JSON.stringify(batch.requests)]);
+    }
+    if (batch.enrollments !== undefined) {
+      entries.push([STORAGE_KEYS.ENROLLMENTS, JSON.stringify(batch.enrollments)]);
+    }
+    if (batch.announcements !== undefined) {
+      entries.push([STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(batch.announcements)]);
+    }
+    if (batch.auditLogs !== undefined) {
+      entries.push([STORAGE_KEYS.AUDIT_LOGS, JSON.stringify(batch.auditLogs.slice(0, 100))]);
+    }
+    if (batch.extraStorageEntries && batch.extraStorageEntries.length > 0) {
+      for (const extra of batch.extraStorageEntries) {
+        entries.push([extra.key, extra.serialized]);
+      }
+    }
+
+    if (entries.length === 0) {
+      return;
+    }
+
+    const rollbackSnapshot: Array<[string, string | null]> = entries.map(([key]) => [
+      key,
+      localStorage.getItem(key),
+    ]);
+
+    const writtenKeys: string[] = [];
+    try {
+      for (const [key, serialized] of entries) {
+        localStorage.setItem(key, serialized);
+        writtenKeys.push(key);
+      }
+    } catch (error) {
+      for (let i = writtenKeys.length - 1; i >= 0; i--) {
+        const key = writtenKeys[i];
+        const prev = rollbackSnapshot.find(([k]) => k === key)?.[1] ?? null;
+        try {
+          if (prev === null) {
+            localStorage.removeItem(key);
+          } else {
+            localStorage.setItem(key, prev);
+          }
+        } catch {
+          // Best-effort rollback en entorno local
+        }
+      }
+      throw error;
+    }
+
+    this.notifyListeners();
+  }
+
   // -------------------------------------------------------------------------
   // TABLA: SOLICITUDES DE PRE-REGISTRO CELEX (BANDEJA CENTRALIZADA UDI)
   // -------------------------------------------------------------------------
   public getRequests(): PreRegistrationRequest[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     try {
       const data = localStorage.getItem(STORAGE_KEYS.REQUESTS);
       return data ? JSON.parse(data) : SEED_REQUESTS;
@@ -324,54 +401,43 @@ class DataRepository {
     const cleanId = identificador.trim().toLowerCase();
     return this.getRequests().filter(
       r => r.identificador.toLowerCase() === cleanId ||
-           (r.rfc && r.rfc.toLowerCase() === cleanId) ||
-           (r.curp && r.curp.toLowerCase() === cleanId) ||
-           (r.boleta && r.boleta.toLowerCase() === cleanId) ||
-           r.correo.toLowerCase() === cleanId
+        (r.rfc && r.rfc.toLowerCase() === cleanId) ||
+        (r.curp && r.curp.toLowerCase() === cleanId) ||
+        (r.boleta && r.boleta.toLowerCase() === cleanId) ||
+        r.correo.toLowerCase() === cleanId
     );
   }
 
-  private persistRequestToSupabase(request: PreRegistrationRequest): void {
-    // Persistencia en PostgreSQL (Supabase)
-    supabase.from('solicitudes_preregistro').upsert({
-      id: request.id,
-      folio: request.folio,
-      aspirante_nombre: request.aspiranteNombre,
-      tipo_aspirante: request.tipoAspirante,
-      identificador: request.identificador,
-      rfc: request.rfc,
-      curp: request.curp,
-      correo: request.correo,
-      telefono: request.telefono,
-      carrera: request.carrera,
-      curso_id: request.cursoId,
-      curso_nombre: request.cursoNombre,
-      idioma: request.idioma,
-      nivel: request.nivel,
-      modalidad: request.modalidad,
-      horario_deseado: request.horarioDeseado,
-      numero_referencia_pago: request.numeroReferenciaPago,
-      monto_pago: request.montoPago,
-      banco_convenio: request.bancoConvenio,
-      comprobante_pago_url: request.comprobantePagoUrl,
-      identificacion_url: request.identificacionUrl,
-      fecha_registro: request.fechaRegistro,
-      estado: request.estado,
-      observaciones_admin: request.observacionesAdmin,
-      grupo_asignado: request.grupoAsignado,
-      salon_asignado: request.salonAsignado,
-      profesor_asignado: request.profesorAsignado,
-      horario_asignado: request.horarioAsignado
-    }).then(({ error }) => {
-      if (error) console.warn('Supabase saveRequest warning:', error.message);
-    });
-  }
-
   /**
-   * Crea una nueva solicitud verificando explícitamente que ni el ID interno
-   * ni el folio visible existan previamente, evitando sobrescrituras accidentales.
+   * Crea una nueva solicitud verificando explícitamente que:
+   * - Ni el ID interno ni el folio visible existan previamente.
+   * - El idioma vigente en el catálogo local permanezca activo (protección defensiva
+   *   INC-IDM-001 en Capa 3; sin bypass para flujos operativos).
+   * - Para solicitudes iniciales nuevas (`REGISTRADA` / `EN_REVISION`), si existe
+   *   curso asociado, este se encuentre activo.
    */
   public createRequest(request: PreRegistrationRequest): PreRegistrationRequest {
+    this.assertDemoWriteAllowed('createRequest');
+
+    // Revalidación defensiva del estado vigente del idioma en Capa 3 (INC-IDM-001)
+    const targetCourse = request.cursoId ? this.getActivityById(request.cursoId) : undefined;
+    const targetLanguage = (targetCourse?.idioma || request.idioma || '').trim();
+    const catalogLanguage = targetLanguage
+      ? languageCatalogRepository.getByName(targetLanguage)
+      : undefined;
+
+    if (!catalogLanguage || !catalogLanguage.activo) {
+      throw new InactiveLanguageRequestError(targetLanguage || 'desconocido');
+    }
+
+    if (
+      (request.estado === 'REGISTRADA' || request.estado === 'EN_REVISION') &&
+      targetCourse &&
+      !targetCourse.activa
+    ) {
+      throw new InactiveCourseRequestError(targetCourse.nombre);
+    }
+
     const requests = this.getRequests();
     const normalizedFolio = request.folio.trim().toLowerCase();
 
@@ -385,7 +451,6 @@ class DataRepository {
     requests.unshift(request);
     localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests));
     this.notifyListeners();
-    this.persistRequestToSupabase(request);
     return request;
   }
 
@@ -394,6 +459,7 @@ class DataRepository {
    * Nunca localiza ni sobrescribe registros por coincidencia de folio.
    */
   public updateRequest(request: PreRegistrationRequest): PreRegistrationRequest {
+    this.assertDemoWriteAllowed('updateRequest');
     const requests = this.getRequests();
     const index = requests.findIndex(r => r.id === request.id);
     if (index < 0) {
@@ -403,7 +469,6 @@ class DataRepository {
     requests[index] = request;
     localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests));
     this.notifyListeners();
-    this.persistRequestToSupabase(request);
     return request;
   }
 
@@ -412,12 +477,14 @@ class DataRepository {
    * o a createRequest en caso contrario (nunca sobrescribe por folio).
    */
   public saveRequest(request: PreRegistrationRequest): PreRegistrationRequest {
+    this.assertDemoWriteAllowed('saveRequest');
     const requests = this.getRequests();
     const existsById = requests.some(r => r.id === request.id);
     return existsById ? this.updateRequest(request) : this.createRequest(request);
   }
 
   public deleteRequest(id: string): boolean {
+    this.assertDemoWriteAllowed('deleteRequest');
     const requests = this.getRequests().filter(r => r.id !== id);
     localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests));
     this.notifyListeners();
@@ -425,9 +492,12 @@ class DataRepository {
   }
 
   // -------------------------------------------------------------------------
-  // TABLA: INSCRIPCIONES ACREDITADAS (CÉDULAS OFICIALES CON QR)
+  // TABLA: INSCRIPCIONES ACREDITADAS (CÉDULAS OFICIALES)
   // -------------------------------------------------------------------------
   public getEnrollments(): Enrollment[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     try {
       const data = localStorage.getItem(STORAGE_KEYS.ENROLLMENTS);
       return data ? JSON.parse(data) : SEED_ENROLLMENTS;
@@ -440,9 +510,9 @@ class DataRepository {
     const clean = studentBoletaOrRfc.trim().toLowerCase();
     return this.getEnrollments().filter(
       e => e.alumnoBoleta.toLowerCase() === clean ||
-           (e.alumnoRfc && e.alumnoRfc.toLowerCase() === clean) ||
-           (e.alumnoCurp && e.alumnoCurp.toLowerCase() === clean) ||
-           e.alumnoId.toLowerCase() === clean
+        (e.alumnoRfc && e.alumnoRfc.toLowerCase() === clean) ||
+        (e.alumnoCurp && e.alumnoCurp.toLowerCase() === clean) ||
+        e.alumnoId.toLowerCase() === clean
     );
   }
 
@@ -455,6 +525,7 @@ class DataRepository {
   }
 
   public saveEnrollment(enrollment: Enrollment): Enrollment {
+    this.assertDemoWriteAllowed('saveEnrollment');
     const enrollments = this.getEnrollments();
     const index = enrollments.findIndex(e => e.id === enrollment.id || e.folio === enrollment.folio);
     if (index >= 0) {
@@ -464,40 +535,11 @@ class DataRepository {
     }
     localStorage.setItem(STORAGE_KEYS.ENROLLMENTS, JSON.stringify(enrollments));
     this.notifyListeners();
-
-    // Persistencia en PostgreSQL (Supabase)
-    supabase.from('inscripciones_acreditadas').upsert({
-      id: enrollment.id,
-      folio: enrollment.folio,
-      alumno_id: enrollment.alumnoId,
-      alumno_boleta: enrollment.alumnoBoleta,
-      alumno_rfc: enrollment.alumnoRfc,
-      alumno_curp: enrollment.alumnoCurp,
-      alumno_nombre: enrollment.alumnoNombre,
-      alumno_tipo: enrollment.alumnoTipo,
-      alumno_carrera: enrollment.alumnoCarrera,
-      curso_id: enrollment.actividadId,
-      curso_nombre: enrollment.actividadNombre,
-      idioma: enrollment.idioma,
-      nivel: enrollment.nivel,
-      grupo: enrollment.grupo,
-      profesor_nombre: enrollment.profesorNombre,
-      horario_texto: enrollment.horarioTexto,
-      salon: enrollment.salon,
-      fecha_inscripcion: enrollment.fechaInscripcion,
-      estado: enrollment.estado,
-      porcentaje_asistencia: enrollment.porcentajeAsistencia,
-      calificacion_o_constancia: enrollment.calificacionOConstancia,
-      referencia_bancaria_validada: enrollment.referenciaBancariaValidada,
-      monto_pagado: enrollment.montoPagado
-    }).then(({ error }) => {
-      if (error) console.warn('Supabase saveEnrollment warning:', error.message);
-    });
-
     return enrollment;
   }
 
   public updateEnrollmentEvaluation(enrollmentId: string, evaluacion: EvaluationRecord): Enrollment | undefined {
+    this.assertDemoWriteAllowed('updateEnrollmentEvaluation');
     const enrollments = this.getEnrollments();
     const index = enrollments.findIndex(e => e.id === enrollmentId);
     if (index >= 0) {
@@ -518,6 +560,7 @@ class DataRepository {
   }
 
   public publishEnrollmentsByGroup(grupo: string, publicada: boolean): number {
+    this.assertDemoWriteAllowed('publishEnrollmentsByGroup');
     const enrollments = this.getEnrollments();
     let updated = 0;
     enrollments.forEach(e => {
@@ -542,6 +585,7 @@ class DataRepository {
   }
 
   public deleteEnrollment(id: string): boolean {
+    this.assertDemoWriteAllowed('deleteEnrollment');
     const enrollments = this.getEnrollments().filter(e => e.id !== id);
     localStorage.setItem(STORAGE_KEYS.ENROLLMENTS, JSON.stringify(enrollments));
     this.notifyListeners();
@@ -552,6 +596,9 @@ class DataRepository {
   // TABLA: AVISOS Y CONVOCATORIAS OFICIALES CELEX
   // -------------------------------------------------------------------------
   public getAnnouncements(): Announcement[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     try {
       const data = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
       return data ? JSON.parse(data) : SEED_ANNOUNCEMENTS;
@@ -561,6 +608,7 @@ class DataRepository {
   }
 
   public saveAnnouncement(announcement: Announcement): Announcement {
+    this.assertDemoWriteAllowed('saveAnnouncement');
     const announcements = this.getAnnouncements();
     const index = announcements.findIndex(a => a.id === announcement.id);
     if (index >= 0) {
@@ -574,6 +622,7 @@ class DataRepository {
   }
 
   public deleteAnnouncement(id: string): boolean {
+    this.assertDemoWriteAllowed('deleteAnnouncement');
     const announcements = this.getAnnouncements().filter(a => a.id !== id);
     localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(announcements));
     this.notifyListeners();
@@ -584,6 +633,9 @@ class DataRepository {
   // TABLA: BITÁCORA DE AUDITORÍA Y SEGURIDAD UDI
   // -------------------------------------------------------------------------
   public getAuditLogs(): AuditSecurityLog[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     try {
       const data = localStorage.getItem(STORAGE_KEYS.AUDIT_LOGS);
       return data ? JSON.parse(data) : SEED_AUDIT_LOGS;
@@ -593,40 +645,29 @@ class DataRepository {
   }
 
   public addAuditLog(log: Omit<AuditSecurityLog, 'id' | 'timestamp'>): AuditSecurityLog {
+    this.assertDemoWriteAllowed('addAuditLog');
     const logs = this.getAuditLogs();
     const newLog: AuditSecurityLog = {
       ...log,
       id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19)
+      timestamp: toCanonicalIsoTimestamp()
     };
     logs.unshift(newLog);
     // Limitar a los 100 eventos más recientes
     const trimmed = logs.slice(0, 100);
     localStorage.setItem(STORAGE_KEYS.AUDIT_LOGS, JSON.stringify(trimmed));
     this.notifyListeners();
-
-    // Persistencia opcional en PostgreSQL (Supabase)
-    supabase.from('bitacora_auditoria_udi').insert({
-      id: newLog.id,
-      timestamp: new Date().toISOString(),
-      usuario: newLog.usuario,
-      rol: newLog.rol,
-      accion: newLog.accion,
-      ip_origen: newLog.ipOrigen,
-      detalles: newLog.detalles,
-      modulo: newLog.modulo,
-      nivel_seguridad: newLog.nivelSeguridad
-    }).then(({ error }) => {
-      if (error) console.warn('Supabase audit warning:', error.message);
-    });
-
     return newLog;
   }
 
   // -------------------------------------------------------------------------
   // SOLICITUDES DE SOPORTE TÉCNICO Y ACADÉMICO (PERSISTENCIA LOCAL)
+  // Preserva sisae_celex_soporte_v1 intacto; reservado a Bloque D en modo real.
   // -------------------------------------------------------------------------
   public getSupportTickets(): SupportTicket[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     try {
       const data = localStorage.getItem(STORAGE_KEYS.SUPPORT_TICKETS);
       return data ? JSON.parse(data) : [];
@@ -645,6 +686,7 @@ class DataRepository {
   }
 
   public createSupportTicket(ticket: SupportTicket): SupportTicket {
+    this.assertDemoWriteAllowed('createSupportTicket');
     const tickets = this.getSupportTickets();
     if (tickets.some((t) => t.id === ticket.id)) {
       throw new Error(`El identificador de soporte "${ticket.id}" ya existe.`);
@@ -659,6 +701,7 @@ class DataRepository {
   }
 
   public updateSupportTicket(ticket: SupportTicket): SupportTicket {
+    this.assertDemoWriteAllowed('updateSupportTicket');
     const tickets = this.getSupportTickets();
     const index = tickets.findIndex((t) => t.id === ticket.id);
     if (index === -1) {

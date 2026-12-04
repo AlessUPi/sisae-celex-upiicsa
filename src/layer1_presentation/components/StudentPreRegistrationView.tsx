@@ -13,6 +13,11 @@ import {
   Inbox
 } from 'lucide-react';
 import { activityService } from '../../layer2_business/activityService';
+import { enrollmentService } from '../../layer2_business/enrollmentService';
+import {
+  getStudentAdminStatusLabel,
+  resolveStudentAdminStatus,
+} from '../../layer2_business/studentLifecycleRules';
 import { dbRepository } from '../../layer3_data/dbRepository';
 import { formatDateTimeMexicoCity, isLegacyServiceUtcFormat } from '../../utils/dateFormatter';
 import type {
@@ -94,7 +99,7 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
 
   useEffect(() => {
-    const unsub = dbRepository.subscribe(() => {
+    const unsub = enrollmentService.subscribeToPreRegistrationCatalogChanges(() => {
       setRepoVersion((v) => v + 1);
     });
     return () => unsub();
@@ -168,6 +173,18 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
       setSelectedCourseId('');
     }
   }, [eligibleCourses, selectedCourseId]);
+
+  const currentStudentRecord = useMemo(() => {
+    void repoVersion;
+    if (!session.isAuthenticated || !session.user) return undefined;
+    return (
+      dbRepository.getStudentById(session.user.id) ||
+      dbRepository.getStudentByBoleta(session.user.identificador || '')
+    );
+  }, [session.isAuthenticated, session.user, repoVersion]);
+
+  const studentAdminStatus = resolveStudentAdminStatus(currentStudentRecord);
+  const isStudentBlockedForNewRequests = studentAdminStatus !== 'ACTIVO';
 
   const selectedCourse = selectedCourseId
     ? eligibleCourses.find((c) => c.id === selectedCourseId)
@@ -271,7 +288,57 @@ export const StudentPreRegistrationView: React.FC<StudentPreRegistrationViewProp
           </p>
         </div>
 
-        {eligibleCourses.length === 0 ? (
+        {isStudentBlockedForNewRequests ? (
+          <div
+            role="alert"
+            style={{
+              padding: '1.15rem',
+              borderRadius: '8px',
+              backgroundColor:
+                studentAdminStatus === 'BAJA_DEFINITIVA'
+                  ? 'var(--color-danger-bg)'
+                  : 'var(--color-warning-bg)',
+              border: `1px solid ${
+                studentAdminStatus === 'BAJA_DEFINITIVA'
+                  ? 'var(--color-danger)'
+                  : 'var(--color-warning)'
+              }`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.45rem',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                color:
+                  studentAdminStatus === 'BAJA_DEFINITIVA'
+                    ? 'var(--color-danger)'
+                    : 'var(--color-warning)',
+              }}
+            >
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>
+                Nuevas solicitudes bloqueadas — Estado administrativo:{' '}
+                {getStudentAdminStatusLabel(studentAdminStatus)}
+              </span>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-main)' }}>
+              {studentAdminStatus === 'BAJA_DEFINITIVA'
+                ? 'Tu expediente administrativo se encuentra en Baja definitiva lógica. Tu historial académico y documentos previos permanecen conservados, pero no es posible registrar nuevas solicitudes.'
+                : 'Tu expediente administrativo se encuentra en Baja temporal. Tu historial académico se conserva íntegro; para iniciar una nueva solicitud acude al personal administrativo CELEX para solicitar tu reactivación.'}
+            </p>
+            {currentStudentRecord?.motivoBaja && (
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                <strong>Motivo registrado:</strong> {currentStudentRecord.motivoBaja}
+              </div>
+            )}
+          </div>
+        ) : eligibleCourses.length === 0 ? (
           <div
             style={{
               padding: '1.25rem',

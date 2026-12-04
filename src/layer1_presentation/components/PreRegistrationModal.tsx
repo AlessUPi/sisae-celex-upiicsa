@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   X, 
   FileCheck2, 
@@ -20,8 +20,14 @@ import {
   Ban
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { enrollmentService } from '../../layer2_business/enrollmentService';
+import {
+  enrollmentService,
+  LANGUAGE_INACTIVE_PREREG_MESSAGE,
+  validateCourseOpenForPreRegistration,
+} from '../../layer2_business/enrollmentService';
+import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
 import { authService } from '../../layer2_business/authService';
+import { careerCatalogService } from '../../layer2_business/careerCatalogService';
 import {
   buildLocalDocumentMetadata,
   computeDocumentFingerprint,
@@ -48,16 +54,6 @@ interface PreRegistrationModalProps {
   onSuccess: (request: PreRegistrationRequest) => void;
 }
 
-const CAREERS: CareerUPIICSA[] = [
-  'Licenciatura en Ciencias de la Informática',
-  'Ingeniería en Informática',
-  'Ingeniería en Inteligencia Artificial',
-  'Ingeniería en Transporte',
-  'Ingeniería Industrial',
-  'Licenciatura en Administración Industrial',
-  'Público Externo / Otra Institución'
-];
-
 export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   isOpen,
   onClose,
@@ -68,6 +64,23 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
 }) => {
   const activeSession = session.isAuthenticated && session.user ? session : authService.getSession();
   const isAuthenticatedStudent = Boolean(activeSession.isAuthenticated && activeSession.user?.rol === 'ALUMNO');
+
+  // Suscripción reactiva a cambios en el catálogo de idiomas y cursos (incluye evento storage entre pestañas)
+  const [catalogVersion, setCatalogVersion] = useState(0);
+  useEffect(() => {
+    const unsub = enrollmentService.subscribeToPreRegistrationCatalogChanges(() => {
+      setCatalogVersion((v) => v + 1);
+    });
+    return () => unsub();
+  }, []);
+
+  // Filtrado defensivo interno: excluye siempre cursos inactivos y cursos con idioma inactivo
+  const availableCourses = useMemo(() => {
+    void catalogVersion;
+    return courses.filter(
+      (course) => course.activa && academicCatalogReader.isLanguageActive(course.idioma)
+    );
+  }, [courses, catalogVersion]);
 
   const getInitialDefaults = useCallback(() => {
     const userTipo: TipoAspirante =
@@ -85,7 +98,24 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     const userCorreo = activeSession.user?.correo || '';
     const userTelefono = activeSession.user?.telefono || '';
     const userCarrera: CareerUPIICSA | '' = activeSession.user?.carrera || '';
-    const courseId = preSelectedCourse?.id || (courses.length > 0 ? courses[0].id : '');
+
+    let courseId = '';
+    let initialCourseError: string | null = null;
+
+    if (preSelectedCourse) {
+      const check = validateCourseOpenForPreRegistration(preSelectedCourse);
+      if (check.allowed && availableCourses.some((c) => c.id === preSelectedCourse.id)) {
+        courseId = preSelectedCourse.id;
+      } else {
+        courseId = '';
+        initialCourseError = check.message || LANGUAGE_INACTIVE_PREREG_MESSAGE;
+      }
+    } else {
+      const firstEligible = availableCourses.find(
+        (course) => validateCourseOpenForPreRegistration(course).allowed
+      );
+      courseId = firstEligible ? firstEligible.id : '';
+    }
 
     return {
       userTipo,
@@ -95,9 +125,10 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       userCorreo,
       userTelefono,
       userCarrera,
-      courseId
+      courseId,
+      initialCourseError
     };
-  }, [activeSession.isAuthenticated, activeSession.user, preSelectedCourse, courses]);
+  }, [activeSession.isAuthenticated, activeSession.user, preSelectedCourse, availableCourses]);
 
   const initialDefaults = getInitialDefaults();
 
@@ -162,6 +193,22 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     }
   }, []);
 
+  const clearPaymentAndDocuments = useCallback(() => {
+    voucherOpRef.current += 1;
+    idOpRef.current += 1;
+    revokeDocumentUrl(voucherUrlRef);
+    revokeDocumentUrl(idUrlRef);
+    setIsProcessingVoucher(false);
+    setIsProcessingId(false);
+    setReferenciaPago('');
+    setVoucherDoc(null);
+    setIdDoc(null);
+    setVoucherError(null);
+    setIdError(null);
+    setPreviewModal(null);
+    setPreviewError(null);
+  }, [revokeDocumentUrl]);
+
   const resetFormState = useCallback(() => {
     const defaults = getInitialDefaults();
     voucherOpRef.current += 1;
@@ -169,7 +216,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     revokeDocumentUrl(voucherUrlRef);
     revokeDocumentUrl(idUrlRef);
     setStep(1);
-    setErrorMessage(null);
+    setErrorMessage(defaults.initialCourseError);
     isSubmittingRef.current = false;
     setIsSubmitting(false);
     setIsProcessingVoucher(false);
@@ -192,6 +239,33 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
     setPreviewError(null);
     setCreatedRequest(null);
   }, [getInitialDefaults, revokeDocumentUrl]);
+
+  // Si el coordinador desactiva el idioma o el curso mientras el formulario está abierto:
+  // invalida la selección, limpia referencias/documentos de pago sin archivos huérfanos,
+  // conserva los datos seguros del aspirante y regresa al paso de selección cuando corresponda.
+  useEffect(() => {
+    if (!isOpen || step === 4 || createdRequest || !selectedCourseId) return;
+    const stillListed = availableCourses.some((course) => course.id === selectedCourseId);
+    const liveValidation = enrollmentService.validateCourseIdOpenForPreRegistration(selectedCourseId);
+    const becameUnavailable =
+      !stillListed ||
+      liveValidation.code === 'LANGUAGE_INACTIVE' ||
+      liveValidation.code === 'COURSE_INACTIVE' ||
+      liveValidation.code === 'COURSE_NOT_FOUND';
+
+    if (becameUnavailable) {
+      setSelectedCourseId('');
+      clearPaymentAndDocuments();
+      if (step === 3) {
+        setStep(2);
+      }
+      setErrorMessage(
+        liveValidation.code === 'LANGUAGE_INACTIVE'
+          ? LANGUAGE_INACTIVE_PREREG_MESSAGE
+          : liveValidation.message || LANGUAGE_INACTIVE_PREREG_MESSAGE
+      );
+    }
+  }, [isOpen, step, createdRequest, selectedCourseId, availableCourses, catalogVersion, clearPaymentAndDocuments]);
 
   // Liberar URLs temporales al desmontar el componente
   useEffect(() => {
@@ -280,8 +354,30 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
 
   if (!isOpen) return null;
 
-  const currentCourse = courses.find(c => c.id === selectedCourseId) || courses[0];
+  const currentCourse = selectedCourseId
+    ? availableCourses.find(c => c.id === selectedCourseId) || null
+    : null;
   const costoFinal = tipoAspirante === 'INTERNO_IPN' ? (currentCourse?.costoInterno || 850) : (currentCourse?.costoExterno || 1450);
+
+  const handleSelectCourse = (course: CelexCourse) => {
+    const check = validateCourseOpenForPreRegistration(course);
+    if (!check.allowed) {
+      setErrorMessage(check.message);
+      return;
+    }
+    if (course.id !== selectedCourseId && (referenciaPago.trim() !== '' || voucherDoc !== null)) {
+      // Evitar reutilizar referencia bancaria o comprobante específico de otro curso
+      voucherOpRef.current += 1;
+      revokeDocumentUrl(voucherUrlRef);
+      setIsProcessingVoucher(false);
+      setReferenciaPago('');
+      setVoucherDoc(null);
+      setVoucherError(null);
+      setPreviewModal(null);
+    }
+    setSelectedCourseId(course.id);
+    setErrorMessage(null);
+  };
 
   const handleNextStep1 = (e: React.FormEvent) => {
     e.preventDefault();
@@ -327,8 +423,25 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
   };
 
   const handleNextStep2 = () => {
-    if (!currentCourse) {
-      setErrorMessage('Selecciona un curso válido.');
+    if (!selectedCourseId || !currentCourse) {
+      setErrorMessage(
+        availableCourses.length === 0
+          ? 'No hay cursos disponibles para nuevos prerregistros en este momento.'
+          : 'Selecciona un curso disponible para continuar.'
+      );
+      return;
+    }
+    const liveValidation = enrollmentService.validateCourseIdOpenForPreRegistration(selectedCourseId);
+    if (!liveValidation.allowed) {
+      if (
+        liveValidation.code === 'LANGUAGE_INACTIVE' ||
+        liveValidation.code === 'COURSE_INACTIVE' ||
+        liveValidation.code === 'COURSE_NOT_FOUND'
+      ) {
+        setSelectedCourseId('');
+        clearPaymentAndDocuments();
+      }
+      setErrorMessage(liveValidation.message);
       return;
     }
     setErrorMessage(null);
@@ -480,6 +593,13 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       return;
     }
 
+    if (!selectedCourseId) {
+      clearPaymentAndDocuments();
+      setStep(2);
+      setErrorMessage(LANGUAGE_INACTIVE_PREREG_MESSAGE);
+      return;
+    }
+
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     const identificador =
@@ -496,6 +616,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
 
     // No se persisten URLs temporales blob: ni archivos completos en localStorage;
     // se envía únicamente la referencia documental local del entorno académico.
+    // Capa 2 revalida el estado vigente del idioma y curso incluso si la UI estaba desactualizada.
     const result = enrollmentService.submitPreRegistration({
       aspiranteNombre: nombreCompleto.trim(),
       tipoAspirante,
@@ -504,7 +625,7 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       correo: correo.trim().toLowerCase(),
       telefono: telefono.trim(),
       carrera: resolvedCarrera,
-      cursoId: currentCourse.id,
+      cursoId: selectedCourseId,
       numeroReferenciaPago: referenciaPago.trim(),
       comprobantePagoUrl: buildLocalDocumentMetadata(voucherDoc),
       identificacionUrl: buildLocalDocumentMetadata(idDoc)
@@ -523,6 +644,15 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
       setStep(4);
       onSuccess(result.request);
     } else {
+      if (
+        result.code === 'LANGUAGE_INACTIVE' ||
+        result.code === 'COURSE_INACTIVE' ||
+        result.code === 'COURSE_NOT_FOUND'
+      ) {
+        setSelectedCourseId('');
+        clearPaymentAndDocuments();
+        setStep(2);
+      }
       setErrorMessage(result.message);
     }
   };
@@ -915,7 +1045,9 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                       }}
                     >
                       <option value="">Selecciona tu carrera o programa académico</option>
-                      {CAREERS.map(c => (
+                      {careerCatalogService
+                        .getSelectableCareersForEdit(carrera || undefined, false)
+                        .map(c => (
                         <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
@@ -949,62 +1081,88 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.5rem' }}>
                   Selecciona el curso de lengua extranjera a pre-registrarte:
                 </label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '320px', overflowY: 'auto', paddingRight: '0.5rem' }}>
-                  {courses.map(course => {
-                    const isSelected = course.id === selectedCourseId;
-                    const isFull = course.cupoOcupado >= course.cupoMaximo;
-                    return (
-                      <div
-                        key={course.id}
-                        onClick={() => !isFull && setSelectedCourseId(course.id)}
-                        style={{
-                          padding: '1rem',
-                          borderRadius: 'var(--radius-md)',
-                          border: isSelected ? '2px solid var(--nav-active-color)' : '1px solid var(--border-color)',
-                          backgroundColor: isSelected ? 'var(--ipn-guinda-glow)' : 'var(--bg-card)',
-                          cursor: isFull ? 'not-allowed' : 'pointer',
-                          opacity: isFull ? 0.6 : 1,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '1rem'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                          <div style={{
-                            width: '38px',
-                            height: '38px',
-                            borderRadius: '8px',
-                            background: isSelected ? 'var(--ipn-guinda)' : 'var(--bg-alt)',
-                            color: isSelected ? '#ffffff' : 'var(--text-main)',
+                {availableCourses.length === 0 ? (
+                  <div
+                    role="status"
+                    style={{
+                      padding: '1.35rem 1rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px dashed var(--border-color)',
+                      backgroundColor: 'var(--bg-alt)',
+                      textAlign: 'center',
+                      color: 'var(--text-secondary)',
+                      fontSize: '0.88rem',
+                      lineHeight: 1.5
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.3rem' }}>
+                      No hay cursos disponibles para nuevos prerregistros
+                    </div>
+                    <div>
+                      Actualmente no existen grupos activos con idioma habilitado en la oferta académica CELEX. Intenta nuevamente más tarde o consulta la convocatoria vigente.
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '320px', overflowY: 'auto', paddingRight: '0.5rem' }}>
+                    {availableCourses.map(course => {
+                      const isSelected = course.id === selectedCourseId;
+                      const eligibility = validateCourseOpenForPreRegistration(course);
+                      const isFull = eligibility.code === 'COURSE_FULL';
+                      const slots = eligibility.availableSlots ?? Math.max(0, course.cupoMaximo - course.cupoOcupado);
+                      return (
+                        <div
+                          key={course.id}
+                          onClick={() => !isFull && handleSelectCourse(course)}
+                          style={{
+                            padding: '1rem',
+                            borderRadius: 'var(--radius-md)',
+                            border: isSelected ? '2px solid var(--nav-active-color)' : '1px solid var(--border-color)',
+                            backgroundColor: isSelected ? 'var(--ipn-guinda-glow)' : 'var(--bg-card)',
+                            cursor: isFull ? 'not-allowed' : 'pointer',
+                            opacity: isFull ? 0.6 : 1,
                             display: 'flex',
                             alignItems: 'center',
-                            justifyContent: 'center'
-                          }}>
-                            <Languages size={20} />
-                          </div>
-                          <div>
-                            <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-                              {course.nombre}
+                            justifyContent: 'space-between',
+                            gap: '1rem'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                            <div style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '8px',
+                              background: isSelected ? 'var(--ipn-guinda)' : 'var(--bg-alt)',
+                              color: isSelected ? '#ffffff' : 'var(--text-main)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0
+                            }}>
+                              <Languages size={20} />
                             </div>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                              {course.dias.join(', ')} • {course.horaInicio} - {course.horaFin} • {course.salonOEspacio}
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
+                                {course.nombre}
+                              </div>
+                              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                                {course.dias.join(', ')} • {course.horaInicio} - {course.horaFin} • {course.salonOEspacio}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div style={{ textAlign: 'right' }}>
-                          <span className="badge badge-gold" style={{ fontSize: '0.75rem' }}>
-                            {course.modalidad}
-                          </span>
-                          <div style={{ fontSize: '0.75rem', color: isFull ? 'var(--color-danger)' : 'var(--color-success)', marginTop: '0.25rem', fontWeight: 600 }}>
-                            {isFull ? 'Agotado' : `${course.cupoMaximo - course.cupoOcupado} lugares`}
+                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                            <span className="badge badge-gold" style={{ fontSize: '0.75rem' }}>
+                              {course.modalidad}
+                            </span>
+                            <div style={{ fontSize: '0.75rem', color: isFull ? 'var(--color-danger)' : 'var(--color-success)', marginTop: '0.25rem', fontWeight: 600 }}>
+                              {isFull ? 'Agotado' : `${slots} lugares`}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Resumen del curso elegido */}
@@ -1035,7 +1193,16 @@ export const PreRegistrationModal: React.FC<PreRegistrationModalProps> = ({
                   <ArrowLeft size={18} />
                   <span>Regresar</span>
                 </button>
-                <button type="button" onClick={handleNextStep2} className="btn btn-primary btn-lg">
+                <button
+                  type="button"
+                  onClick={handleNextStep2}
+                  disabled={!currentCourse || availableCourses.length === 0}
+                  className="btn btn-primary btn-lg"
+                  style={{
+                    opacity: !currentCourse || availableCourses.length === 0 ? 0.55 : 1,
+                    cursor: !currentCourse || availableCourses.length === 0 ? 'not-allowed' : 'pointer'
+                  }}
+                >
                   <span>Continuar a Validación de Pago</span>
                   <ArrowRight size={18} />
                 </button>

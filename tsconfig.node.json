@@ -19,5 +19,10 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "src/layer2_business/auth/authContracts.ts",
+    "src/layer2_business/auth/authPolicyCore.ts",
+    "src/layer2_business/auth/preBuildEnvValidator.ts"
+  ]
 }

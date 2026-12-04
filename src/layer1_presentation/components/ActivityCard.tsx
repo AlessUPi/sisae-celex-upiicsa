@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Calendar, 
   Clock, 
@@ -8,6 +8,8 @@ import {
   FileCheck2
 } from 'lucide-react';
 import type { CelexCourse } from '../../types';
+import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
+import { GENERIC_LANGUAGE_VISUAL_URI } from '../../utils/languageVisuals';
 
 interface ActivityCardProps {
   activity: CelexCourse;
@@ -43,6 +45,22 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   const availabilityBadgeBg = isNoSlots ? 'var(--color-danger-bg)' : isLastSlots ? 'var(--color-warning-bg)' : 'var(--color-success-bg)';
   const availabilityText = isNoSlots ? 'Cupo agotado' : isLastSlots ? 'Últimos lugares' : 'Disponible';
 
+  const resolvedVisual = academicCatalogReader.resolveCourseVisual(activity.idioma);
+  const [imageSrc, setImageSrc] = useState<string>(resolvedVisual.imageUri);
+  const [fallbackApplied, setFallbackApplied] = useState<boolean>(false);
+
+  useEffect(() => {
+    setImageSrc(resolvedVisual.imageUri);
+    setFallbackApplied(false);
+  }, [resolvedVisual.imageUri]);
+
+  const handleImageError = () => {
+    if (!fallbackApplied) {
+      setFallbackApplied(true);
+      setImageSrc(GENERIC_LANGUAGE_VISUAL_URI);
+    }
+  };
+
   return (
     <div className="card" style={{
       display: 'flex',
@@ -58,8 +76,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         backgroundColor: 'var(--bg-alt)'
       }}>
         <img
-          src={activity.imagenUrl}
-          alt={activity.nombre}
+          src={imageSrc || GENERIC_LANGUAGE_VISUAL_URI}
+          alt={`${activity.nombre} — ${resolvedVisual.country}`}
+          onError={handleImageError}
           style={{
             width: '100%',
             height: '100%',
@@ -69,11 +88,11 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           className="card-image-hover"
         />
 
-        {/* Gradiente oscuro sobre la imagen para legibilidad */}
+        {/* Gradiente oscuro de alto contraste sobre la bandera/imagen para legibilidad */}
         <div style={{
           position: 'absolute',
           inset: 0,
-          background: 'linear-gradient(to top, rgba(15,23,42,0.85) 0%, rgba(15,23,42,0.15) 60%, transparent 100%)'
+          background: 'linear-gradient(to top, rgba(15,23,42,0.9) 0%, rgba(15,23,42,0.38) 55%, rgba(15,23,42,0.28) 100%)'
         }} />
 
         {/* Badges superiores con fondo sólido para alto contraste (Lámina 3) */}

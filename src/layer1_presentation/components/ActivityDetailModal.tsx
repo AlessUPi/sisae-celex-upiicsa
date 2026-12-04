@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   X, 
   CheckCircle2, 
@@ -7,6 +7,9 @@ import {
   Landmark
 } from 'lucide-react';
 import type { CelexCourse, AuthSession } from '../../types';
+import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
+import { validateCourseOpenForPreRegistration } from '../../layer2_business/enrollmentService';
+import { GENERIC_LANGUAGE_VISUAL_URI } from '../../utils/languageVisuals';
 
 interface ActivityDetailModalProps {
   activity: CelexCourse | null;
@@ -25,10 +28,34 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
   onStartPreRegister,
   onOpenAuth: _onOpenAuth
 }) => {
+  const resolvedVisual = activity
+    ? academicCatalogReader.resolveCourseVisual(activity.idioma)
+    : null;
+  const [imageSrc, setImageSrc] = useState<string>(
+    resolvedVisual?.imageUri || GENERIC_LANGUAGE_VISUAL_URI
+  );
+  const [fallbackApplied, setFallbackApplied] = useState<boolean>(false);
+
+  useEffect(() => {
+    setImageSrc(resolvedVisual?.imageUri || GENERIC_LANGUAGE_VISUAL_URI);
+    setFallbackApplied(false);
+  }, [resolvedVisual?.imageUri]);
+
   if (!activity) return null;
 
-  const isFull = activity.cupoOcupado >= activity.cupoMaximo;
-  const availableSlots = Math.max(0, activity.cupoMaximo - activity.cupoOcupado);
+  const handleImageError = () => {
+    if (!fallbackApplied) {
+      setFallbackApplied(true);
+      setImageSrc(GENERIC_LANGUAGE_VISUAL_URI);
+    }
+  };
+
+  const eligibility = validateCourseOpenForPreRegistration(activity);
+  const isFull = eligibility.code === 'COURSE_FULL' || activity.cupoOcupado >= activity.cupoMaximo;
+  const isLanguageInactive = eligibility.code === 'LANGUAGE_INACTIVE';
+  const isCourseInactive = eligibility.code === 'COURSE_INACTIVE';
+  const availableSlots =
+    eligibility.availableSlots ?? Math.max(0, activity.cupoMaximo - activity.cupoOcupado);
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -37,12 +64,21 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
         style={{ maxWidth: '780px' }} 
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Encabezado con Imagen y Botón de Cierre */}
-        <div style={{ position: 'relative', height: '220px', backgroundColor: '#000000' }}>
+        {/* Encabezado con Bandera / Imagen Local y Botón de Cierre */}
+        <div style={{ position: 'relative', height: '220px', backgroundColor: '#0f172a', overflow: 'hidden' }}>
           <img
-            src={activity.imagenUrl}
-            alt={activity.nombre}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }}
+            src={imageSrc || GENERIC_LANGUAGE_VISUAL_URI}
+            alt={`${activity.nombre} — ${resolvedVisual?.country || activity.idioma}`}
+            onError={handleImageError}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'linear-gradient(to top, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.4) 55%, rgba(15,23,42,0.28) 100%)',
+              pointerEvents: 'none'
+            }}
           />
           <button
             onClick={onClose}
@@ -248,6 +284,14 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
             {isEnrolled ? (
               <div className="badge badge-success" style={{ padding: '0.6rem 1rem', fontSize: '0.9rem' }}>
                 ✓ Ya estás inscrito en este curso
+              </div>
+            ) : isLanguageInactive ? (
+              <div className="badge badge-danger" style={{ padding: '0.6rem 1rem', fontSize: '0.9rem' }}>
+                Idioma no disponible para nuevas inscripciones
+              </div>
+            ) : isCourseInactive ? (
+              <div className="badge badge-danger" style={{ padding: '0.6rem 1rem', fontSize: '0.9rem' }}>
+                Curso inactivo para nuevas inscripciones
               </div>
             ) : isFull ? (
               <div className="badge badge-danger" style={{ padding: '0.6rem 1rem', fontSize: '0.9rem' }}>

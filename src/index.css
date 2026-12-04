@@ -240,8 +240,8 @@ button, input, select, textarea {
   font-size: 1rem;
 }
 
-/* Campos de Formulario Institucionales */
-input, select, textarea, .input-field {
+/* Campos de Formulario Institucionales (excluye checkbox/radio para evitar width: 100% — F.3-R1) */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea, .input-field {
   width: 100%;
   box-sizing: border-box;
   background-color: var(--bg-card);
@@ -282,8 +282,23 @@ select option {
 }
 
 input[type="checkbox"], input[type="radio"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  min-width: 1.05rem;
+  min-height: 1.05rem;
+  padding: 0;
+  margin: 0;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  box-sizing: border-box;
   accent-color: var(--checkbox-accent);
   cursor: pointer;
+}
+
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--border-color-focus);
+  outline-offset: 2px;
 }
 
 input:disabled, select:disabled, textarea:disabled, button:disabled, .btn:disabled {
@@ -551,10 +566,31 @@ body.dark-theme .badge-danger {
   border-radius: var(--radius-xl);
   max-width: 650px;
   width: 100%;
+  min-width: 0;
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: var(--shadow-xl);
   animation: slideUp 0.25s ease-out;
+}
+
+.modal-header,
+.modal-body,
+.modal-footer {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.modal-header > *,
+.modal-body > *,
+.modal-footer > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--border-color-focus);
+  outline-offset: 2px;
 }
 
 .modal-header {
@@ -586,6 +622,69 @@ body.dark-theme .auth-modal-title {
   gap: 0.75rem;
   padding: 1.25rem 1.5rem;
   border-top: 1px solid var(--border-color);
+}
+
+/* F.3-R1 (F.3-OBS-01): Modales estructurales con cabecera/pie siempre accesibles y scroll vertical exclusivo en cuerpo */
+.f3-modal-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: min(90vh, 760px);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.f3-modal-dialog .modal-header {
+  flex: 0 0 auto;
+  gap: 0.75rem;
+}
+
+.f3-modal-dialog .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.f3-modal-dialog .modal-footer {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+
+.f3-regularize-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.8rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-alt);
+}
+
+.f3-regularize-checkbox {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 0.15rem 0 0 0;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+}
+
+.f3-regularize-option-body {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Formularios */
@@ -1098,7 +1197,7 @@ h3 {
     font-size: 0.925rem;
   }
 
-  input, select, textarea, .input-field {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea, .input-field {
     min-height: 44px;
     font-size: 16px !important; /* Previene auto-zoom en Safari iOS */
   }
@@ -1315,7 +1414,7 @@ h3 {
 
 .requests-filters-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -1342,12 +1441,22 @@ h3 {
   flex-direction: column;
   gap: 0.85rem;
   min-width: 0;
+  max-width: 100%;
   box-shadow: var(--shadow-sm);
+}
+
+.requests-card > *,
+.requests-meta-grid > *,
+.requests-tracker-grid > *,
+.requests-detail-grid > *,
+.requests-filters-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .requests-meta-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
   padding-top: 0.8rem;
   border-top: 1px solid var(--border-color);
@@ -1362,7 +1471,7 @@ h3 {
 
 .requests-tracker-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
 }
 
@@ -1375,7 +1484,7 @@ h3 {
 
 .requests-detail-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.9rem;
 }
 
@@ -1383,6 +1492,22 @@ h3 {
   .requests-detail-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .modal-overlay {
+    padding: 0.5rem !important;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 0.85rem 0.9rem !important;
+  }
+
+  .requests-card {
+    padding: 0.85rem 0.9rem;
   }
 }
 
@@ -1616,6 +1741,73 @@ h3 {
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 0.85rem;
   }
+}
+
+/* ============================================================================
+   PORTAL DE COORDINACIÓN — ACCESIBILIDAD, FOCO Y RESPONSIVIDAD (FASE E-R1)
+   Alcance estrictamente delimitado a `.coordination-portal` para no afectar otros portales
+   ============================================================================ */
+.coordination-portal {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.coordination-portal button:focus-visible,
+.coordination-portal input:focus-visible,
+.coordination-portal select:focus-visible,
+.coordination-portal textarea:focus-visible {
+  outline: 2px solid var(--border-color-focus);
+  outline-offset: 2px;
+}
+
+.coordination-portal table {
+  border-collapse: collapse;
+}
+
+.coordination-portal .coordination-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .coordination-portal input,
+  .coordination-portal select,
+  .coordination-portal textarea {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+/* Distribución uniforme y responsiva de los 6 indicadores de Gestión de usuarios */
+.user-mgmt-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 560px) {
+  .user-mgmt-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1120px) {
+  .user-mgmt-kpi-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.user-mgmt-kpi-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.8rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
 

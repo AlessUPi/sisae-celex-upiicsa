@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Calendar } from 'lucide-react';
 import type { CelexCourse, Enrollment } from '../../types';
+import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
 
 interface WeeklyScheduleViewProps {
   activities: CelexCourse[];
@@ -28,9 +29,17 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
     enrollments.filter(e => e.estado !== 'CANCELADO').map(e => e.actividadId)
   );
 
+  const activeLanguages = academicCatalogReader.getActiveLanguages();
+
   let filteredActivities = activities;
   if (filterEnrolledOnly) {
+    // Alumnos inscritos conservan su horario aunque el idioma se desactive después
     filteredActivities = activities.filter(a => enrolledActivityIds.has(a.id));
+  } else {
+    // Vista pública de horarios: excluye cursos inactivos e idiomas inactivos
+    filteredActivities = activities.filter(
+      a => a.activa && academicCatalogReader.isLanguageActive(a.idioma)
+    );
   }
   if (selectedLanguage !== 'TODOS') {
     filteredActivities = filteredActivities.filter(a => a.idioma === selectedLanguage);
@@ -87,10 +96,11 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
               style={{ width: 'auto', padding: '0.45rem 1rem', fontSize: '0.85rem' }}
             >
               <option value="TODOS">Todos los Idiomas</option>
-              <option value="Inglés">🇬🇧 Inglés</option>
-              <option value="Francés">🇫🇷 Francés</option>
-              <option value="Alemán">🇩🇪 Alemán</option>
-              <option value="Italiano">🇮🇹 Italiano</option>
+              {activeLanguages.map((lang) => (
+                <option key={lang.id} value={lang.nombre}>
+                  {lang.nombre}
+                </option>
+              ))}
             </select>
 
             {/* Filtro Turno */}

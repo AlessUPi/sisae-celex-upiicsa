@@ -128,7 +128,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   const handleCancelEnrollment = (enrollmentId: string, courseName: string) => {
     if (window.confirm(`¿Estás seguro de que deseas cancelar tu inscripción en el curso "${courseName}"? Se liberará tu cupo asignado.`)) {
-      const result = enrollmentService.cancelEnrollment(enrollmentId);
+      const result = enrollmentService.cancelEnrollment(
+        enrollmentId,
+        'Cancelación solicitada directamente por el alumno desde su portal.'
+      );
       if (result.success) {
         setActionMessage({ type: 'success', text: 'Inscripción cancelada correctamente.' });
         onRefreshData();
@@ -137,6 +140,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       }
     }
   };
+
+  if (!session.isAuthenticated || !session.user || session.user.rol !== 'ALUMNO') {
+    return (
+      <div style={{ maxWidth: '560px', margin: '3rem auto', padding: '2rem', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', textAlign: 'center' }}>
+        <h2 style={{ margin: '0 0 0.75rem', color: 'var(--header-title-color)' }}>Acceso restringido</h2>
+        <p style={{ color: 'var(--text-secondary)', margin: 0 }}>
+          Esta vista está disponible exclusivamente para alumnos autenticados.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div style={{ padding: '2.5rem 0', minHeight: '80vh' }}>
@@ -222,9 +236,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ipn-oro-dark)' }}>
-                  {myEnrollments.filter(e => e.estado === 'INSCRITO').length}
+                  {myEnrollments.filter(e => e.estado === 'INSCRITO' || e.estado === 'EN_CURSO').length}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Cursos Activos</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Inscripciones activas</div>
               </div>
 
               <div style={{ width: '1px', backgroundColor: 'var(--border-color)' }} />
@@ -354,25 +368,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <span>🏛️ Vista SAES UPIICSA</span>
             </button>
           )}
-
-          <button
-            onClick={() => {
-              window.location.hash = 'portales';
-              window.dispatchEvent(new Event('popstate'));
-            }}
-            className="btn btn-sm"
-            style={{
-              borderRadius: 'var(--radius-full)',
-              background: 'linear-gradient(135deg, #7c3aed 0%, #c026d3 100%)',
-              color: '#ffffff',
-              fontWeight: 800,
-              border: 'none',
-              boxShadow: '0 2px 8px rgba(192, 38, 211, 0.4)'
-            }}
-            title="Abrir el simulador interactivo de los 4 portales"
-          >
-            <span>📱 Simulador 4 Portales</span>
-          </button>
 
           <button
             onClick={onOpenPreRegister}

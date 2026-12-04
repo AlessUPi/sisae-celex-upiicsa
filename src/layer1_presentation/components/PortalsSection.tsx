@@ -8,10 +8,15 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import type { AuthSession } from '../../types';
+import {
+  mapPortalCardRoleToAuthContext,
+  type AuthPortalContext
+} from '../../layer2_business/portalAuthContext';
+import { canRoleAccessPortalCard } from '../../layer2_business/routeAuthorizationRules';
 
 interface PortalsSectionProps {
   onSelectRolePortal: (role: 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR') => void;
-  onOpenAuth: () => void;
+  onOpenAuth: (portalContext?: AuthPortalContext | null) => void;
   session?: AuthSession;
 }
 
@@ -63,17 +68,7 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
     }
 
     const userRole = session.user.rol;
-    let isAuthorized = false;
-
-    if (targetRole === 'ALUMNO') {
-      isAuthorized = true;
-    } else if (targetRole === 'COORDINADOR') {
-      isAuthorized = (userRole === 'COORDINADOR' || userRole === 'ADMIN');
-    } else if (targetRole === 'ADMINISTRATIVO') {
-      isAuthorized = (userRole === 'ADMINISTRATIVO' || userRole === 'ADMIN' || userRole === 'COORDINADOR');
-    } else if (targetRole === 'DOCENTE') {
-      isAuthorized = (userRole === 'DOCENTE' || userRole === 'ADMIN');
-    }
+    const isAuthorized = canRoleAccessPortalCard(userRole, targetRole);
 
     if (isAuthorized) {
       return {
@@ -95,35 +90,19 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
   };
 
   const handlePortalAccess = (targetRole: 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR') => {
-    // Si no está autenticado, solicitar autenticación institucional
+    // Si no está autenticado, abrir autenticación contextual para el portal seleccionado
     if (!session?.isAuthenticated || !session?.user) {
-      onOpenAuth();
+      onOpenAuth(mapPortalCardRoleToAuthContext(targetRole));
       return;
     }
 
     const userRole = session.user.rol;
-    // Autorización estricta por rol
-    if (targetRole === 'COORDINADOR') {
-      if (userRole === 'COORDINADOR' || userRole === 'ADMIN') {
-        onSelectRolePortal(targetRole);
-      } else {
-        alert('Acceso no autorizado: Se requieren credenciales de Coordinador CELEX o Administrador UDI.');
-      }
-    } else if (targetRole === 'ADMINISTRATIVO') {
-      if (userRole === 'ADMINISTRATIVO' || userRole === 'ADMIN' || userRole === 'COORDINADOR') {
-        onSelectRolePortal(targetRole);
-      } else {
-        alert('Acceso no autorizado: Se requieren credenciales de Personal Administrativo.');
-      }
-    } else if (targetRole === 'DOCENTE') {
-      if (userRole === 'DOCENTE' || userRole === 'ADMIN') {
-        onSelectRolePortal(targetRole);
-      } else {
-        alert('Acceso no autorizado: Se requieren credenciales de Docente Titular CELEX.');
-      }
-    } else {
+    if (canRoleAccessPortalCard(userRole, targetRole)) {
       onSelectRolePortal(targetRole);
+      return;
     }
+
+    alert('Acceso restringido: tu perfil autenticado no cuenta con autorización para este portal.');
   };
 
   return (

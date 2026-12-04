@@ -103,13 +103,10 @@ export const SaesPortalView: React.FC<SaesPortalViewProps> = ({
   students,
   onBackToSisae
 }) => {
-  // Selección de Alumno Activo en el SAES
-  const [selectedBoleta, setSelectedBoleta] = useState<string>(() => {
-    if (session.isAuthenticated && session.user?.rol === 'ALUMNO') {
-      return session.user.identificador;
-    }
-    return '2022600790'; // Alejandro Avila Morales por defecto (como en la imagen del usuario)
-  });
+  const isAuthorizedStudent = Boolean(
+    session.isAuthenticated && session.user && session.user.rol === 'ALUMNO'
+  );
+  const selectedBoleta = isAuthorizedStudent ? session.user!.identificador : '';
 
   // Modo de visualización: Curricular, CELEX o Integrado
   const [viewMode, setViewMode] = useState<'CURRICULAR' | 'CELEX' | 'INTEGRADO'>('CURRICULAR');
@@ -118,18 +115,32 @@ export const SaesPortalView: React.FC<SaesPortalViewProps> = ({
   const [activeSideMenu, setActiveSideMenu] = useState<string>('CALIFICACIONES');
   const [activeTopTab, setActiveTopTab] = useState<string>('ALUMNOS');
 
-  // Buscar información del alumno seleccionado
-  const currentStudent = students.find(s => s.boleta === selectedBoleta) || {
+  if (!isAuthorizedStudent || !session.user) {
+    return (
+      <div style={{ maxWidth: '720px', margin: '3rem auto', padding: '2rem', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', textAlign: 'center' }}>
+        <h2 style={{ margin: '0 0 0.75rem', color: 'var(--header-title-color)' }}>Acceso restringido</h2>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
+          La consulta SAES está disponible exclusivamente para el expediente del alumno autenticado.
+        </p>
+        <button type="button" onClick={onBackToSisae} className="btn btn-primary">
+          Volver a SISAE CELEX
+        </button>
+      </div>
+    );
+  }
+
+  // Buscar información exclusivamente del alumno autenticado (sin selector de terceros)
+  const currentStudent = students.find(
+    s => s.boleta === selectedBoleta || s.id === session.user!.id
+  ) || {
     boleta: selectedBoleta,
-    nombreCompleto: selectedBoleta === '2022600790' 
-      ? 'ALEJANDRO AVILA MORALES' 
-      : (session.user?.nombre || 'ALEJANDRO AVILA MORALES'),
-    carrera: 'Ingeniería en Inteligencia Artificial'
+    nombreCompleto: session.user.nombre || 'Alumno autenticado',
+    carrera: session.user.carrera || 'Licenciatura en Ciencias de la Informática'
   };
 
-  // Filtrar inscripciones CELEX del alumno
-  const studentCelexEnrollments = enrollments.filter(e => 
-    (e.alumnoBoleta === selectedBoleta || (selectedBoleta === '2022600790' && e.alumnoBoleta === '2022601144')) &&
+  // Filtrar inscripciones CELEX exclusivamente del alumno autenticado (sin alias cruzados)
+  const studentCelexEnrollments = enrollments.filter(e =>
+    (e.alumnoBoleta === selectedBoleta || e.alumnoId === session.user!.id) &&
     e.estado !== 'CANCELADO'
   );
 
@@ -204,30 +215,9 @@ export const SaesPortalView: React.FC<SaesPortalViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          {/* Selector de Alumno para Pruebas */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span style={{ color: '#cbd5e1' }}>Estudiante en pantalla:</span>
-            <select
-              value={selectedBoleta}
-              onChange={(e) => setSelectedBoleta(e.target.value)}
-              style={{
-                backgroundColor: '#1a202c',
-                color: '#ffffff',
-                border: '1px solid #4a5568',
-                borderRadius: '4px',
-                padding: '2px 8px',
-                fontSize: '12px',
-                fontWeight: 700
-              }}
-            >
-              <option value="2022600790">2022600790 - Alejandro Avila Morales (Captura Original)</option>
-              <option value="2023600123">2023600123 - Daniel Hernández Rodríguez</option>
-              {session.isAuthenticated && session.user?.rol === 'ALUMNO' && session.user.identificador !== '2022600790' && session.user.identificador !== '2023600123' && (
-                <option value={session.user.identificador}>
-                  {session.user.identificador} - {session.user.nombre} (Mi Sesión)
-                </option>
-              )}
-            </select>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '12px', color: '#e2e8f0' }}>
+            <span>Expediente autenticado:</span>
+            <strong>{currentStudent.boleta}</strong>
           </div>
 
           <button

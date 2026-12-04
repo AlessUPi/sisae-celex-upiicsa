@@ -25,11 +25,11 @@ import {
 import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { dbRepository } from '../../layer3_data/dbRepository';
 import {
-  formatDateTimeMexicoCity,
   getMexicoCityDateKey,
   isLegacyServiceUtcFormat,
   parseInstitutionDate
 } from '../../utils/dateFormatter';
+import { formatMexicoCityDateTime } from '../../utils/mexicoDateTime';
 import { describeStoredDocument } from '../../utils/documentUpload';
 import type {
   AuthSession,
@@ -51,17 +51,33 @@ const STATUS_LABELS: Record<PreRegistrationStatus, string> = {
   EN_REVISION: 'En revisión',
   REQUIERE_CORRECCION: 'Requiere corrección',
   APROBADA: 'Aprobada',
-  RECHAZADA: 'Rechazada'
+  INSCRITA: 'Inscrita',
+  RECHAZADA: 'Rechazada',
+  CANCELADA: 'Cancelada'
 };
 
 const getStatusBadge = (estado: PreRegistrationStatus) => {
   switch (estado) {
+    case 'INSCRITA':
+      return {
+        label: STATUS_LABELS.INSCRITA,
+        color: 'var(--color-success)',
+        bg: 'var(--color-success-bg)',
+        icon: CheckCircle2
+      };
     case 'APROBADA':
       return {
         label: STATUS_LABELS.APROBADA,
         color: 'var(--color-success)',
         bg: 'var(--color-success-bg)',
         icon: CheckCircle2
+      };
+    case 'CANCELADA':
+      return {
+        label: STATUS_LABELS.CANCELADA,
+        color: 'var(--color-danger)',
+        bg: 'var(--color-danger-bg)',
+        icon: XCircle
       };
     case 'REQUIERE_CORRECCION':
       return {
@@ -442,7 +458,7 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
               />
             </div>
 
-            <div style={{ position: 'relative', minWidth: '215px' }}>
+            <div style={{ position: 'relative', flex: '0 1 215px', minWidth: 0, width: '100%' }}>
               <ArrowUpDown
                 size={15}
                 aria-hidden="true"
@@ -715,9 +731,16 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
           {filteredRequests.map((req) => {
             const badge = getStatusBadge(req.estado);
             const BadgeIcon = badge.icon;
-            const formattedDate = formatDateTimeMexicoCity(req.fechaRegistro, {
-              assumeUtcForNaiveServiceFormat: isLegacyServiceUtcFormat(req.id, req.fechaRegistro)
-            });
+            const formattedDate = formatMexicoCityDateTime(req.fechaRegistro);
+            const requestCtx = enrollmentService.getStudentRequestContext(req);
+            const situationBadge =
+              requestCtx.isApprovedPendingEnrollment
+                ? { label: 'Pendiente de inscripción', color: 'var(--color-info)', bg: 'var(--color-info-bg)' }
+                : requestCtx.consistency.scenario === 'CON_INSCRIPCION_HISTORICA_CONCLUIDA'
+                ? { label: 'Inscripción histórica concluida', color: 'var(--text-secondary)', bg: 'var(--bg-alt)' }
+                : requestCtx.consistency.scenario === 'CON_INSCRIPCION_CONFIRMADA'
+                ? { label: 'Inscripción confirmada', color: 'var(--color-success)', bg: 'var(--color-success-bg)' }
+                : null;
 
             return (
               <article key={req.id} className="requests-card">
@@ -742,7 +765,8 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                         backgroundColor: 'var(--bg-alt)',
                         border: '1px solid var(--border-color)',
                         color: 'var(--text-main)',
-                        wordBreak: 'break-word'
+                        overflowWrap: 'anywhere',
+                        maxWidth: '100%'
                       }}
                     >
                       {req.folio}
@@ -761,23 +785,43 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                     </span>
                   </div>
 
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.25rem 0.7rem',
-                      borderRadius: '999px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      backgroundColor: badge.bg,
-                      color: badge.color,
-                      flexShrink: 0
-                    }}
-                  >
-                    <BadgeIcon size={13} aria-hidden="true" />
-                    <span>{badge.label}</span>
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        padding: '0.25rem 0.7rem',
+                        borderRadius: '999px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        backgroundColor: badge.bg,
+                        color: badge.color,
+                        flexShrink: 0
+                      }}
+                    >
+                      <BadgeIcon size={13} aria-hidden="true" />
+                      <span>{badge.label}</span>
+                    </span>
+                    {situationBadge && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          padding: '0.25rem 0.65rem',
+                          borderRadius: '999px',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          backgroundColor: situationBadge.bg,
+                          color: situationBadge.color,
+                          border: '1px solid var(--border-color)',
+                          flexShrink: 0
+                        }}
+                      >
+                        {situationBadge.label}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Información principal */}
@@ -822,13 +866,43 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                         fontWeight: 600,
                         color: 'var(--text-main)',
                         marginTop: '0.15rem',
-                        wordBreak: 'break-word'
+                        overflowWrap: 'anywhere'
                       }}
                     >
                       {req.numeroReferenciaPago || 'No registrada'}
                     </span>
                   </div>
                 </div>
+
+                {/* Aviso explícito OBS-24: Aprobada administrativamente con inscripción pendiente (nunca en históricas/confirmadas) */}
+                {requestCtx.isApprovedPendingEnrollment && (
+                  <div
+                    role="status"
+                    style={{
+                      borderRadius: 'var(--radius-sm)',
+                      padding: '0.75rem 0.9rem',
+                      border: '1px solid var(--color-info)',
+                      backgroundColor: 'var(--color-info-bg)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.55rem'
+                    }}
+                  >
+                    <Info
+                      size={16}
+                      style={{ color: 'var(--color-info)', flexShrink: 0, marginTop: '2px' }}
+                      aria-hidden="true"
+                    />
+                    <div style={{ fontSize: '0.82rem', lineHeight: 1.45 }}>
+                      <p style={{ margin: 0, fontWeight: 700, color: 'var(--text-main)' }}>
+                        Solicitud aprobada administrativamente
+                      </p>
+                      <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-main)' }}>
+                        Tu solicitud ha sido aprobada. La confirmación de tu inscripción académica se encuentra pendiente. Una vez confirmada, podrás consultar tu curso, grupo, docente, aula y horario en Mis cursos.
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {/* Alerta visual de observación administrativa */}
                 {req.estado === 'REQUIERE_CORRECCION' && (
@@ -889,13 +963,13 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
         >
           <div
             className="modal-content"
-            style={{ maxWidth: '760px' }}
+            style={{ maxWidth: 'min(760px, 100%)', minWidth: 0 }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Encabezado del modal */}
-            <div className="modal-header" style={{ alignItems: 'flex-start', gap: '1rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
+            <div className="modal-header" style={{ alignItems: 'flex-start', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minWidth: 0, flex: '1 1 0%' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem', minWidth: 0 }}>
                   <span
                     style={{
                       fontFamily: 'monospace',
@@ -905,7 +979,9 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                       borderRadius: '6px',
                       backgroundColor: 'var(--bg-alt)',
                       border: '1px solid var(--border-color)',
-                      color: 'var(--text-main)'
+                      color: 'var(--text-main)',
+                      overflowWrap: 'anywhere',
+                      maxWidth: '100%'
                     }}
                   >
                     {selectedRequest.folio}
@@ -913,23 +989,51 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                   {(() => {
                     const badge = getStatusBadge(selectedRequest.estado);
                     const BadgeIcon = badge.icon;
+                    const selectedCtx = enrollmentService.getStudentRequestContext(selectedRequest);
+                    const detailSituation =
+                      selectedCtx.isApprovedPendingEnrollment
+                        ? { label: 'Pendiente de inscripción', color: 'var(--color-info)', bg: 'var(--color-info-bg)' }
+                        : selectedCtx.consistency.scenario === 'CON_INSCRIPCION_HISTORICA_CONCLUIDA'
+                        ? { label: 'Inscripción histórica concluida', color: 'var(--text-secondary)', bg: 'var(--bg-alt)' }
+                        : selectedCtx.consistency.scenario === 'CON_INSCRIPCION_CONFIRMADA'
+                        ? { label: 'Inscripción confirmada', color: 'var(--color-success)', bg: 'var(--color-success-bg)' }
+                        : null;
                     return (
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          padding: '0.2rem 0.65rem',
-                          borderRadius: '999px',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          backgroundColor: badge.bg,
-                          color: badge.color
-                        }}
-                      >
-                        <BadgeIcon size={13} aria-hidden="true" />
-                        <span>{badge.label}</span>
-                      </span>
+                      <>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.2rem 0.65rem',
+                            borderRadius: '999px',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            backgroundColor: badge.bg,
+                            color: badge.color
+                          }}
+                        >
+                          <BadgeIcon size={13} aria-hidden="true" />
+                          <span>{badge.label}</span>
+                        </span>
+                        {detailSituation && (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '0.2rem 0.6rem',
+                              borderRadius: '999px',
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              backgroundColor: detailSituation.bg,
+                              color: detailSituation.color,
+                              border: '1px solid var(--border-color)'
+                            }}
+                          >
+                            {detailSituation.label}
+                          </span>
+                        )}
+                      </>
                     );
                   })()}
                 </div>
@@ -940,14 +1044,7 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                   {selectedRequest.cursoNombre}
                 </h3>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0 }}>
-                  Registrada el{' '}
-                  {formatDateTimeMexicoCity(selectedRequest.fechaRegistro, {
-                    assumeUtcForNaiveServiceFormat: isLegacyServiceUtcFormat(
-                      selectedRequest.id,
-                      selectedRequest.fechaRegistro
-                    )
-                  })}{' '}
-                  (hora del centro de México)
+                  Registrada el {formatMexicoCityDateTime(selectedRequest.fechaRegistro)}
                 </p>
               </div>
 
@@ -1065,9 +1162,40 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                 </div>
               </section>
 
-              {/* Observaciones administrativas */}
-              {(selectedRequest.observacionesAdmin ||
-                selectedRequest.estado === 'REQUIERE_CORRECCION') && (
+              {/* Aviso explícito OBS-24 en detalle de solicitud (solo aprobadas sin inscripción previa) */}
+              {enrollmentService.getStudentRequestContext(selectedRequest).isApprovedPendingEnrollment && (
+                <section
+                  role="status"
+                  style={{
+                    backgroundColor: 'var(--color-info-bg)',
+                    border: '1px solid var(--color-info)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.95rem 1rem',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.55rem'
+                  }}
+                >
+                  <Info
+                    size={16}
+                    style={{ color: 'var(--color-info)', flexShrink: 0, marginTop: '2px' }}
+                    aria-hidden="true"
+                  />
+                  <div style={{ fontSize: '0.85rem', lineHeight: 1.5 }}>
+                    <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      Solicitud aprobada administrativamente
+                    </h4>
+                    <p style={{ margin: '0.25rem 0 0 0', color: 'var(--text-main)' }}>
+                      Tu solicitud ha sido aprobada. La confirmación de tu inscripción académica se encuentra pendiente. Una vez confirmada, podrás consultar tu curso, grupo, docente, aula y horario en Mis cursos.
+                    </p>
+                  </div>
+                </section>
+              )}
+
+              {/* Observaciones administrativas (pendientes o resolución definitiva, nunca pendientes falsos) */}
+              {(selectedRequest.estado === 'REQUIERE_CORRECCION' ||
+                (selectedRequest.estado === 'RECHAZADA' && selectedRequest.motivoRechazo) ||
+                (selectedRequest.estado === 'CANCELADA' && selectedRequest.motivoCancelacion)) && (
                 <section
                   style={{
                     backgroundColor:
@@ -1099,12 +1227,20 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                       aria-hidden="true"
                     />
                     <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                      Observaciones administrativas
+                      {selectedRequest.estado === 'REQUIERE_CORRECCION'
+                        ? 'Observación pendiente de atención'
+                        : selectedRequest.estado === 'RECHAZADA'
+                        ? 'Motivo de rechazo administrativo'
+                        : 'Motivo de cancelación'}
                     </h4>
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-main)' }}>
-                    {selectedRequest.observacionesAdmin ||
-                      'Se solicitó revisión adicional de la información o comprobante registrado.'}
+                  <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
+                    {selectedRequest.estado === 'REQUIERE_CORRECCION'
+                      ? selectedRequest.observacionesAdmin ||
+                        'Se solicitó revisión adicional de la información o comprobante registrado.'
+                      : selectedRequest.estado === 'RECHAZADA'
+                      ? selectedRequest.motivoRechazo
+                      : selectedRequest.motivoCancelacion}
                   </p>
                   {selectedRequest.estado === 'REQUIERE_CORRECCION' && (
                     <div
@@ -1221,13 +1357,13 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                     </div>
                     <div>
                       <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Referencia bancaria</dt>
-                      <dd style={{ margin: '0.1rem 0 0 0', fontFamily: 'monospace', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontFamily: 'monospace', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                         {selectedRequest.numeroReferenciaPago || 'No registrada'}
                       </dd>
                     </div>
                     <div>
                       <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Convenio bancario</dt>
-                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                         {selectedRequest.bancoConvenio || 'No disponible'}
                       </dd>
                     </div>
@@ -1245,27 +1381,29 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                     padding: '0.95rem 1rem',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.75rem'
+                    gap: '0.75rem',
+                    minWidth: 0,
+                    maxWidth: '100%'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <FileCheck2 size={16} style={{ color: 'var(--portal-icon-color)' }} aria-hidden="true" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                    <FileCheck2 size={16} style={{ color: 'var(--portal-icon-color)', flexShrink: 0 }} aria-hidden="true" />
                     <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
                       Estado de documentos
                     </h4>
                   </div>
-                  <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.82rem' }}>
-                    <div>
+                  <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.82rem', minWidth: 0 }}>
+                    <div style={{ minWidth: 0 }}>
                       <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Comprobante de pago</dt>
-                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                         {describeDocumentStatus(selectedRequest.comprobantePagoUrl).status}
                       </dd>
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                         Identificación oficial / Credencial
                       </dt>
-                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
+                      <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                         {describeDocumentStatus(selectedRequest.identificacionUrl).status}
                       </dd>
                     </div>
@@ -1280,47 +1418,61 @@ export const StudentRequestsView: React.FC<StudentRequestsViewProps> = ({
                     padding: '0.95rem 1rem',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.75rem'
+                    gap: '0.75rem',
+                    minWidth: 0,
+                    maxWidth: '100%'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <MapPin size={16} style={{ color: 'var(--portal-icon-color)' }} aria-hidden="true" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                    <MapPin size={16} style={{ color: 'var(--portal-icon-color)', flexShrink: 0 }} aria-hidden="true" />
                     <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>
                       Asignación escolar
                     </h4>
                   </div>
                   {(() => {
+                    const selectedCtx = enrollmentService.getStudentRequestContext(selectedRequest);
+                    const assignment = selectedCtx.academicAssignment;
                     const fallbackLabel =
-                      selectedRequest.estado === 'RECHAZADA'
+                      assignment.source === 'NOT_AVAILABLE'
+                        ? 'No disponible'
+                        : assignment.source === 'ENROLLMENT_LINKED'
                         ? 'No disponible'
                         : 'Pendiente de asignación';
                     return (
-                      <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.85rem' }}>
-                        <div>
+                      <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.85rem', minWidth: 0 }}>
+                        <div style={{ minWidth: 0 }}>
                           <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Grupo asignado</dt>
-                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
-                            {selectedRequest.grupoAsignado || fallbackLabel}
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
+                            {assignment.grupo || fallbackLabel}
                           </dd>
                         </div>
-                        <div>
+                        <div style={{ minWidth: 0 }}>
                           <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Salón o aula</dt>
-                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
-                            {selectedRequest.salonAsignado || fallbackLabel}
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
+                            {assignment.salon || fallbackLabel}
                           </dd>
                         </div>
-                        <div>
+                        <div style={{ minWidth: 0 }}>
                           <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Profesor asignado</dt>
-                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                             <UserCheck size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden="true" />
-                            <span>{selectedRequest.profesorAsignado || fallbackLabel}</span>
+                            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{assignment.profesor || fallbackLabel}</span>
                           </dd>
                         </div>
-                        <div>
+                        <div style={{ minWidth: 0 }}>
                           <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Horario asignado</dt>
-                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)' }}>
-                            {selectedRequest.horarioAsignado || fallbackLabel}
+                          <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
+                            {assignment.horario || fallbackLabel}
                           </dd>
                         </div>
+                        {selectedRequest.confirmadoEn && assignment.source === 'ENROLLMENT_LINKED' && (
+                          <div style={{ minWidth: 0 }}>
+                            <dt style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Fecha de confirmación</dt>
+                            <dd style={{ margin: '0.1rem 0 0 0', fontWeight: 600, color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
+                              {formatMexicoCityDateTime(selectedRequest.confirmadoEn)}
+                            </dd>
+                          </div>
+                        )}
                       </dl>
                     );
                   })()}

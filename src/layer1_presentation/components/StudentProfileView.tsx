@@ -14,6 +14,10 @@ import {
 } from 'lucide-react';
 import type { AuthSession, Student } from '../../types';
 import { authService } from '../../layer2_business/authService';
+import {
+  getStudentAdminStatusLabel,
+  resolveStudentAdminStatus,
+} from '../../layer2_business/studentLifecycleRules';
 
 interface StudentProfileViewProps {
   session: AuthSession;
@@ -139,6 +143,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   const tipoAlumno = isExterno ? 'Público Externo' : 'Comunidad IPN';
   const unidadAcademica = student?.unidadAcademica || session.user?.unidadAcademica || (isExterno ? 'CELEX UPIICSA' : 'UPIICSA');
   const programaAcademico = student?.carrera || session.user?.carrera || '';
+  const studentAdminStatus = resolveStudentAdminStatus(student);
+  const studentAdminStatusLabel = getStudentAdminStatusLabel(studentAdminStatus);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
@@ -193,21 +199,31 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
             {isExterno ? 'Público Externo · Registro CELEX' : 'Comunidad IPN · Alumno Oficial'}
           </div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '0.4rem' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '0.4rem', flexWrap: 'wrap' }}>
             <span style={{
               fontSize: '0.72rem',
               fontWeight: 700,
               padding: '2px 8px',
               borderRadius: '12px',
-              backgroundColor: 'var(--color-success-bg)',
-              color: 'var(--color-success)',
-              border: '1px solid rgba(22, 163, 74, 0.25)',
+              backgroundColor:
+                studentAdminStatus === 'ACTIVO'
+                  ? 'var(--color-success-bg)'
+                  : studentAdminStatus === 'BAJA_TEMPORAL'
+                  ? 'var(--color-warning-bg)'
+                  : 'var(--color-danger-bg)',
+              color:
+                studentAdminStatus === 'ACTIVO'
+                  ? 'var(--color-success)'
+                  : studentAdminStatus === 'BAJA_TEMPORAL'
+                  ? 'var(--color-warning)'
+                  : 'var(--color-danger)',
+              border: '1px solid var(--border-color)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px'
             }}>
               <CheckCircle2 size={12} />
-              <span>Cuenta activa</span>
+              <span>Expediente: {studentAdminStatusLabel}</span>
             </span>
           </div>
         </div>

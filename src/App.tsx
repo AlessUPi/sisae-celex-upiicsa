@@ -1,10 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Navbar } from './layer1_presentation/components/Navbar';
 import { Footer } from './layer1_presentation/components/Footer';
 import { HomePage } from './layer1_presentation/pages/HomePage';
 import { StudentDashboard } from './layer1_presentation/pages/StudentDashboard';
 import { AdminDashboard } from './layer1_presentation/pages/AdminDashboard';
-import { TeacherDashboard } from './layer1_presentation/pages/TeacherDashboard';
 import { SaesPortalView } from './layer1_presentation/pages/SaesPortalView';
 import { UnifiedPortalsView } from './layer1_presentation/pages/UnifiedPortalsView';
 import { CalendarPage } from './layer1_presentation/pages/CalendarPage';
@@ -21,8 +20,20 @@ import { AnnouncementsSection } from './layer1_presentation/components/Announcem
 import { WeeklyScheduleView } from './layer1_presentation/components/WeeklyScheduleView';
 
 import { authService, NAV_STORAGE_KEY } from './layer2_business/authService';
+import { getResolvedAuthConfiguration } from './layer2_business/authModeConfig';
+import type { AuthError } from './layer2_business/auth/authContracts';
 import { activityService } from './layer2_business/activityService';
 import { announcementService } from './layer2_business/announcementService';
+import { enrollmentService } from './layer2_business/enrollmentService';
+import {
+  evaluateRouteAccess,
+  getDefaultPortalDestinationForRole,
+  PRIVATE_TABS,
+} from './layer2_business/routeAuthorizationRules';
+import {
+  inferAuthPortalContextFromRoute,
+  type AuthPortalContext,
+} from './layer2_business/portalAuthContext';
 import { dbRepository } from './layer3_data/dbRepository';
 import type {
   AuthSession,
@@ -45,44 +56,82 @@ function getInitialNavState(): {
 } {
   try {
     const curSession = authService.getSession();
-    const protectedTabs = ['alumno', 'portales', 'admin', 'docente', 'administrativo', 'coordinador', 'saes'];
 
-    // 1. Revisar URL hash primero (ej. #portales/perfil o #horarios)
+    // 1. Revisar URL hash primero (ej. #portales/perfil o #horarios) con validación por rol
     const hash = typeof window !== 'undefined' ? window.location.hash.toLowerCase().replace('#', '') : '';
     if (hash) {
       const parts = hash.split('/');
       const main = parts[0];
-      const sub = parts[1];
-      if (protectedTabs.includes(main)) {
-        if (curSession.isAuthenticated) {
-          return { tab: main, subTab: sub };
+      const subFull = parts.slice(1).join('/') || undefined;
+      const decision = evaluateRouteAccess(curSession, main, subFull);
+
+      if (decision.allowed) {
+        if (main === 'portales' && (parts[1] === 'docente' || parts[1] === 'admin' || parts[1] === 'coord')) {
+          return {
+            tab: main,
+            docenteSubTab: parts[1] === 'docente' ? parts[2] : undefined,
+            adminSubTab: parts[1] === 'admin' ? parts[2] : undefined,
+            coordSubTab: parts[1] === 'coord' ? parts[2] : undefined
+          };
         }
-      } else if (['inicio', 'convocatorias', 'horarios', 'calendario'].includes(main)) {
-        return { tab: main };
+        if (main === 'docente') {
+          return { tab: main, docenteSubTab: parts[1] };
+        }
+        return { tab: main, subTab: parts[1] };
       }
+
+      if (decision.redirectTab === 'portales' && decision.redirectSubTab) {
+        const rParts = decision.redirectSubTab.split('/');
+        return {
+          tab: 'portales',
+          subTab: rParts.length === 1 ? rParts[0] : undefined,
+          docenteSubTab: rParts[0] === 'docente' ? rParts[1] : undefined,
+          adminSubTab: rParts[0] === 'admin' ? rParts[1] : undefined,
+          coordSubTab: rParts[0] === 'coord' ? rParts[1] : undefined
+        };
+      }
+      return { tab: 'inicio' };
     }
 
-    // 2. Revisar localStorage (sisae_celex_nav_state)
+    // 2. Revisar localStorage (sisae_celex_nav_state) validando sesión y rol
     const raw = typeof window !== 'undefined' ? localStorage.getItem(NAV_STORAGE_KEY) : null;
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.tab) {
-        if (protectedTabs.includes(parsed.tab)) {
-          if (curSession.isAuthenticated) {
-            return {
-              tab: parsed.tab,
-              subTab: parsed.subTab,
-              docenteSubTab: parsed.docenteSubTab,
-              adminSubTab: parsed.adminSubTab,
-              coordSubTab: parsed.coordSubTab,
-              studentDashboardTab: parsed.studentDashboardTab
-            };
-          } else {
-            localStorage.removeItem(NAV_STORAGE_KEY);
-            return { tab: 'inicio' };
-          }
+        const storedSub =
+          parsed.docenteSubTab
+            ? `docente/${parsed.docenteSubTab}`
+            : parsed.adminSubTab
+            ? `admin/${parsed.adminSubTab}`
+            : parsed.coordSubTab
+            ? `coord/${parsed.coordSubTab}`
+            : parsed.subTab;
+        const decision = evaluateRouteAccess(curSession, parsed.tab, storedSub);
+        if (decision.allowed) {
+          return {
+            tab: parsed.tab,
+            subTab: parsed.subTab,
+            docenteSubTab: parsed.docenteSubTab,
+            adminSubTab: parsed.adminSubTab,
+            coordSubTab: parsed.coordSubTab,
+            studentDashboardTab: parsed.studentDashboardTab
+          };
         }
-        return parsed;
+        if (!curSession.isAuthenticated) {
+          localStorage.removeItem(NAV_STORAGE_KEY);
+          return { tab: 'inicio' };
+        }
+        if (decision.redirectTab === 'portales' && decision.redirectSubTab) {
+          const rParts = decision.redirectSubTab.split('/');
+          return {
+            tab: 'portales',
+            subTab: rParts.length === 1 ? rParts[0] : undefined,
+            docenteSubTab: rParts[0] === 'docente' ? rParts[1] : undefined,
+            adminSubTab: rParts[0] === 'admin' ? rParts[1] : undefined,
+            coordSubTab: rParts[0] === 'coord' ? rParts[1] : undefined
+          };
+        }
+        return { tab: 'inicio' };
       }
     }
   } catch {
@@ -91,7 +140,67 @@ function getInitialNavState(): {
   return { tab: 'inicio' };
 }
 
+function ConfigErrorScreen({ error }: { error: AuthError }) {
+  return (
+    <div
+      role="alert"
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '2rem',
+        backgroundColor: '#0f172a',
+        color: '#f8fafc',
+        fontFamily: 'Inter, system-ui, sans-serif'
+      }}
+    >
+      <div
+        style={{
+          maxWidth: '560px',
+          width: '100%',
+          backgroundColor: '#1e293b',
+          border: '1px solid #ef4444',
+          borderRadius: '12px',
+          padding: '2rem'
+        }}
+      >
+        <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f87171', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+          SISAE – CELEX UPIICSA IPN • CONFIG_ERROR
+        </div>
+        <h1 style={{ fontSize: '1.35rem', fontWeight: 800, margin: '0.5rem 0 0.75rem' }}>
+          Configuración de autenticación no válida
+        </h1>
+        <p style={{ fontSize: '0.95rem', lineHeight: 1.6, color: '#cbd5e1', marginBottom: '1rem' }}>
+          {error.userMessage}
+        </p>
+        <div
+          style={{
+            backgroundColor: '#0f172a',
+            border: '1px solid #334155',
+            borderRadius: '8px',
+            padding: '0.75rem 1rem',
+            fontSize: '0.82rem',
+            color: '#94a3b8'
+          }}
+        >
+          <div><strong>Código:</strong> {error.code}</div>
+          <div>El acceso a portales, sesiones y consultas protegidas permanece bloqueado de forma segura (fail-closed).</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  const authConfigResult = getResolvedAuthConfiguration();
+  if (!authConfigResult.ok) {
+    return <ConfigErrorScreen error={authConfigResult.error} />;
+  }
+  return <AppContent />;
+}
+
+function AppContent() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('sisae_theme');
@@ -125,9 +234,15 @@ export default function App() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>(dbRepository.getEnrollments());
   const [announcements, setAnnouncements] = useState<Announcement[]>(announcementService.getAllAnnouncements());
   const [requests, setRequests] = useState<PreRegistrationRequest[]>(dbRepository.getRequests());
+  const [catalogVersion, setCatalogVersion] = useState<number>(0);
 
   // Estados de Modales
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalContext, setAuthModalContext] = useState<AuthPortalContext | null>(null);
+  const openAuthModal = (portalContext: AuthPortalContext | null = null) => {
+    setAuthModalContext(portalContext);
+    setIsAuthModalOpen(true);
+  };
   const [isPreRegisterModalOpen, setIsPreRegisterModalOpen] = useState(false);
   const [isLayerInspectorOpen, setIsLayerInspectorOpen] = useState(false);
   const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
@@ -137,19 +252,60 @@ export default function App() {
   const [preRegisterCourse, setPreRegisterCourse] = useState<CelexCourse | null>(null);
   const [receiptEnrollment, setReceiptEnrollment] = useState<Enrollment | null>(null);
 
-  // Función transversal de navegación persistente
+  // Función transversal de navegación persistente con guarda centralizada por sesión y rol
   const handleNavigation = (tab: string, sub?: string) => {
-    setActiveTabState(tab);
-    if (sub) {
-      setPortalInitialSubTab(sub);
+    const curSession = authService.getSession();
+    const access = evaluateRouteAccess(curSession, tab, sub);
+
+    let effectiveTab = tab;
+    let effectiveSub = sub;
+
+    if (!access.allowed) {
+      if (access.reason === 'UNAUTHENTICATED') {
+        effectiveTab = 'inicio';
+        effectiveSub = undefined;
+        openAuthModal(inferAuthPortalContextFromRoute(tab, sub));
+      } else {
+        effectiveTab = access.redirectTab || 'inicio';
+        effectiveSub = access.redirectSubTab;
+      }
+    } else if (effectiveTab === 'portales' && !effectiveSub && curSession.user?.rol) {
+      effectiveSub = getDefaultPortalDestinationForRole(curSession.user.rol).subTab;
+    }
+
+    setActiveTabState(effectiveTab);
+    let nextPortalSubTab = effectiveTab === 'portales' ? portalInitialSubTab : undefined;
+    let nextDocenteSubTab = docenteInitialSubTab;
+    let nextAdminSubTab = adminInitialSubTab;
+    let nextCoordSubTab = coordInitialSubTab;
+
+    if (effectiveSub) {
+      if (!effectiveSub.includes('/')) {
+        if (effectiveTab === 'docente') {
+          nextDocenteSubTab = effectiveSub;
+          setDocenteInitialSubTab(effectiveSub);
+        } else {
+          nextPortalSubTab = effectiveSub;
+          setPortalInitialSubTab(effectiveSub);
+        }
+      } else if (effectiveSub.startsWith('docente/')) {
+        nextDocenteSubTab = effectiveSub.split('/')[1];
+        setDocenteInitialSubTab(nextDocenteSubTab);
+      } else if (effectiveSub.startsWith('admin/')) {
+        nextAdminSubTab = effectiveSub.split('/')[1];
+        setAdminInitialSubTab(nextAdminSubTab);
+      } else if (effectiveSub.startsWith('coord/')) {
+        nextCoordSubTab = effectiveSub.split('/')[1];
+        setCoordInitialSubTab(nextCoordSubTab);
+      }
     }
     try {
       localStorage.setItem(NAV_STORAGE_KEY, JSON.stringify({
-        tab,
-        subTab: sub || (tab === 'portales' ? portalInitialSubTab : undefined),
-        docenteSubTab: docenteInitialSubTab,
-        adminSubTab: adminInitialSubTab,
-        coordSubTab: coordInitialSubTab,
+        tab: effectiveTab,
+        subTab: nextPortalSubTab,
+        docenteSubTab: nextDocenteSubTab,
+        adminSubTab: nextAdminSubTab,
+        coordSubTab: nextCoordSubTab,
         studentDashboardTab: studentDashboardInitialTab,
         updatedAt: Date.now()
       }));
@@ -157,7 +313,7 @@ export default function App() {
       // ignore
     }
 
-    const hashStr = sub ? `#${tab}/${sub}` : (tab === 'inicio' ? '' : `#${tab}`);
+    const hashStr = effectiveSub ? `#${effectiveTab}/${effectiveSub}` : (effectiveTab === 'inicio' ? '' : `#${effectiveTab}`);
     window.history.replaceState(null, '', hashStr || window.location.pathname);
   };
 
@@ -254,38 +410,57 @@ export default function App() {
   // Subscripciones a servicios y control del botón Atrás/Adelante (popstate)
   useEffect(() => {
     const unsubAuth = authService.subscribe(setSession);
-    const unsubDb = dbRepository.subscribe(() => {
+    const unsubCatalogAndDb = enrollmentService.subscribeToPreRegistrationCatalogChanges(() => {
       setActivities(activityService.getAllActivities());
       setTeachers(dbRepository.getTeachers());
       setStudents(dbRepository.getStudents());
       setEnrollments(dbRepository.getEnrollments());
       setAnnouncements(announcementService.getAllAnnouncements());
       setRequests(dbRepository.getRequests());
+      setCatalogVersion((v) => v + 1);
     });
 
     const handlePopState = () => {
       const curSession = authService.getSession();
       const h = window.location.hash.toLowerCase().replace('#', '');
-      const main = h.split('/')[0] || 'inicio';
-      const sub = h.split('/')[1];
-      const protectedTabs = ['alumno', 'portales', 'admin', 'docente', 'administrativo', 'coordinador', 'saes'];
+      const parts = h.split('/');
+      const main = parts[0] || 'inicio';
+      const subFull = parts.slice(1).join('/') || undefined;
+      const access = evaluateRouteAccess(curSession, main, subFull);
 
-      // Bloquear navegación hacia atrás a vistas protegidas si la sesión ya fue cerrada
-      if (protectedTabs.includes(main) && !curSession.isAuthenticated) {
-        window.history.replaceState(null, '', window.location.pathname);
-        setActiveTabState('inicio');
-        setIsAuthModalOpen(true);
-      } else if (main) {
-        setActiveTabState(main);
-        if (sub) setPortalInitialSubTab(sub);
+      if (!access.allowed) {
+        if (access.reason === 'UNAUTHENTICATED') {
+          window.history.replaceState(null, '', window.location.pathname);
+          setActiveTabState('inicio');
+          if (PRIVATE_TABS.has(main)) {
+            setIsAuthModalOpen(true);
+          }
+          return;
+        }
+        const redirTab = access.redirectTab || 'inicio';
+        const redirSub = access.redirectSubTab;
+        setActiveTabState(redirTab);
+        const hashStr = redirSub ? `#${redirTab}/${redirSub}` : '';
+        window.history.replaceState(null, '', hashStr || window.location.pathname);
+        return;
+      }
+
+      setActiveTabState(main);
+      if (subFull) {
+        if (subFull.startsWith('docente/')) setDocenteInitialSubTab(subFull.split('/')[1]);
+        else if (subFull.startsWith('admin/')) setAdminInitialSubTab(subFull.split('/')[1]);
+        else if (subFull.startsWith('coord/')) setCoordInitialSubTab(subFull.split('/')[1]);
+        else setPortalInitialSubTab(parts[1]);
       }
     };
     window.addEventListener('popstate', handlePopState);
+    window.addEventListener('hashchange', handlePopState);
 
     return () => {
       unsubAuth();
-      unsubDb();
+      unsubCatalogAndDb();
       window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('hashchange', handlePopState);
     };
   }, []);
 
@@ -319,35 +494,37 @@ export default function App() {
     setRequests(dbRepository.getRequests());
   };
 
+  // Fuente única de cursos elegibles para nuevos prerregistros (excluye cursos e idiomas inactivos)
+  const preRegistrationCourses = useMemo(() => {
+    void activities;
+    void catalogVersion;
+    return enrollmentService.getAvailablePreRegistrationCourses();
+  }, [activities, catalogVersion]);
+
   // Manejo de Pre-registro directo desde catálogo o ficha de curso
   const handleStartPreRegister = (course?: CelexCourse) => {
     setSelectedActivity(null);
-    setPreRegisterCourse(course || null);
+    if (course) {
+      const check = enrollmentService.validateCourseIdOpenForPreRegistration(course.id);
+      setPreRegisterCourse(check.allowed ? check.course ?? course : course);
+    } else {
+      setPreRegisterCourse(null);
+    }
     setIsPreRegisterModalOpen(true);
   };
 
   const handleOpenProfile = () => {
-    if (!session.isAuthenticated) {
-      setIsAuthModalOpen(true);
+    if (!session.isAuthenticated || !session.user) {
+      openAuthModal(null);
       return;
     }
-    setPortalInitialSubTab('perfil');
-    handleNavigation('portales', 'perfil');
-  };
-
-  const handleQuickDemoStudent = () => {
-    authService.quickDemoLogin('ALUMNO_INTERNO');
-    handleNavigation('portales', 'inicio');
-  };
-
-  const handleQuickDemoExterno = () => {
-    authService.quickDemoLogin('ALUMNO_EXTERNO');
-    handleNavigation('portales', 'inicio');
-  };
-
-  const handleQuickDemoAdmin = () => {
-    authService.quickDemoLogin('ADMIN');
-    handleNavigation('portales', 'inicio');
+    if (session.user.rol === 'ALUMNO') {
+      setPortalInitialSubTab('perfil');
+      handleNavigation('portales', 'perfil');
+      return;
+    }
+    const dest = getDefaultPortalDestinationForRole(session.user.rol);
+    handleNavigation(dest.tab, dest.subTab);
   };
 
   // IDs de actividades en las que el usuario actual está inscrito
@@ -366,7 +543,7 @@ export default function App() {
         setDarkMode={setDarkMode}
         activeTab={activeTab}
         setActiveTab={(t) => handleNavigation(t)}
-        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onOpenAuth={() => openAuthModal(null)}
         onOpenPreRegister={() => handleStartPreRegister()}
         onOpenCalendar={() => setIsCalendarModalOpen(true)}
         onOpenProfile={handleOpenProfile}
@@ -460,12 +637,9 @@ export default function App() {
               else if (role === 'DOCENTE') handleNavigation('portales', 'docente/inicio');
               else handleNavigation('portales');
             }}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenAuth={(portalContext) => openAuthModal(portalContext ?? null)}
             onOpenCalendar={() => setIsCalendarModalOpen(true)}
             onOpenManual={() => setIsManualModalOpen(true)}
-            onQuickDemoStudent={handleQuickDemoStudent}
-            onQuickDemoExterno={handleQuickDemoExterno}
-            onQuickDemoAdmin={handleQuickDemoAdmin}
             enrolledActivityIds={myEnrolledIds}
           />
         )}
@@ -493,7 +667,7 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'alumno' && (
+        {activeTab === 'alumno' && session.isAuthenticated && session.user?.rol === 'ALUMNO' && (
           <StudentDashboard
             session={session}
             activities={activities}
@@ -510,12 +684,12 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'saes' && (
+        {activeTab === 'saes' && session.isAuthenticated && session.user?.rol === 'ALUMNO' && (
           <SaesPortalView
             session={session}
             enrollments={enrollments}
             students={students}
-            onBackToSisae={() => handleNavigation('portales')}
+            onBackToSisae={() => handleNavigation('portales', 'inicio')}
             onSelectCourseDetails={(courseId) => {
               const act = activities.find(a => a.id === courseId);
               if (act) setSelectedActivity(act);
@@ -530,16 +704,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'docente' && (
-          <TeacherDashboard
-            session={session}
-            activities={activities}
-            enrollments={enrollments}
-            onRefreshData={refreshData}
-          />
-        )}
-
-        {activeTab === 'admin' && (
+        {activeTab === 'admin' && session.isAuthenticated && (session.user?.rol === 'ADMINISTRATIVO' || session.user?.rol === 'ADMIN') && (
           <AdminDashboard
             activities={activities}
             teachers={teachers}
@@ -551,7 +716,7 @@ export default function App() {
           />
         )}
 
-        {(activeTab === 'portales' || activeTab === 'administrativo' || activeTab === 'coordinador') && (
+        {(activeTab === 'portales' || activeTab === 'docente' || activeTab === 'administrativo' || activeTab === 'coordinador') && session.isAuthenticated && session.user && (
           <UnifiedPortalsView
             session={session}
             activities={activities}
@@ -570,11 +735,6 @@ export default function App() {
             initialAdminTab={adminInitialSubTab as any}
             initialCoordTab={coordInitialSubTab as any}
             onSubTabChange={handleSubTabChange}
-            defaultRole={
-              activeTab === 'administrativo'
-                ? 'ADMINISTRATIVO'
-                : (activeTab === 'coordinador' ? 'COORDINADOR' : undefined)
-            }
           />
         )}
       </main>
@@ -616,21 +776,19 @@ export default function App() {
         onClose={() => setIsPrivacyModalOpen(false)}
       />
 
-      {/* MODAL DE AUTENTICACIÓN Y REGISTRO (UN SOLO PUNTO DE ENTRADA INTELIGENTE) */}
+      {/* MODAL DE AUTENTICACIÓN CONTEXTUAL POR PORTAL Y REGISTRO EXCLUSIVO DE ALUMNOS */}
       <AuthModal
         isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
+        initialPortalContext={authModalContext}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          setAuthModalContext(null);
+        }}
         onSuccess={() => {
           const sess = authService.getSession();
-          // Redirección inteligente al portal correspondiente según el rol identificado
-          if (sess.user?.rol === 'COORDINADOR' || sess.user?.rol === 'ADMIN') {
-            handleNavigation('portales');
-          } else if (sess.user?.rol === 'ADMINISTRATIVO') {
-            handleNavigation('portales');
-          } else if (sess.user?.rol === 'DOCENTE') {
-            handleNavigation('portales');
-          } else if (sess.user?.rol === 'ALUMNO') {
-            handleNavigation('portales');
+          if (sess.isAuthenticated && sess.user?.rol) {
+            const dest = getDefaultPortalDestinationForRole(sess.user.rol);
+            handleNavigation(dest.tab, dest.subTab);
           }
         }}
       />
@@ -643,7 +801,7 @@ export default function App() {
           setPreRegisterCourse(null);
         }}
         preSelectedCourse={preRegisterCourse}
-        courses={activities}
+        courses={preRegistrationCourses}
         session={session}
         onSuccess={() => {
           refreshData();
@@ -662,7 +820,7 @@ export default function App() {
         onStartPreRegister={(course) => handleStartPreRegister(course)}
         onOpenAuth={() => {
           setSelectedActivity(null);
-          setIsAuthModalOpen(true);
+          openAuthModal('alumno');
         }}
       />
 

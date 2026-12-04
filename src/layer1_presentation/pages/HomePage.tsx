@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Search, 
   Languages, 
@@ -16,6 +16,8 @@ import { AnnouncementsSection } from '../components/AnnouncementsSection';
 import { PortalsSection } from '../components/PortalsSection';
 import { FaqSection } from '../components/FaqSection';
 import type { CelexCourse, Announcement, AuthSession } from '../../types';
+import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
+import type { AuthPortalContext } from '../../layer2_business/portalAuthContext';
 
 interface HomePageProps {
   session?: AuthSession;
@@ -27,22 +29,21 @@ interface HomePageProps {
   onOpenPreRegister: () => void;
   onOpenPortales?: () => void;
   onSelectRolePortal?: (role: 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR') => void;
-  onOpenAuth?: () => void;
+  onOpenAuth?: (portalContext?: AuthPortalContext | null) => void;
   onOpenCalendar?: () => void;
   onOpenManual?: () => void;
-  onQuickDemoStudent: () => void;
-  onQuickDemoExterno: () => void;
-  onQuickDemoAdmin: () => void;
   enrolledActivityIds: string[];
 }
 
-const LANGUAGES = [
-  { label: 'Todos los Idiomas', value: 'TODAS' },
-  { label: '🇬🇧 Inglés', value: 'Inglés' },
-  { label: '🇫🇷 Francés', value: 'Francés' },
-  { label: '🇩🇪 Alemán', value: 'Alemán' },
-  { label: '🇮🇹 Italiano', value: 'Italiano' }
-];
+const LANGUAGE_FLAGS: Record<string, string> = {
+  Inglés: '🇬🇧',
+  Francés: '🇫🇷',
+  Alemán: '🇩🇪',
+  Italiano: '🇮🇹',
+  Portugués: '🇧🇷',
+  Japonés: '🇯🇵',
+  'Chino mandarín': '🇨🇳',
+};
 
 const LEVELS = [
   { label: 'Todos los Niveles', value: 'TODOS' },
@@ -72,9 +73,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenAuth,
   onOpenCalendar,
   onOpenManual,
-  onQuickDemoStudent: _onQuickDemoStudent,
-  onQuickDemoExterno: _onQuickDemoExterno,
-  onQuickDemoAdmin: _onQuickDemoAdmin,
   enrolledActivityIds
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -83,6 +81,18 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [selectedModality, setSelectedModality] = useState('TODAS');
   const [selectedTurno, setSelectedTurno] = useState('TODOS');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+
+  const activeLanguages = academicCatalogReader.getActiveLanguages();
+
+  // Si el idioma seleccionado en el filtro fue desactivado, restablecer a 'TODAS'
+  useEffect(() => {
+    if (
+      selectedLanguage !== 'TODAS' &&
+      !activeLanguages.some((l) => l.nombre === selectedLanguage)
+    ) {
+      setSelectedLanguage('TODAS');
+    }
+  }, [selectedLanguage, activeLanguages]);
 
   // Estados dinámicos del banner de prerregistro según periodo escolar (Lámina 3.6)
   type BannerState = 'abierto' | 'proxima' | 'cerrado' | 'agotado' | 'validacion';
@@ -152,7 +162,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           if (onSelectRolePortal) onSelectRolePortal('ALUMNO');
           else if (onOpenPortales) onOpenPortales();
         } else if (onOpenAuth) {
-          onOpenAuth();
+          onOpenAuth('alumno');
         } else {
           onOpenPreRegister();
         }
@@ -160,9 +170,10 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
-  // Filtrado de cursos de idiomas
+  // Filtrado de cursos de idiomas (excluye cursos inactivos y cursos con idioma inactivo)
   const filteredActivities = activities.filter(act => {
     if (!act.activa) return false;
+    if (!academicCatalogReader.isLanguageActive(act.idioma)) return false;
     if (selectedLanguage !== 'TODAS' && act.idioma !== selectedLanguage) return false;
     if (selectedLevel !== 'TODOS' && act.nivel !== selectedLevel) return false;
     if (selectedModality !== 'TODAS' && act.modalidad !== selectedModality) return false;
@@ -294,8 +305,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                   value={selectedLanguage}
                   onChange={(e) => setSelectedLanguage(e.target.value)}
                 >
-                  {LANGUAGES.map(l => (
-                    <option key={l.value} value={l.value}>{l.label}</option>
+                  <option value="TODAS">Todos los Idiomas</option>
+                  {activeLanguages.map((lang) => (
+                    <option key={lang.id} value={lang.nombre}>
+                      {LANGUAGE_FLAGS[lang.nombre]
+                        ? `${LANGUAGE_FLAGS[lang.nombre]} ${lang.nombre}`
+                        : lang.nombre}
+                    </option>
                   ))}
                 </select>
               </div>

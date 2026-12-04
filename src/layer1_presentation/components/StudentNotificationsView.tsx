@@ -19,8 +19,10 @@ import {
 import {
   notificationService,
   NOTIFICATION_CATEGORIES,
+  resolveStudentNotificationTarget,
   type NotificationSummary
 } from '../../layer2_business/notificationService';
+import { formatMexicoCityDateTime } from '../../utils/mexicoDateTime';
 import type {
   AuthSession,
   NotificationCategory,
@@ -35,19 +37,7 @@ interface StudentNotificationsViewProps {
 }
 
 const formatNotificationDate = (isoDate: string): string => {
-  try {
-    const date = new Date(isoDate);
-    if (Number.isNaN(date.getTime())) return isoDate;
-    return date.toLocaleString('es-MX', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  } catch {
-    return isoDate;
-  }
+  return formatMexicoCityDateTime(isoDate);
 };
 
 const getCategoryVisual = (category: NotificationCategory) => {
@@ -358,7 +348,8 @@ export const StudentNotificationsView: React.FC<StudentNotificationsViewProps> =
             const visual = getCategoryVisual(item.category);
             const IconComponent = visual.icon;
             const isExpanded = selectedId === item.id;
-            const isHighAttention = !item.isRead && (item.requiresAttention || item.priority === 'ALTA');
+            const isHighAttention = notificationService.isNotificationActionable(item);
+            const academicClarification = notificationService.getAcademicClarification(item);
 
             return (
               <div
@@ -487,8 +478,32 @@ export const StudentNotificationsView: React.FC<StudentNotificationsViewProps> =
                         {item.relatedReference && (
                           <>
                             <span>·</span>
-                            <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>
+                            <span style={{ fontFamily: 'monospace', fontWeight: 600, overflowWrap: 'anywhere' }}>
                               Ref: {item.relatedReference}
+                            </span>
+                          </>
+                        )}
+                        {academicClarification && (
+                          <>
+                            <span>·</span>
+                            <span
+                              style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                padding: '0.12rem 0.5rem',
+                                borderRadius: '999px',
+                                backgroundColor:
+                                  academicClarification.kind === 'ENROLLMENT_CONFIRMED'
+                                    ? 'var(--color-success-bg)'
+                                    : 'var(--bg-alt)',
+                                color:
+                                  academicClarification.kind === 'ENROLLMENT_CONFIRMED'
+                                    ? 'var(--color-success)'
+                                    : 'var(--text-secondary)',
+                                border: '1px solid var(--border-color)'
+                              }}
+                            >
+                              {academicClarification.badgeLabel}
                             </span>
                           </>
                         )}
@@ -508,9 +523,31 @@ export const StudentNotificationsView: React.FC<StudentNotificationsViewProps> =
                 {/* Detalle Expandible de la Notificación */}
                 {isExpanded && (
                   <div className="notification-detail-body">
-                    <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-main)', lineHeight: 1.55 }}>
+                    <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-main)', lineHeight: 1.55, overflowWrap: 'anywhere' }}>
                       {item.detail}
                     </p>
+
+                    {academicClarification && (
+                      <div
+                        role="note"
+                        style={{
+                          backgroundColor: 'var(--bg-alt)',
+                          border: '1px solid var(--border-color)',
+                          borderLeft: '3px solid var(--color-info)',
+                          borderRadius: '6px',
+                          padding: '0.65rem 0.8rem',
+                          fontSize: '0.8rem',
+                          color: 'var(--text-secondary)',
+                          lineHeight: 1.45,
+                          overflowWrap: 'anywhere'
+                        }}
+                      >
+                        <strong style={{ color: 'var(--text-main)' }}>
+                          {academicClarification.badgeLabel}:{' '}
+                        </strong>
+                        {academicClarification.message}
+                      </div>
+                    )}
 
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.65rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
@@ -531,22 +568,26 @@ export const StudentNotificationsView: React.FC<StudentNotificationsViewProps> =
                           </button>
                         )}
 
-                        {item.targetTab && (
-                          <button
-                            type="button"
-                            onClick={() => onNavigateStudentTab(item.targetTab!)}
-                            className="btn btn-primary btn-sm"
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem',
-                              fontSize: '0.78rem'
-                            }}
-                          >
-                            <span>{item.targetLabel || 'Ver trámite relacionado'}</span>
-                            <ArrowRight size={14} aria-hidden="true" />
-                          </button>
-                        )}
+                        {(() => {
+                          const resolvedTab = resolveStudentNotificationTarget(item);
+                          if (!resolvedTab) return null;
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => onNavigateStudentTab(resolvedTab)}
+                              className="btn btn-primary btn-sm"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                fontSize: '0.78rem'
+                              }}
+                            >
+                              <span>{item.targetLabel || 'Ver trámite relacionado'}</span>
+                              <ArrowRight size={14} aria-hidden="true" />
+                            </button>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>

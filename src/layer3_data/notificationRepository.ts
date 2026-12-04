@@ -6,6 +6,8 @@
 // Desacoplado de la interfaz para permitir futura integración directa con Supabase.
 
 import type { StudentNotification } from '../types';
+import { getConfiguredAuthMode, isDemoIsolatedMode } from '../layer2_business/authModeConfig';
+import { ModeBlockedRepositoryError } from './dbRepository';
 
 const NOTIFICATIONS_STORAGE_KEY = 'sisae_celex_notifications_by_user_v1';
 
@@ -29,8 +31,8 @@ const DEMO_NOTIFICATIONS_SEED: StudentNotification[] = [
     requiresAttention: true,
     isRead: false,
     relatedReference: 'SISAE-CELEX-2026-0842',
-    targetTab: 'inicio',
-    targetLabel: 'Revisar solicitud en Inicio'
+    targetTab: 'comprobantes',
+    targetLabel: 'Revisar comprobante en Comprobantes'
   },
   {
     id: 'notif-2023600123-02',
@@ -44,7 +46,7 @@ const DEMO_NOTIFICATIONS_SEED: StudentNotification[] = [
     requiresAttention: true,
     isRead: false,
     relatedReference: 'ING-I2-01',
-    targetTab: 'inicio',
+    targetTab: 'horarios',
     targetLabel: 'Consultar grupo y horario'
   },
   {
@@ -74,8 +76,8 @@ const DEMO_NOTIFICATIONS_SEED: StudentNotification[] = [
     requiresAttention: false,
     isRead: true,
     relatedReference: 'SISAE-CELEX-2026-0842',
-    targetTab: 'inicio',
-    targetLabel: 'Ver estado del trámite'
+    targetTab: 'solicitudes',
+    targetLabel: 'Ver estado en Mis solicitudes'
   },
   {
     id: 'notif-2023600123-05',
@@ -162,8 +164,8 @@ const DEMO_NOTIFICATIONS_SEED: StudentNotification[] = [
     requiresAttention: false,
     isRead: false,
     relatedReference: 'SISAE-CELEX-2026-0715',
-    targetTab: 'inicio',
-    targetLabel: 'Ver en Inicio del portal'
+    targetTab: 'cursos',
+    targetLabel: 'Ver en Mis cursos'
   },
   {
     id: 'notif-2022600790-03',
@@ -207,8 +209,8 @@ const DEMO_NOTIFICATIONS_SEED: StudentNotification[] = [
     requiresAttention: true,
     isRead: false,
     relatedReference: 'SISAE-CELEX-2026-0911',
-    targetTab: 'inicio',
-    targetLabel: 'Revisar solicitud en Inicio'
+    targetTab: 'comprobantes',
+    targetLabel: 'Revisar comprobante en Comprobantes'
   },
   {
     id: 'notif-ROAA980512RB1-02',
@@ -237,8 +239,8 @@ const DEMO_NOTIFICATIONS_SEED: StudentNotification[] = [
     requiresAttention: false,
     isRead: true,
     relatedReference: 'SISAE-CELEX-2026-0911',
-    targetTab: 'inicio',
-    targetLabel: 'Ir al resumen del portal'
+    targetTab: 'solicitudes',
+    targetLabel: 'Consultar en Mis solicitudes'
   }
 ];
 
@@ -273,6 +275,9 @@ class NotificationRepository {
    * Si el usuario aún no tiene registro local, inicializa únicamente sus notificaciones semilla.
    */
   public getByRecipient(recipientId: string): StudentNotification[] {
+    if (!isDemoIsolatedMode()) {
+      return [];
+    }
     const key = this.normalizeRecipientKey(recipientId);
     if (!key) return [];
 
@@ -295,6 +300,9 @@ class NotificationRepository {
    * Persiste la lista actualizada de notificaciones para un destinatario específico.
    */
   public saveForRecipient(recipientId: string, notifications: StudentNotification[]): void {
+    if (!isDemoIsolatedMode()) {
+      throw new ModeBlockedRepositoryError('notificationRepository.saveForRecipient', getConfiguredAuthMode());
+    }
     const key = this.normalizeRecipientKey(recipientId);
     if (!key) return;
 
@@ -303,6 +311,36 @@ class NotificationRepository {
       .filter(n => this.normalizeRecipientKey(n.recipientId) === key)
       .map(n => ({ ...n }));
     this.writeStore(store);
+  }
+
+  /**
+   * Prepara en memoria la actualización serializada del almacén de notificaciones para
+   * incluirse dentro de `dbRepository.commitCoherentBatch` (F.3.7). Evita notificaciones
+   * falsas ante fallos de persistencia y deduplica por `notification.id`.
+   */
+  public prepareAppendStorageEntry(
+    recipientId: string,
+    notification: StudentNotification
+  ): { key: string; serialized: string } | null {
+    if (!isDemoIsolatedMode()) {
+      throw new ModeBlockedRepositoryError(
+        'notificationRepository.prepareAppendStorageEntry',
+        getConfiguredAuthMode()
+      );
+    }
+    const key = this.normalizeRecipientKey(recipientId);
+    if (!key) return null;
+
+    const currentForUser = this.getByRecipient(recipientId);
+    const exists = currentForUser.some((n) => n.id === notification.id);
+    const nextForUser = exists ? currentForUser : [{ ...notification }, ...currentForUser];
+    const store = this.readStore();
+    store[key] = nextForUser;
+
+    return {
+      key: NOTIFICATIONS_STORAGE_KEY,
+      serialized: JSON.stringify(store),
+    };
   }
 }
 

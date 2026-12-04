@@ -13,10 +13,12 @@ import {
   ChevronRight,
   ChevronDown,
   Menu,
-  Search,
   Clock,
   BookOpen,
+  Building2,
+  Languages,
   Users,
+  UserCog,
   Award,
   ShieldCheck
 } from 'lucide-react';
@@ -32,6 +34,7 @@ import type {
 } from '../../types';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { notificationService } from '../../layer2_business/notificationService';
+import { resolvePortalRoleFromSession } from '../../layer2_business/routeAuthorizationRules';
 import { StudentProfileView } from '../components/StudentProfileView';
 import { StudentNotificationsView } from '../components/StudentNotificationsView';
 import { StudentAcademicOfferView } from '../components/StudentAcademicOfferView';
@@ -43,6 +46,16 @@ import { StudentScheduleView } from '../components/StudentScheduleView';
 import { StudentGradesView } from '../components/StudentGradesView';
 import { StudentAcademicHistoryView } from '../components/StudentAcademicHistoryView';
 import { StudentSupportView } from '../components/StudentSupportView';
+import { TeacherPortalView } from '../components/teacher/TeacherPortalView';
+import type { TeacherPortalTab } from '../components/teacher/teacherUi';
+import { CoordinationPortalView } from '../components/coordination/CoordinationPortalView';
+import { isCoordinationTab, type CoordinationPortalTab } from '../components/coordination/coordinationTabs';
+import { AdministrativePortalView } from '../components/administrative/AdministrativePortalView';
+import {
+  ADMINISTRATIVE_MODULES,
+  isAdministrativeTab,
+  type AdministrativePortalTab,
+} from '../components/administrative/administrativeTabs';
 
 interface UnifiedPortalsViewProps {
   session: AuthSession;
@@ -59,9 +72,9 @@ interface UnifiedPortalsViewProps {
   onLogout: () => void;
   defaultRole?: UserRole;
   initialStudentTab?: 'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'constancias' | 'comprobantes' | 'notificaciones' | 'ayuda';
-  initialDocenteTab?: 'inicio' | 'grupos' | 'alumnos' | 'asistencias' | 'evaluaciones' | 'horarios' | 'actas' | 'calendario' | 'perfil';
-  initialAdminTab?: 'inicio' | 'solicitudes' | 'documentos' | 'inscripciones' | 'expedientes' | 'constancias';
-  initialCoordTab?: 'inicio' | 'oferta' | 'docentes' | 'grupos' | 'horarios' | 'convocatorias' | 'reportes' | 'auditoria';
+  initialDocenteTab?: TeacherPortalTab;
+  initialAdminTab?: AdministrativePortalTab | string;
+  initialCoordTab?: CoordinationPortalTab | string;
   onSubTabChange?: (role: SimulatedRole, subTab: string) => void;
   isDemoMode?: boolean;
 }
@@ -78,32 +91,20 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   requests,
   onRefreshData,
   onOpenPreRegister,
-  onOpenSaes,
+  onOpenSaes: _onOpenSaes,
   onOpenLayerInspector: _onOpenLayerInspector,
   onLogout,
-  defaultRole,
+  defaultRole: _defaultRole,
   initialStudentTab,
   initialDocenteTab,
   initialAdminTab,
   initialCoordTab,
   onSubTabChange,
-  isDemoMode = false
+  isDemoMode: _isDemoMode = false
 }) => {
-  // 1. Rol activo en la interfaz
-  const [selectedRole, setSelectedRole] = useState<SimulatedRole>(() => {
-    if (defaultRole === 'DOCENTE') return 'DOCENTE';
-    if (defaultRole === 'ADMINISTRATIVO') return 'ADMINISTRATIVO';
-    if (defaultRole === 'COORDINADOR' || defaultRole === 'ADMIN') return 'COORDINADOR';
-    if (session.isAuthenticated && session.user?.rol) {
-      if (session.user.rol === 'DOCENTE') return 'DOCENTE';
-      if (session.user.rol === 'ADMINISTRATIVO') return 'ADMINISTRATIVO';
-      if (session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN') return 'COORDINADOR';
-    }
-    return 'ALUMNO';
-  });
-
-  // Modo demostración: solo activo si se pasa isDemoMode o si se solicita expresamente
-  const [showDemoSimulator, setShowDemoSimulator] = useState<boolean>(isDemoMode);
+  // 1. Rol activo derivado estrictamente de la sesión autenticada (sin simulador ni defaultRole externo)
+  const resolvedRole = resolvePortalRoleFromSession(session);
+  const selectedRole: SimulatedRole = resolvedRole ?? 'ALUMNO';
 
   // 2. Sub-pestañas por cada rol
   const [activeMenuAlumno, setActiveMenuAlumno] = useState<
@@ -130,67 +131,44 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   React.useEffect(() => {
     if (initialStudentTab) {
       setActiveMenuAlumno(initialStudentTab);
-      if (initialStudentTab === 'perfil') {
-        setSelectedRole('ALUMNO');
-      }
     }
   }, [initialStudentTab]);
 
-  const [activeMenuDocente, setActiveMenuDocente] = useState<
-    'inicio' | 'grupos' | 'alumnos' | 'asistencias' | 'evaluaciones' | 'horarios' | 'actas' | 'calendario' | 'perfil'
-  >(initialDocenteTab || 'inicio');
+  const [activeMenuDocente, setActiveMenuDocente] = useState<TeacherPortalTab>(
+    initialDocenteTab || 'inicio'
+  );
 
-  const [activeMenuAdmin, setActiveMenuAdmin] = useState<
-    'inicio' | 'solicitudes' | 'documentos' | 'inscripciones' | 'expedientes' | 'constancias'
-  >(initialAdminTab || 'inicio');
+  const [activeMenuAdmin, setActiveMenuAdmin] = useState<AdministrativePortalTab>(
+    isAdministrativeTab(initialAdminTab) ? initialAdminTab : 'inicio'
+  );
 
-  const [activeMenuCoord, setActiveMenuCoord] = useState<
-    'inicio' | 'oferta' | 'docentes' | 'grupos' | 'horarios' | 'convocatorias' | 'reportes' | 'auditoria'
-  >(initialCoordTab || 'inicio');
+  const [activeMenuCoord, setActiveMenuCoord] = useState<CoordinationPortalTab>(() => {
+    const initial = isCoordinationTab(initialCoordTab) ? initialCoordTab : 'inicio';
+    if ((initial === 'usuarios' || initial === 'catalogos') && session.user?.rol !== 'ADMIN') {
+      return 'inicio';
+    }
+    return initial;
+  });
 
   React.useEffect(() => {
     if (initialDocenteTab) setActiveMenuDocente(initialDocenteTab);
   }, [initialDocenteTab]);
 
   React.useEffect(() => {
-    if (initialAdminTab) setActiveMenuAdmin(initialAdminTab);
+    if (isAdministrativeTab(initialAdminTab)) setActiveMenuAdmin(initialAdminTab);
   }, [initialAdminTab]);
 
   React.useEffect(() => {
-    if (initialCoordTab) setActiveMenuCoord(initialCoordTab);
-  }, [initialCoordTab]);
-
-  // Filtros administrativos (Lámina 8 y 11)
-  const [adminFilterIdioma, setAdminFilterIdioma] = useState('TODOS');
-  const [adminFilterEstado, setAdminFilterEstado] = useState('TODOS');
-  const [adminSearchTerm, setAdminSearchTerm] = useState('');
-  const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
-
-  // Modal para revisar expediente de solicitud (Lámina 8)
-  const [selectedExpedienteReq, setSelectedExpedienteReq] = useState<PreRegistrationRequest | null>(null);
-  const [motivoCorreccion, setMotivoCorreccion] = useState('');
-  const [showCorrectionInput, setShowCorrectionInput] = useState(false);
-
-  // Filtros de Coordinación (Lámina 9)
-  const [coordPeriodo, setCoordPeriodo] = useState('2026-2');
-  const [coordIdioma, setCoordIdioma] = useState('TODOS');
-  const [coordModalidad, setCoordModalidad] = useState('TODAS');
-
-  // Trazabilidad / Historial de movimientos administrativo
-  const [auditLog, setAuditLog] = useState<Array<{ fecha: string; accion: string; usuario: string }>>([
-    { fecha: '28/02/2026 10:15', accion: 'Validación de comprobante BBVA folio SISAE-CELEX-2026-0842', usuario: 'Lic. Patricia Morales' },
-    { fecha: '28/02/2026 09:30', accion: 'Observación en comprobante folio SISAE-CELEX-2026-0840: voucher poco legible', usuario: 'Lic. Patricia Morales' }
-  ]);
-
-  // Sincronizar si cambia la sesión
-  useEffect(() => {
-    if (session.isAuthenticated && session.user?.rol) {
-      if (session.user.rol === 'DOCENTE') setSelectedRole('DOCENTE');
-      else if (session.user.rol === 'ADMINISTRATIVO') setSelectedRole('ADMINISTRATIVO');
-      else if (session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN') setSelectedRole('COORDINADOR');
-      else setSelectedRole('ALUMNO');
+    if (isCoordinationTab(initialCoordTab)) {
+      if ((initialCoordTab === 'usuarios' || initialCoordTab === 'catalogos') && session.user?.rol !== 'ADMIN') {
+        setActiveMenuCoord('inicio');
+      } else {
+        setActiveMenuCoord(initialCoordTab);
+      }
     }
-  }, [session]);
+  }, [initialCoordTab, session.user?.rol]);
+
+  const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(() =>
     notificationService.getNotificationsForCurrentUser().summary.unread
@@ -211,77 +189,27 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     setTimeout(() => setActionSuccessMsg(null), 3500);
   };
 
-  // Manejo de Validación administrativa
-  const handleApproveRequest = (reqId: string) => {
-    const req = requests.find(r => r.id === reqId);
-    if (!req) return;
-    const course = activities.find(a => a.id === req.cursoId);
-    const result = enrollmentService.approveAndAssignRequest(reqId, {
-      grupo: req.grupoAsignado || course?.codigoGrupo || course?.subnivel || 'BAS-02',
-      salon: req.salonAsignado || 'Edificio CELEX - Aula 102',
-      profesorNombre: req.profesorAsignado || 'Lic. Brenda Morales Estrada',
-      horarioTexto: req.horarioDeseado || `${course?.dias.join(', ')} ${course?.horaInicio} - ${course?.horaFin}`,
-      dias: course ? course.dias : ['Lunes', 'Miércoles']
-    });
-    if (result.success) {
-      onRefreshData();
-      setAuditLog(prev => [
-        { fecha: new Date().toLocaleString(), accion: `Validación e inscripción autorizada para folio ${req.folio}`, usuario: session.user?.nombre || 'Administración CELEX' },
-        ...prev
-      ]);
-      showFeedback(`Solicitud ${req.folio} validada exitosamente.`);
-      setSelectedExpedienteReq(null);
-    }
-  };
+  // Guarda fail-closed: jamás renderizar portales ni identidades sintéticas sin sesión válida
+  if (!session.isAuthenticated || !session.user || !resolvedRole) {
+    return (
+      <div style={{ maxWidth: '560px', margin: '3rem auto', padding: '2rem', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', textAlign: 'center' }}>
+        <h2 style={{ margin: '0 0 0.75rem', color: 'var(--header-title-color)' }}>Autenticación requerida</h2>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
+          Inicia sesión con tus credenciales individuales para acceder a tu portal institucional.
+        </p>
+      </div>
+    );
+  }
 
-  // Manejo de Observación / Solicitud de Corrección
-  const handleRequestCorrection = (reqId: string, observacion?: string) => {
-    const req = requests.find(r => r.id === reqId);
-    const mensaje = observacion || 'El comprobante bancario no es legible o falta la referencia del convenio CIE 1849201. Favor de resubir.';
-    const result = enrollmentService.requestCorrection(reqId, mensaje);
-    if (result.success) {
-      onRefreshData();
-      setAuditLog(prev => [
-        { fecha: new Date().toLocaleString(), accion: `Solicitud de corrección a folio ${req?.folio || reqId}: ${mensaje}`, usuario: session.user?.nombre || 'Administración CELEX' },
-        ...prev
-      ]);
-      showFeedback(`Se ha marcado la solicitud para corrección de documento.`);
-      setSelectedExpedienteReq(null);
-      setShowCorrectionInput(false);
-      setMotivoCorreccion('');
-    }
-  };
-
-  // Filtrado de solicitudes administrativas
-  const filteredRequests = requests.filter(r => {
-    if (adminFilterEstado !== 'TODOS' && r.estado !== adminFilterEstado) return false;
-    if (adminFilterIdioma !== 'TODOS' && r.idioma !== adminFilterIdioma) return false;
-    if (adminSearchTerm.trim() !== '') {
-      const q = adminSearchTerm.toLowerCase();
-      return r.folio.toLowerCase().includes(q) || r.aspiranteNombre.toLowerCase().includes(q) || r.identificador.toLowerCase().includes(q);
-    }
-    return true;
-  });
-
-  // Datos del usuario anonimizados / institucionales sintéticos
-  const userDisplayName = session.user?.nombre || (
-    selectedRole === 'ALUMNO' ? 'Alejandro Morales Ávila' :
-    selectedRole === 'DOCENTE' ? 'Mtro. Roberto Gómez Bolaños' :
-    selectedRole === 'ADMINISTRATIVO' ? 'Lic. Patricia Morales Sánchez' :
-    'Dra. Martha Patricia Jiménez (Coordinadora CELEX)'
-  );
-
-  const userIdentifier = session.user?.identificador || (
-    selectedRole === 'ALUMNO' ? 'Boleta: 2022600790' :
-    selectedRole === 'DOCENTE' ? 'RFC: GOBR780512-HDF' :
-    selectedRole === 'ADMINISTRATIVO' ? 'RFC: MOSP820315-9KA' :
-    'RFC: JIMA690422-IPN'
-  );
+  // Datos exclusivos del usuario autenticado (sin identidades sintéticas de respaldo)
+  const userDisplayName = session.user.nombre;
+  const userIdentifier = session.user.identificador;
 
   const userRoleTitle = (
     selectedRole === 'ALUMNO' ? 'Portal del alumno' :
     selectedRole === 'DOCENTE' ? 'Portal docente' :
     selectedRole === 'ADMINISTRATIVO' ? 'Portal administrativo' :
+    session.user.rol === 'ADMIN' ? 'Administración del sistema' :
     'Portal de coordinación'
   );
 
@@ -322,9 +250,45 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     }
   ];
 
+  const docenteMenuItems: Array<{ id: TeacherPortalTab; label: string; icon: React.ComponentType<{ size?: number; color?: string }> }> = [
+    { id: 'inicio', label: 'Inicio', icon: User },
+    { id: 'perfil', label: 'Mi perfil', icon: User },
+    { id: 'grupos', label: 'Mis grupos', icon: Users },
+    { id: 'alumnos', label: 'Alumnos inscritos', icon: Users },
+    { id: 'asistencias', label: 'Control de asistencia', icon: Calendar },
+    { id: 'evaluaciones', label: 'Evaluaciones MT/FN', icon: CheckCircle2 },
+    { id: 'horarios', label: 'Mis horarios', icon: Clock },
+    { id: 'historial', label: 'Historial de grupos', icon: BookOpen },
+    { id: 'notificaciones', label: 'Notificaciones', icon: Bell },
+    { id: 'ayuda', label: 'Ayuda y soporte', icon: ShieldCheck }
+  ];
+
+  const coordMenuItems: Array<{ id: CoordinationPortalTab; label: string; icon: React.ComponentType<{ size?: number; color?: string }> }> = [
+    { id: 'inicio', label: 'Inicio', icon: User },
+    { id: 'perfil', label: 'Mi perfil', icon: User },
+    ...(session.user.rol === 'ADMIN'
+      ? [
+          { id: 'usuarios' as CoordinationPortalTab, label: 'Gestión de usuarios', icon: UserCog },
+          { id: 'catalogos' as CoordinationPortalTab, label: 'Catálogos institucionales', icon: Building2 },
+        ]
+      : []),
+    { id: 'idiomas', label: 'Catálogo de idiomas', icon: Languages },
+    { id: 'docentes', label: 'Docentes', icon: Users },
+    { id: 'grupos', label: 'Grupos y cursos', icon: BookOpen },
+    { id: 'asignaciones', label: 'Asignación docente', icon: ShieldCheck },
+    { id: 'horarios', label: 'Planeación de horarios', icon: Clock },
+    { id: 'empalmes', label: 'Empalmes', icon: AlertTriangle },
+    { id: 'alumnos', label: 'Alumnos inscritos', icon: Users },
+    { id: 'asistencias', label: 'Supervisión de asistencias', icon: Calendar },
+    { id: 'evaluaciones', label: 'Supervisión de evaluaciones', icon: CheckCircle2 },
+    { id: 'reportes', label: 'Reportes', icon: FileText },
+    { id: 'notificaciones', label: 'Notificaciones', icon: Bell },
+    { id: 'ayuda', label: 'Ayuda y soporte', icon: ShieldCheck }
+  ];
+
   return (
     <div
-      className={`portal-page-wrapper${selectedRole === 'ALUMNO' ? ' portal-student-mobile-full' : ''}`}
+      className={`portal-page-wrapper${(selectedRole === 'ALUMNO' || selectedRole === 'DOCENTE' || selectedRole === 'COORDINADOR') ? ' portal-student-mobile-full' : ''}`}
       style={{
         backgroundColor: 'var(--bg-main)',
         minHeight: '100vh',
@@ -353,62 +317,6 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
           }}>
             <Check size={18} />
             <span>{actionSuccessMsg}</span>
-          </div>
-        )}
-
-        {/* BARRA DE DEMOSTRACIÓN (SOLO SI SE ACTIVA EXPLÍCITAMENTE, LÁMINA 11) */}
-        {showDemoSimulator && (
-          <div style={{
-            backgroundColor: 'var(--bg-card)',
-            borderRadius: '8px',
-            border: '1px solid var(--border-color)',
-            padding: '0.75rem 1rem',
-            marginBottom: '1rem',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--header-sub-oro)', textTransform: 'uppercase' }}>
-                Entorno de demostración académica:
-              </span>
-              <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
-                {(['ALUMNO', 'DOCENTE', 'ADMINISTRATIVO', 'COORDINADOR'] as SimulatedRole[]).map((role) => (
-                  <button
-                    key={role}
-                    onClick={() => setSelectedRole(role)}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '4px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: selectedRole === role ? '1px solid var(--ipn-guinda)' : '1px solid var(--border-color)',
-                      backgroundColor: selectedRole === role ? 'var(--ipn-guinda)' : 'var(--bg-card)',
-                      color: selectedRole === role ? '#ffffff' : 'var(--text-main)'
-                    }}
-                  >
-                    {role === 'ALUMNO' ? 'Alumno' : role === 'DOCENTE' ? 'Docente' : role === 'ADMINISTRATIVO' ? 'Administrativo' : 'Coordinador'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              onClick={() => setShowDemoSimulator(false)}
-              style={{
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                textDecoration: 'underline'
-              }}
-            >
-              Ocultar barra de prueba
-            </button>
           </div>
         )}
 
@@ -471,8 +379,8 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
             
             {/* SIDEBAR DE SERVICIOS */}
             <aside className="portal-sidebar">
-              {/* Botón colapsable exclusivo para móviles en Portal del Alumno */}
-              {selectedRole === 'ALUMNO' && (
+              {/* Botón colapsable para móviles en Portal del Alumno y Portal Docente */}
+              {(selectedRole === 'ALUMNO' || selectedRole === 'DOCENTE' || selectedRole === 'COORDINADOR') && (
                 <button
                   type="button"
                   className="portal-mobile-menu-toggle"
@@ -484,15 +392,27 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                     <Menu size={18} color="var(--header-sub-guinda)" style={{ flexShrink: 0 }} />
                     <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', minWidth: 0 }}>
                       <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                        Menú del alumno
+                        {selectedRole === 'DOCENTE'
+                          ? 'Menú del docente'
+                          : selectedRole === 'COORDINADOR'
+                          ? session.user.rol === 'ADMIN'
+                            ? 'Menú de administración'
+                            : 'Menú de coordinación'
+                          : 'Menú del alumno'}
                       </span>
                       <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--nav-active-color)' }}>
-                        Apartado: {alumnoMenuGroups.flatMap(g => g.items).find(i => i.id === activeMenuAlumno)?.label || 'Inicio'}
+                        Apartado: {
+                          selectedRole === 'DOCENTE'
+                            ? docenteMenuItems.find(i => i.id === activeMenuDocente)?.label || 'Inicio'
+                            : selectedRole === 'COORDINADOR'
+                            ? coordMenuItems.find(i => i.id === activeMenuCoord)?.label || 'Inicio'
+                            : alumnoMenuGroups.flatMap(g => g.items).find(i => i.id === activeMenuAlumno)?.label || 'Inicio'
+                        }
                       </span>
                     </span>
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
-                    {unreadNotificationsCount > 0 && (
+                    {selectedRole === 'ALUMNO' && unreadNotificationsCount > 0 && (
                       <span
                         aria-label={`${unreadNotificationsCount} notificaciones sin leer`}
                         style={{
@@ -522,7 +442,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               <div
                 id="student-portal-sidebar-menu"
                 className={`portal-sidebar-body ${
-                  selectedRole !== 'ALUMNO'
+                  selectedRole !== 'ALUMNO' && selectedRole !== 'DOCENTE' && selectedRole !== 'COORDINADOR'
                     ? 'portal-sidebar-body--always'
                     : studentMobileMenuOpen
                     ? 'is-open'
@@ -550,7 +470,15 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 </div>
                 <div>
                   <div style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                    {selectedRole === 'ALUMNO' ? 'Alumno' : selectedRole === 'DOCENTE' ? 'Docente' : selectedRole === 'ADMINISTRATIVO' ? 'Administrativo' : 'Coordinador'}
+                    {selectedRole === 'ALUMNO'
+                      ? 'Alumno'
+                      : selectedRole === 'DOCENTE'
+                      ? 'Docente'
+                      : selectedRole === 'ADMINISTRATIVO'
+                      ? 'Administrativo'
+                      : session.user.rol === 'ADMIN'
+                      ? 'Administrador'
+                      : 'Coordinador'}
                   </div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                     Acceso autenticado
@@ -624,21 +552,12 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 </div>
               ) : selectedRole === 'DOCENTE' ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                  {[
-                    { id: 'inicio', label: 'Inicio', icon: User },
-                    { id: 'grupos', label: 'Mis grupos', icon: Users },
-                    { id: 'alumnos', label: 'Listas de alumnos', icon: Users },
-                    { id: 'asistencias', label: 'Control de asistencia', icon: Calendar },
-                    { id: 'evaluaciones', label: 'Captura de calificaciones', icon: CheckCircle2 },
-                    { id: 'horarios', label: 'Mis horarios', icon: Clock },
-                    { id: 'actas', label: 'Actas de evaluación', icon: FileText },
-                    { id: 'calendario', label: 'Calendario académico', icon: Calendar },
-                    { id: 'perfil', label: 'Mi perfil', icon: User }
-                  ].map(item => (
+                  {docenteMenuItems.map(item => (
                     <button
                       key={item.id}
                       onClick={() => {
-                        setActiveMenuDocente(item.id as any);
+                        setActiveMenuDocente(item.id);
+                        setStudentMobileMenuOpen(false);
                         onSubTabChange?.('DOCENTE', item.id);
                       }}
                       style={{
@@ -663,56 +582,69 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 </div>
               ) : selectedRole === 'ADMINISTRATIVO' ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                  {[
-                    { id: 'inicio', label: 'Inicio', icon: User },
-                    { id: 'solicitudes', label: 'Bandeja de solicitudes', icon: FileText },
-                    { id: 'documentos', label: 'Validar documentos', icon: CheckCircle2 },
-                    { id: 'inscripciones', label: 'Inscripciones confirmadas', icon: Users },
-                    { id: 'expedientes', label: 'Expedientes', icon: FileText },
-                    { id: 'constancias', label: 'Constancias', icon: Award }
-                  ].map(item => (
-                    <button
-                      key={item.id}
-                      onClick={() => {
-                        setActiveMenuAdmin(item.id as any);
-                        onSubTabChange?.('ADMINISTRATIVO', item.id);
-                      }}
-                      style={{
-                        textAlign: 'left',
-                        padding: '0.5rem 0.75rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        backgroundColor: activeMenuAdmin === item.id ? 'var(--portal-icon-bg)' : 'transparent',
-                        color: activeMenuAdmin === item.id ? 'var(--nav-active-color)' : 'var(--text-secondary)',
-                        fontWeight: activeMenuAdmin === item.id ? 700 : 500,
-                        cursor: 'pointer',
-                        fontSize: '0.85rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.5rem'
-                      }}
-                    >
-                      <item.icon size={16} color={activeMenuAdmin === item.id ? 'var(--nav-active-color)' : 'var(--text-muted)'} />
-                      <span>{item.label}</span>
-                    </button>
-                  ))}
+                  {ADMINISTRATIVE_MODULES.map(item => {
+                    const isActive = activeMenuAdmin === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveMenuAdmin(item.id);
+                          setStudentMobileMenuOpen(false);
+                          onSubTabChange?.('ADMINISTRATIVO', item.id);
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: '0.46rem 0.7rem',
+                          borderRadius: '6px',
+                          border: 'none',
+                          backgroundColor: isActive ? 'var(--portal-icon-bg)' : 'transparent',
+                          color: isActive
+                            ? 'var(--nav-active-color)'
+                            : item.implemented
+                            ? 'var(--text-secondary)'
+                            : 'var(--text-muted)',
+                          fontWeight: isActive ? 700 : item.implemented ? 500 : 400,
+                          cursor: 'pointer',
+                          fontSize: '0.82rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.4rem'
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                          <FileText size={14} color={isActive ? 'var(--nav-active-color)' : 'var(--text-muted)'} style={{ flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {item.shortLabel}
+                          </span>
+                        </span>
+                        {!item.implemented && (
+                          <span
+                            style={{
+                              fontSize: '0.64rem',
+                              padding: '1px 5px',
+                              borderRadius: '999px',
+                              border: '1px solid var(--border-color)',
+                              color: item.institutionalDependency ? 'var(--color-warning)' : 'var(--text-muted)',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {item.institutionalDependency ? 'Dep.' : 'Próx.'}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                  {[
-                    { id: 'inicio', label: 'Inicio', icon: User },
-                    { id: 'oferta', label: 'Oferta académica', icon: BookOpen },
-                    { id: 'docentes', label: 'Docentes', icon: Users },
-                    { id: 'grupos', label: 'Grupos', icon: Users },
-                    { id: 'horarios', label: 'Horarios', icon: Clock },
-                    { id: 'convocatorias', label: 'Convocatorias', icon: Bell },
-                    { id: 'reportes', label: 'Reportes', icon: FileText },
-                    { id: 'auditoria', label: 'Auditoría', icon: ShieldCheck }
-                  ].map(item => (
+                  {coordMenuItems.map(item => (
                     <button
                       key={item.id}
                       onClick={() => {
-                        setActiveMenuCoord(item.id as any);
+                        setActiveMenuCoord(item.id);
+                        setStudentMobileMenuOpen(false);
                         onSubTabChange?.('COORDINADOR', item.id);
                       }}
                       style={{
@@ -815,7 +747,11 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                            activeMenuAlumno === 'notificaciones' ? 'Notificaciones' :
                            activeMenuAlumno === 'historial' ? 'Historial académico' :
                            activeMenuAlumno === 'ayuda' ? 'Ayuda y soporte' : activeMenuAlumno)
-                        : (selectedRole === 'DOCENTE' ? activeMenuDocente : selectedRole === 'ADMINISTRATIVO' ? activeMenuAdmin : activeMenuCoord)
+                        : (selectedRole === 'DOCENTE'
+                            ? (docenteMenuItems.find(i => i.id === activeMenuDocente)?.label || activeMenuDocente)
+                            : selectedRole === 'ADMINISTRATIVO'
+                            ? activeMenuAdmin
+                            : (coordMenuItems.find(i => i.id === activeMenuCoord)?.label || activeMenuCoord))
                       )}
                 </span>
               </div>
@@ -1214,593 +1150,55 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               )}
 
               {/* ========================================================================= */}
-              {/* 2. VISTA INICIO: PORTAL DOCENTE (LÁMINA 7 Y 10)                           */}
+              {/* PORTAL DOCENTE UNIFICADO (FASE D)                                         */}
               {/* ========================================================================= */}
-              {selectedRole === 'DOCENTE' && activeMenuDocente === 'inicio' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  <div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--header-title-color)', margin: 0 }}>
-                      Portal docente
-                    </h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>
-                      Actividades académicas, listas de asistencia y captura de evaluaciones
-                    </p>
-                  </div>
-
-                  {/* 4 Indicadores Principales */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                    gap: '1rem'
-                  }}>
-                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Evaluaciones pendientes</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>4</div>
-                    </div>
-                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Grupos asignados</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>3</div>
-                    </div>
-                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Próximas clases</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>2 hoy</div>
-                    </div>
-                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Límite de captura</div>
-                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.75rem' }}>28 Mar 2026</div>
-                    </div>
-                  </div>
-
-                  {/* Ponderación Institucional Reglamentaria (Solo Lectura, Lámina 7) */}
-                  <div style={{
-                    backgroundColor: 'var(--bg-card)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '1.5rem'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <div>
-                        <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--header-title-color)', margin: 0 }}>
-                          Ponderación institucional reglamentaria
-                        </h4>
-                        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '2px 0 0 0' }}>
-                          Lineamientos normativos CELEX UPIICSA · Esquema oficial de 3 periodos ordinarios
-                        </p>
-                      </div>
-                      <span style={{
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        backgroundColor: 'var(--bg-alt)',
-                        color: 'var(--text-secondary)',
-                        padding: '4px 10px',
-                        borderRadius: '4px',
-                        border: '1px solid var(--border-color)'
-                      }}>
-                        Solo lectura para docentes · Fijado por Coordinación
-                      </span>
-                    </div>
-
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                      gap: '1rem',
-                      marginBottom: '1.25rem'
-                    }}>
-                      <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>1er Parcial Ordinario</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.2rem' }}>35%</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Examen de comprensión y gramática</div>
-                      </div>
-                      <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>2do Parcial Ordinario</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.2rem' }}>35%</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Evaluación oral y auditiva</div>
-                      </div>
-                      <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>3er Parcial / Examen Final</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.2rem' }}>20%</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Evaluación global integradora</div>
-                      </div>
-                      <div style={{ padding: '1rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Tareas y Laboratorio</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.2rem' }}>10%</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Prácticas y participación continua</div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <button
-                        onClick={() => setActiveMenuDocente('evaluaciones')}
-                        className="btn btn-primary"
-                        style={{ fontSize: '0.875rem', padding: '0.65rem 1.25rem', borderRadius: '6px' }}
-                      >
-                        <CheckCircle2 size={16} />
-                        <span>Capturar calificaciones de grupos asignados</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+              {selectedRole === 'DOCENTE' && (
+                <TeacherPortalView
+                  session={session}
+                  activeTab={activeMenuDocente}
+                  onNavigate={(tab) => {
+                    setActiveMenuDocente(tab);
+                    onSubTabChange?.('DOCENTE', tab);
+                  }}
+                  onRefreshData={onRefreshData}
+                />
               )}
 
               {/* ========================================================================= */}
-              {/* 3. VISTA INICIO: PORTAL ADMINISTRATIVO (LÁMINA 8 Y 11)                    */}
+              {/* 3. PORTAL ADMINISTRATIVO MODULAR (FASES F.3 + F.4 — DEMO_ISOLATED)        */}
               {/* ========================================================================= */}
-              {selectedRole === 'ADMINISTRATIVO' && activeMenuAdmin === 'inicio' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  <div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--header-title-color)', margin: 0 }}>
-                      Portal administrativo
-                    </h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>
-                      Bandeja centralizada de revisión, control de cupos y emisión de constancias
-                    </p>
-                  </div>
-
-                  {/* 4 Indicadores Métricos */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                    gap: '1rem'
-                  }}>
-                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Solicitudes recibidas</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>{requests.length}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Periodo escolar vigente 2026-2</div>
-                    </div>
-                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Pendientes de validación</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>
-                        {requests.filter(r => r.estado === 'REGISTRADA' || r.estado === 'EN_REVISION').length}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>En revisión de pago y boleta</div>
-                    </div>
-                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Documentos observados</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.35rem' }}>
-                        {requests.filter(r => r.estado === 'REQUIERE_CORRECCION').length}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Requiere corrección del aspirante</div>
-                    </div>
-                    <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Inscripciones confirmadas</div>
-                      <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.35rem' }}>
-                        {enrollments.length}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Periodo escolar vigente 2026-2</div>
-                    </div>
-                  </div>
-
-                  {/* Bandeja de Solicitudes con Botones Contextuales (Lámina 8) */}
-                  <div style={{
-                    backgroundColor: 'var(--bg-card)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '1.5rem'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-                      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-title-color)', margin: 0 }}>
-                        Solicitudes recientes
-                      </h3>
-
-                      {/* Filtros claros */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <select
-                          value={adminFilterIdioma}
-                          onChange={(e) => setAdminFilterIdioma(e.target.value)}
-                          style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
-                        >
-                          <option value="TODOS">Todos los idiomas</option>
-                          <option value="Inglés">Inglés</option>
-                          <option value="Francés">Francés</option>
-                          <option value="Alemán">Alemán</option>
-                          <option value="Italiano">Italiano</option>
-                        </select>
-
-                        <select
-                          value={adminFilterEstado}
-                          onChange={(e) => setAdminFilterEstado(e.target.value)}
-                          style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
-                        >
-                          <option value="TODOS">Todos los estados</option>
-                          <option value="REGISTRADA">Pendiente</option>
-                          <option value="EN_REVISION">En revisión</option>
-                          <option value="REQUIERE_CORRECCION">Observado</option>
-                          <option value="APROBADA">Validado</option>
-                        </select>
-
-                        <div style={{ position: 'relative' }}>
-                          <input
-                            type="text"
-                            placeholder="Buscar folio o alumno..."
-                            value={adminSearchTerm}
-                            onChange={(e) => setAdminSearchTerm(e.target.value)}
-                            style={{ padding: '6px 10px 6px 26px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', width: '180px', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
-                          />
-                          <Search size={13} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Tabla de Solicitudes */}
-                    <div style={{ overflowX: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                        <thead>
-                          <tr style={{ backgroundColor: 'var(--bg-alt)', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)', textAlign: 'left' }}>
-                            <th style={{ padding: '10px 12px' }}>Folio</th>
-                            <th style={{ padding: '10px 12px' }}>Trámite</th>
-                            <th style={{ padding: '10px 12px' }}>Solicitante</th>
-                            <th style={{ padding: '10px 12px' }}>Estado</th>
-                            <th style={{ padding: '10px 12px', textAlign: 'center' }}>Acciones contextuales</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredRequests.slice(0, 6).map((req) => (
-                            <tr key={req.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                              <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--header-sub-guinda)' }}>{req.folio}</td>
-                              <td style={{ padding: '10px 12px' }}>
-                                <div style={{ fontWeight: 600 }}>{req.cursoNombre || `${req.idioma} Básico 2 (Regular)`}</div>
-                                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Nivel: {req.nivel || 'Básico 2'} · Grupo: {req.grupoAsignado || 'BAS-02'}</div>
-                              </td>
-                              <td style={{ padding: '10px 12px' }}>
-                                <div>{req.aspiranteNombre}</div>
-                                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{req.identificador}</div>
-                              </td>
-                              <td style={{ padding: '10px 12px' }}>
-                                <span style={{
-                                  padding: '3px 8px',
-                                  borderRadius: '10px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  backgroundColor: req.estado === 'APROBADA' ? 'var(--color-success-bg)' : req.estado === 'REQUIERE_CORRECCION' ? 'var(--color-danger-bg)' : 'var(--color-warning-bg)',
-                                  color: req.estado === 'APROBADA' ? 'var(--color-success)' : req.estado === 'REQUIERE_CORRECCION' ? 'var(--color-danger)' : 'var(--color-warning)'
-                                }}>
-                                  {req.estado === 'APROBADA' ? 'Validado' : req.estado === 'REQUIERE_CORRECCION' ? 'Observado' : 'Pendiente'}
-                                </span>
-                              </td>
-                              <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                                <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-                                  
-                                  {/* Botones según Estado (Lámina 8) */}
-                                  {(req.estado === 'REGISTRADA' || req.estado === 'EN_REVISION') && (
-                                    <>
-                                      <button
-                                        onClick={() => setSelectedExpedienteReq(req)}
-                                        style={{
-                                          backgroundColor: 'var(--bg-alt)',
-                                          color: 'var(--header-sub-guinda)',
-                                          border: '1px solid var(--header-sub-guinda)',
-                                          borderRadius: '4px',
-                                          padding: '4px 8px',
-                                          fontSize: '0.75rem',
-                                          fontWeight: 600,
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        Revisar
-                                      </button>
-                                      <button
-                                        onClick={() => handleApproveRequest(req.id)}
-                                        style={{
-                                          backgroundColor: 'var(--ipn-guinda)',
-                                          color: '#ffffff',
-                                          border: 'none',
-                                          borderRadius: '4px',
-                                          padding: '4px 8px',
-                                          fontSize: '0.75rem',
-                                          fontWeight: 600,
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        Validar
-                                      </button>
-                                      <button
-                                        onClick={() => handleRequestCorrection(req.id)}
-                                        style={{
-                                          backgroundColor: 'var(--bg-alt)',
-                                          color: 'var(--color-warning)',
-                                          border: '1px solid var(--color-warning)',
-                                          borderRadius: '4px',
-                                          padding: '4px 8px',
-                                          fontSize: '0.75rem',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        Observar
-                                      </button>
-                                    </>
-                                  )}
-
-                                  {req.estado === 'REQUIERE_CORRECCION' && (
-                                    <>
-                                      <button
-                                        onClick={() => setSelectedExpedienteReq(req)}
-                                        style={{
-                                          backgroundColor: 'var(--bg-alt)',
-                                          color: 'var(--color-warning)',
-                                          border: '1px solid var(--color-warning)',
-                                          borderRadius: '4px',
-                                          padding: '4px 8px',
-                                          fontSize: '0.75rem',
-                                          fontWeight: 600,
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        Revisar corrección
-                                      </button>
-                                      <button
-                                        onClick={() => showFeedback(`Historial consultado para ${req.folio}`)}
-                                        style={{
-                                          backgroundColor: 'var(--bg-alt)',
-                                          color: 'var(--text-secondary)',
-                                          border: '1px solid var(--border-color)',
-                                          borderRadius: '4px',
-                                          padding: '4px 8px',
-                                          fontSize: '0.75rem',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        Historial
-                                      </button>
-                                    </>
-                                  )}
-
-                                  {req.estado === 'APROBADA' && (
-                                    <>
-                                      <button
-                                        onClick={() => setSelectedExpedienteReq(req)}
-                                        style={{
-                                          backgroundColor: 'var(--bg-alt)',
-                                          color: 'var(--color-success)',
-                                          border: '1px solid var(--color-success)',
-                                          borderRadius: '4px',
-                                          padding: '4px 8px',
-                                          fontSize: '0.75rem',
-                                          fontWeight: 600,
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        Consultar expediente
-                                      </button>
-                                      <span style={{ fontSize: '0.75rem', color: 'var(--color-success)', fontWeight: 700, padding: '4px' }}>
-                                        Inscripción confirmada ✓
-                                      </span>
-                                    </>
-                                  )}
-
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Bitácora de Trazabilidad */}
-                  <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '0.75rem' }}>
-                      Bitácora de movimientos y trazabilidad administrativa
-                    </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      {auditLog.slice(0, 3).map((log, idx) => (
-                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', padding: '0.5rem', backgroundColor: 'var(--bg-alt)', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
-                          <span><strong>{log.fecha}:</strong> {log.accion}</span>
-                          <span style={{ color: 'var(--text-muted)' }}>{log.usuario}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+              {selectedRole === 'ADMINISTRATIVO' && (
+                <AdministrativePortalView
+                  session={session}
+                  activeTab={activeMenuAdmin}
+                  onNavigate={(tab) => {
+                    setActiveMenuAdmin(tab);
+                    setStudentMobileMenuOpen(false);
+                    onSubTabChange?.('ADMINISTRATIVO', tab);
+                  }}
+                  onRefreshData={onRefreshData}
+                />
               )}
 
               {/* ========================================================================= */}
-              {/* 4. VISTA INICIO: PORTAL DE COORDINACIÓN (LÁMINA 9 Y 12)                   */}
+              {/* 4. PORTAL DE COORDINACIÓN INTEGRAL (FASE E — DEMO_ISOLATED)               */}
               {/* ========================================================================= */}
-              {selectedRole === 'COORDINADOR' && activeMenuCoord === 'inicio' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-                    <div>
-                      <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--header-title-color)', margin: 0 }}>
-                        Portal de coordinación
-                      </h2>
-                      <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>
-                        Planeación académica, supervisión curricular y control de cupos institucionales
-                      </p>
-                    </div>
-
-                    {/* Filtros de Coordinación (Lámina 9) */}
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <select
-                        value={coordPeriodo}
-                        onChange={(e) => setCoordPeriodo(e.target.value)}
-                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
-                      >
-                        <option value="2026-2">Semestre 2026-2 (Vigente)</option>
-                        <option value="2026-1">Semestre 2026-1</option>
-                      </select>
-
-                      <select
-                        value={coordIdioma}
-                        onChange={(e) => setCoordIdioma(e.target.value)}
-                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
-                      >
-                        <option value="TODOS">Todos los idiomas</option>
-                        <option value="Inglés">Inglés</option>
-                        <option value="Francés">Francés</option>
-                        <option value="Alemán">Alemán</option>
-                        <option value="Italiano">Italiano</option>
-                      </select>
-
-                      <select
-                        value={coordModalidad}
-                        onChange={(e) => setCoordModalidad(e.target.value)}
-                        style={{ padding: '6px 10px', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '0.8rem', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
-                      >
-                        <option value="TODAS">Todas las modalidades</option>
-                        <option value="Regular">Regular</option>
-                        <option value="Sabatino">Sabatino</option>
-                        <option value="Intensivo">Intensivo</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Resumen Principal de Coordinación */}
-                  <div style={{
-                    backgroundColor: 'var(--bg-card)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '1.5rem'
-                  }}>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '1rem' }}>
-                      Resumen ejecutivo de coordinación
-                    </h3>
-
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                      gap: '1rem'
-                    }}>
-                      <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '1rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Cursos activos</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>8</div>
-                      </div>
-
-                      <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '1rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Docentes asignados</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>5</div>
-                      </div>
-
-                      <div style={{ borderRight: '1px solid var(--border-color)', paddingRight: '1rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Alumnos inscritos</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>147</div>
-                      </div>
-
-                      <div>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Ocupación de grupos</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-oro)', marginTop: '0.25rem' }}>82%</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Indicadores Adicionales de Coordinación (Lámina 9) */}
-                  <div>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '0.75rem' }}>
-                      Indicadores de seguimiento institucional
-                    </h3>
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                      gap: '1rem'
-                    }}>
-                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Grupos próximos a llenarse</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>3</div>
-                      </div>
-                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Grupos sin docente asignado</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>1</div>
-                      </div>
-                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Evaluaciones pendientes</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>7</div>
-                      </div>
-                      <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '1.25rem' }}>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Constancias pendientes</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--header-sub-guinda)', marginTop: '0.25rem' }}>12</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Ocupación por Idioma (Barras en guinda) */}
-                  <div style={{
-                    backgroundColor: 'var(--bg-card)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '1.5rem'
-                  }}>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '1.25rem' }}>
-                      Ocupación por idioma
-                    </h3>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                      {[
-                        { idioma: 'Inglés', porcentaje: 90 },
-                        { idioma: 'Francés', porcentaje: 75 },
-                        { idioma: 'Alemán', porcentaje: 60 },
-                        { idioma: 'Italiano', porcentaje: 80 }
-                      ].map((item) => (
-                        <div key={item.idioma}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.35rem' }}>
-                            <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{item.idioma}</span>
-                            <span style={{ fontWeight: 700, color: 'var(--header-sub-guinda)' }}>{item.porcentaje}%</span>
-                          </div>
-                          <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--border-color)', borderRadius: '4px', overflow: 'hidden' }}>
-                            <div style={{
-                              width: `${item.porcentaje}%`,
-                              height: '100%',
-                              backgroundColor: 'var(--header-sub-guinda)',
-                              borderRadius: '4px'
-                            }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+              {selectedRole === 'COORDINADOR' && (
+                <CoordinationPortalView
+                  session={session}
+                  activeTab={activeMenuCoord}
+                  onNavigate={(tab) => {
+                    setActiveMenuCoord(tab);
+                    onSubTabChange?.('COORDINADOR', tab);
+                  }}
+                  onRefreshData={onRefreshData}
+                />
               )}
 
-              {/* VISTAS DE OTRAS SUB-PESTAÑAS */}
-              {selectedRole === 'DOCENTE' && activeMenuDocente === 'evaluaciones' && (
-                <div style={{ backgroundColor: 'var(--bg-card)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                    <div>
-                      <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--header-title-color)', margin: 0 }}>
-                        Registro Oficial de Calificaciones
-                      </h3>
-                      <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '2px 0 0 0' }}>
-                        Periodo Escolar 2026-2 · Evaluación Ordinaria CELEX UPIICSA
-                      </p>
-                    </div>
-                    <button onClick={onOpenSaes} className="btn btn-secondary btn-sm">
-                      Sincronizar SAES ↗
-                    </button>
-                  </div>
 
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: 'var(--bg-alt)', borderBottom: '1px solid var(--border-color)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                        <th style={{ padding: '8px 12px' }}>Grupo</th>
-                        <th style={{ padding: '8px 12px' }}>Materia / Idioma</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>1er Ord (35%)</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>2do Ord (35%)</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>3er Ord (20%)</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>Final</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td style={{ padding: '8px 12px', fontWeight: 600 }}>ING-B3-01</td>
-                        <td style={{ padding: '8px 12px' }}>Inglés Básico 3</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>9</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>10</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: 'var(--text-muted)' }}>-</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: 'var(--header-sub-guinda)' }}>9.5</td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td style={{ padding: '8px 12px', fontWeight: 600 }}>FRA-B1-02</td>
-                        <td style={{ padding: '8px 12px' }}>Francés Básico 1</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>8</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 700 }}>9</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', color: 'var(--text-muted)' }}>-</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: 'var(--header-sub-guinda)' }}>8.5</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              )}
 
-              {/* Constancias */}
-              {(activeMenuAlumno === 'constancias' || activeMenuAdmin === 'constancias') && (
+              {/* Constancias (Alumno únicamente; Administrativo usa módulo 10 en AdministrativePortalView) */}
+              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'constancias' && (
                 <div style={{ backgroundColor: 'var(--bg-card)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                   <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '0.5rem' }}>
                     Emisión de Constancias y Certificados de Nivel
@@ -1825,115 +1223,6 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
             </main>
           </div>
         </div>
-
-        {/* MODAL DE REVISIÓN DE EXPEDIENTE (LÁMINA 8) */}
-        {selectedExpedienteReq && (
-          <div className="modal-overlay" onClick={() => { setSelectedExpedienteReq(null); setShowCorrectionInput(false); }}>
-            <div
-              className="modal-content"
-              style={{ maxWidth: '640px', backgroundColor: 'var(--bg-card)', borderRadius: '10px', padding: '2rem', border: '1px solid var(--border-color)', color: 'var(--text-main)' }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.85rem' }}>
-                <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--header-sub-oro)', textTransform: 'uppercase' }}>
-                    Expediente Digital de Prerregistro
-                  </div>
-                  <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--header-title-color)', margin: '2px 0 0 0' }}>
-                    Folio: {selectedExpedienteReq.folio}
-                  </h3>
-                </div>
-                <button
-                  onClick={() => { setSelectedExpedienteReq(null); setShowCorrectionInput(false); }}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              {/* Datos del Solicitante */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.875rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: 'var(--bg-alt)', padding: '1rem', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                  <div><strong>Aspirante:</strong> {selectedExpedienteReq.aspiranteNombre}</div>
-                  <div><strong>Identificador:</strong> {selectedExpedienteReq.identificador}</div>
-                  <div><strong>Correo:</strong> {selectedExpedienteReq.correo}</div>
-                  <div><strong>Teléfono:</strong> {selectedExpedienteReq.telefono}</div>
-                  <div><strong>Carrera UPIICSA:</strong> {selectedExpedienteReq.carrera}</div>
-                  <div><strong>Tipo:</strong> {selectedExpedienteReq.tipoAspirante}</div>
-                </div>
-
-                {/* Datos del Curso */}
-                <div style={{ padding: '0.75rem 1rem', border: '1px solid var(--border-color)', borderRadius: '6px', backgroundColor: 'var(--bg-card)' }}>
-                  <div style={{ fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>Curso Solicitado</div>
-                  <div><strong>Idioma y Nivel:</strong> {selectedExpedienteReq.idioma} - {selectedExpedienteReq.nivel}</div>
-                  <div><strong>Modalidad y Turno:</strong> {selectedExpedienteReq.modalidad} · {selectedExpedienteReq.horarioDeseado}</div>
-                </div>
-
-                {/* Datos del Pago Bancario */}
-                <div style={{ padding: '0.75rem 1rem', border: '1px solid var(--border-color)', borderRadius: '6px', backgroundColor: 'var(--bg-card)' }}>
-                  <div style={{ fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>Comprobante Bancario BBVA</div>
-                  <div><strong>Convenio CIE IPN:</strong> 1849201 · Concepto: CELEX UPIICSA</div>
-                  <div><strong>Referencia de Depósito:</strong> {selectedExpedienteReq.numeroReferenciaPago || 'BBVA-0842-DEP-99'}</div>
-                  <div><strong>Monto Abonado:</strong> ${selectedExpedienteReq.montoPago || 850}.00 MXN</div>
-                  <div style={{ marginTop: '0.5rem', color: 'var(--color-success)', fontSize: '0.8rem', fontWeight: 600 }}>
-                    [✓ Archivo adjunto: comprobante_deposito_bbva.pdf verificado]
-                  </div>
-                </div>
-
-                {/* Campo para observación de corrección */}
-                {showCorrectionInput && (
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-warning)', marginBottom: '0.35rem' }}>
-                      Indica el motivo de la observación para el aspirante:
-                    </label>
-                    <textarea
-                      value={motivoCorreccion}
-                      onChange={(e) => setMotivoCorreccion(e.target.value)}
-                      placeholder="Ejemplo: Comprobante ilegible, monto no coincide con la cuota oficial..."
-                      style={{ width: '100%', minHeight: '70px', padding: '8px', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-alt)', color: 'var(--text-main)' }}
-                    />
-                  </div>
-                )}
-
-                {/* Acciones del Expediente */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
-                  {showCorrectionInput ? (
-                    <>
-                      <button
-                        onClick={() => setShowCorrectionInput(false)}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        Cancelar observación
-                      </button>
-                      <button
-                        onClick={() => handleRequestCorrection(selectedExpedienteReq.id, motivoCorreccion)}
-                        style={{ backgroundColor: 'var(--color-warning)', color: '#ffffff', border: 'none', padding: '0.5rem 1rem', borderRadius: '4px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
-                      >
-                        Enviar observación
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => setShowCorrectionInput(true)}
-                        style={{ backgroundColor: 'var(--bg-alt)', color: 'var(--color-warning)', border: '1px solid var(--color-warning)', padding: '0.5rem 1rem', borderRadius: '4px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
-                      >
-                        Solicitar corrección
-                      </button>
-                      <button
-                        onClick={() => handleApproveRequest(selectedExpedienteReq.id)}
-                        className="btn btn-primary"
-                        style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem', borderRadius: '4px' }}
-                      >
-                        Validar y confirmar inscripción
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
       </div>
     </div>
