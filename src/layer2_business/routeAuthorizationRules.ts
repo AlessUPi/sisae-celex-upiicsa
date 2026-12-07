@@ -258,3 +258,261 @@ export function evaluateRouteAccess(
 
   return { allowed: true };
 }
+
+// ============================================================================
+// CAPTURA Y RESOLUCIÓN DE NAVEGACIÓN POST-HIDRATACIÓN (FASE P1.3 — INC-004)
+// ============================================================================
+// Regla de seguridad:
+//   El hash de URL y el estado guardado en localStorage (`NAV_STORAGE_KEY`)
+//   son únicamente una INTENCIÓN DE NAVEGACIÓN; jamás constituyen autorización.
+//   La decisión final siempre pasa por `evaluateRouteAccess(session, ...)` una
+//   vez verificada la sesión real por el servidor.
+// ============================================================================
+
+export interface NavigationIntent {
+  readonly tab: string;
+  readonly subTab?: string;
+  readonly docenteSubTab?: string;
+  readonly adminSubTab?: string;
+  readonly coordSubTab?: string;
+  readonly studentDashboardTab?: string;
+  readonly source: 'hash' | 'storage' | 'default';
+}
+
+export interface ResolvedNavigationState {
+  readonly tab: string;
+  readonly subTab?: string;
+  readonly docenteSubTab?: string;
+  readonly adminSubTab?: string;
+  readonly coordSubTab?: string;
+  readonly studentDashboardTab?: string;
+  readonly canonicalHash: string;
+  readonly shouldClearStoredNav: boolean;
+  readonly shouldPromptAuth: boolean;
+  readonly accessDecision: RouteAccessDecision;
+}
+
+function asCleanSegment(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const clean = value.trim().toLowerCase();
+  return clean.length > 0 ? clean : undefined;
+}
+
+function asCleanRawString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const clean = value.trim();
+  return clean.length > 0 ? clean : undefined;
+}
+
+/**
+ * Captura de forma pura la intención de navegación (hash -> storage -> inicio)
+ * sin borrar `localStorage` ni modificar `window.history` antes de hidratar
+ * la sesión remota.
+ */
+export function captureNavigationIntent(
+  hashRaw: string,
+  storedNavRaw: string | null
+): NavigationIntent {
+  const hash = (hashRaw || '').trim().toLowerCase().replace(/^#/, '');
+  if (hash) {
+    const parts = hash.split('/').filter(Boolean);
+    const main = parts[0] || 'inicio';
+    if (
+      main === 'portales' &&
+      (parts[1] === 'docente' || parts[1] === 'admin' || parts[1] === 'coord')
+    ) {
+      return {
+        tab: 'portales',
+        docenteSubTab: parts[1] === 'docente' ? parts[2] || 'inicio' : undefined,
+        adminSubTab: parts[1] === 'admin' ? parts[2] || 'inicio' : undefined,
+        coordSubTab: parts[1] === 'coord' ? parts[2] || 'inicio' : undefined,
+        source: 'hash',
+      };
+    }
+    if (main === 'docente') {
+      return {
+        tab: 'docente',
+        docenteSubTab: parts[1],
+        source: 'hash',
+      };
+    }
+    if (main === 'alumno') {
+      return {
+        tab: 'alumno',
+        subTab: parts[1],
+        studentDashboardTab: parts[1] ? parts[1].toUpperCase() : undefined,
+        source: 'hash',
+      };
+    }
+    return {
+      tab: main,
+      subTab: parts[1],
+      source: 'hash',
+    };
+  }
+
+  if (storedNavRaw) {
+    try {
+      const parsed = JSON.parse(storedNavRaw) as Record<string, unknown> | null;
+      const tab = asCleanSegment(parsed?.tab);
+      if (tab) {
+        return {
+          tab,
+          subTab: asCleanSegment(parsed?.subTab),
+          docenteSubTab: asCleanSegment(parsed?.docenteSubTab),
+          adminSubTab: asCleanSegment(parsed?.adminSubTab),
+          coordSubTab: asCleanSegment(parsed?.coordSubTab),
+          studentDashboardTab: asCleanRawString(parsed?.studentDashboardTab),
+          source: 'storage',
+        };
+      }
+    } catch {
+      // JSON corrupto o ilegible: degradar con seguridad a 'inicio'
+    }
+  }
+
+  return {
+    tab: 'inicio',
+    source: 'default',
+  };
+}
+
+function extractEffectiveSubFromIntent(intent: NavigationIntent): string | undefined {
+  if (intent.tab === 'portales') {
+    if (intent.docenteSubTab) return `docente/${intent.docenteSubTab}`;
+    if (intent.adminSubTab) return `admin/${intent.adminSubTab}`;
+    if (intent.coordSubTab) return `coord/${intent.coordSubTab}`;
+    return intent.subTab;
+  }
+  if (intent.tab === 'docente') {
+    return intent.docenteSubTab;
+  }
+  return intent.subTab;
+}
+
+function buildDestinationState(
+  tab: string,
+  effectiveSub?: string,
+  studentDashboardTab?: string
+): Pick<
+  ResolvedNavigationState,
+  'tab' | 'subTab' | 'docenteSubTab' | 'adminSubTab' | 'coordSubTab' | 'studentDashboardTab' | 'canonicalHash'
+> {
+  const cleanTab = (tab || 'inicio').trim().toLowerCase();
+  const cleanSub = (effectiveSub || '').trim().toLowerCase() || undefined;
+
+  if (cleanTab === 'inicio') {
+    return { tab: 'inicio', canonicalHash: '' };
+  }
+
+  if (cleanTab === 'portales') {
+    if (!cleanSub) {
+      return { tab: 'portales', canonicalHash: '#portales' };
+    }
+    if (cleanSub === 'docente' || cleanSub.startsWith('docente/')) {
+      const section = cleanSub.split('/')[1] || 'inicio';
+      return {
+        tab: 'portales',
+        docenteSubTab: section,
+        canonicalHash: `#portales/docente/${section}`,
+      };
+    }
+    if (cleanSub === 'admin' || cleanSub.startsWith('admin/')) {
+      const section = cleanSub.split('/')[1] || 'inicio';
+      return {
+        tab: 'portales',
+        adminSubTab: section,
+        canonicalHash: `#portales/admin/${section}`,
+      };
+    }
+    if (cleanSub === 'coord' || cleanSub.startsWith('coord/')) {
+      const section = cleanSub.split('/')[1] || 'inicio';
+      return {
+        tab: 'portales',
+        coordSubTab: section,
+        canonicalHash: `#portales/coord/${section}`,
+      };
+    }
+    return {
+      tab: 'portales',
+      subTab: cleanSub,
+      canonicalHash: `#portales/${cleanSub}`,
+    };
+  }
+
+  if (cleanTab === 'docente') {
+    return {
+      tab: 'docente',
+      docenteSubTab: cleanSub,
+      canonicalHash: cleanSub ? `#docente/${cleanSub}` : '#docente',
+    };
+  }
+
+  return {
+    tab: cleanTab,
+    subTab: cleanSub,
+    studentDashboardTab: cleanTab === 'alumno' ? studentDashboardTab : undefined,
+    canonicalHash: cleanSub ? `#${cleanTab}/${cleanSub}` : `#${cleanTab}`,
+  };
+}
+
+/**
+ * Resuelve la ruta final después de hidratar y verificar la sesión real.
+ * - Si la sesión autoriza la intención capturada, restaura el portal/apartado exacto.
+ * - Si la intención pertenece a otro rol (`FORBIDDEN_ROLE`), redirige al portal del rol real.
+ * - Si no hay sesión (`UNAUTHENTICATED`), redirige a `inicio` y marca limpieza de storage privado.
+ */
+export function resolvePostHydrationNavigation(
+  session: AuthSession,
+  intent: NavigationIntent
+): ResolvedNavigationState {
+  const effectiveSub = extractEffectiveSubFromIntent(intent);
+  const accessDecision = evaluateRouteAccess(session, intent.tab, effectiveSub);
+
+  if (accessDecision.allowed) {
+    let resolvedSub = effectiveSub;
+    if (intent.tab === 'portales' && !resolvedSub && session.user?.rol) {
+      resolvedSub = getDefaultPortalDestinationForRole(session.user.rol).subTab;
+    }
+    const destination = buildDestinationState(
+      intent.tab,
+      resolvedSub,
+      intent.studentDashboardTab
+    );
+    return {
+      ...destination,
+      shouldClearStoredNav: false,
+      shouldPromptAuth: false,
+      accessDecision,
+    };
+  }
+
+  if (accessDecision.reason === 'FORBIDDEN_ROLE') {
+    const redirTab = accessDecision.redirectTab || 'inicio';
+    const destination = buildDestinationState(redirTab, accessDecision.redirectSubTab);
+    return {
+      ...destination,
+      shouldClearStoredNav: false,
+      shouldPromptAuth: false,
+      accessDecision,
+    };
+  }
+
+  if (accessDecision.reason === 'UNAUTHENTICATED') {
+    return {
+      tab: 'inicio',
+      canonicalHash: '',
+      shouldClearStoredNav: intent.source === 'storage',
+      shouldPromptAuth: intent.source === 'hash' && PRIVATE_TABS.has(intent.tab),
+      accessDecision,
+    };
+  }
+
+  return {
+    tab: 'inicio',
+    canonicalHash: '',
+    shouldClearStoredNav: intent.source === 'storage',
+    shouldPromptAuth: false,
+    accessDecision,
+  };
+}

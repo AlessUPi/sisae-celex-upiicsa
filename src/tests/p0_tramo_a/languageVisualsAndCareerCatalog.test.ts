@@ -335,6 +335,7 @@ describe('P0 Tramo A.5 — Banderas locales de idiomas y Catálogo institucional
       correo: 'alumno.fin@ipn.mx',
       telefono: '5512349876',
       carrera: 'Licenciatura en Ingeniería Financiera',
+      semestre: 3,
       turno: 'Matutino',
       password: 'AlumnoFin#2026!',
       confirmPassword: 'AlumnoFin#2026!',

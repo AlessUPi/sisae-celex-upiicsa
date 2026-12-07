@@ -19,6 +19,7 @@ import {
   Send
 } from 'lucide-react';
 import type { 
+  AuthSession,
   CelexCourse, 
   Teacher, 
   Student, 
@@ -27,6 +28,7 @@ import type {
   PreRegistrationRequest,
   LanguageCategory
 } from '../../types';
+import { isSupabaseAuthMode } from '../../layer2_business/authModeConfig';
 import { activityService } from '../../layer2_business/activityService';
 import { announcementService } from '../../layer2_business/announcementService';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
@@ -36,6 +38,7 @@ import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
 interface AdminDashboardProps {
+  session?: AuthSession;
   activities: CelexCourse[];
   teachers: Teacher[];
   students: Student[];
@@ -55,6 +58,7 @@ const LANGUAGES_LIST: LanguageCategory[] = [
 ];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  session,
   activities,
   teachers,
   students: _students,
@@ -85,6 +89,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // 4. Modal de Curso
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Partial<CelexCourse> | null>(null);
+
+  // En SUPABASE_AUTH, la vista heredada #admin no consume repositorios demostrativos locales
+  if (
+    isSupabaseAuthMode() &&
+    session?.isAuthenticated &&
+    session.authMode === 'SUPABASE_AUTH' &&
+    session.user &&
+    (session.user.rol === 'ADMIN' || session.user.rol === 'ADMINISTRATIVO')
+  ) {
+    return (
+      <div style={{ padding: '3rem 1rem', minHeight: '65vh' }}>
+        <div
+          className="container"
+          style={{
+            maxWidth: '640px',
+            backgroundColor: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '10px',
+            padding: '2rem',
+            textAlign: 'center',
+          }}
+        >
+          <ShieldCheck size={34} color="var(--portal-icon-color)" />
+          <h2 style={{ margin: '0.75rem 0 0.5rem 0', color: 'var(--header-title-color)' }}>
+            Vista administrativa heredada pendiente de integración remota
+          </h2>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+            Tu sesión remota <strong>SUPABASE_AUTH</strong> está activa con rol{' '}
+            <strong>{session.user.rol}</strong>. Esta vista heredada (<code>#admin</code>) dependía
+            de repositorios demostrativos locales (<code>dbRepository</code>) y no muestra ni simula
+            registros locales en modo remoto.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // Guarda fail-closed (F.3.2): bloquea acceso no autorizado a la vista heredada #admin
   const legacyAccessCheck = authorizeAnyLocalOperation([

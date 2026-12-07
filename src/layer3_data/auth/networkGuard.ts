@@ -16,8 +16,8 @@
 
 import type { WebSocketLike } from '@supabase/realtime-js';
 import {
-  AUTHORIZED_SUPABASE_ORIGINS,
-  AUTHORIZED_SUPABASE_WS_ORIGINS,
+  ALL_AUTHORIZED_SUPABASE_ORIGINS,
+  ALL_AUTHORIZED_SUPABASE_WS_ORIGINS,
 } from '../../layer2_business/auth/authConfigResolver';
 
 export type NetworkPolicyErrorCode =
@@ -165,7 +165,7 @@ export function assertAuthorizedRequestUrl(rawUrl: string, allowedOrigin: string
  */
 export function isAuthorizedWebSocketUrl(
   rawUrl: string,
-  allowedWsOrigins: readonly string[] = AUTHORIZED_SUPABASE_WS_ORIGINS,
+  allowedWsOrigins: readonly string[] = ALL_AUTHORIZED_SUPABASE_WS_ORIGINS,
   options: { readonly requireRealtimePath?: boolean } = {}
 ): boolean {
   if (typeof rawUrl !== 'string' || rawUrl.length === 0 || hasForbiddenUrlCharacters(rawUrl)) {
@@ -257,7 +257,7 @@ function combineAbortSignals(
  */
 export function createAuthorizedSupabaseFetch(options: AuthorizedFetchOptions): FetchLike {
   const allowedOrigin = options.allowedOrigin.toLowerCase();
-  if (!AUTHORIZED_SUPABASE_ORIGINS.map((o) => o.toLowerCase()).includes(allowedOrigin)) {
+  if (!ALL_AUTHORIZED_SUPABASE_ORIGINS.map((o) => o.toLowerCase()).includes(allowedOrigin)) {
     throw new NetworkPolicyError(
       'NETWORK_UNAUTHORIZED_ORIGIN',
       'El origen suministrado al guardia de red no pertenece a la lista blanca autorizada.'
@@ -356,10 +356,10 @@ export function createAuthorizedWebSocketTransport(
   options: AuthorizedWebSocketTransportOptions
 ): WebSocketTransportConstructor {
   const allowedWsOrigin = options.allowedWsOrigin.toLowerCase();
-  if (!AUTHORIZED_SUPABASE_WS_ORIGINS.map((o) => o.toLowerCase()).includes(allowedWsOrigin)) {
+  if (!ALL_AUTHORIZED_SUPABASE_WS_ORIGINS.map((o) => o.toLowerCase()).includes(allowedWsOrigin)) {
     throw new NetworkPolicyError(
       'NETWORK_UNAUTHORIZED_ORIGIN',
-      'El origen WebSocket configurado no pertenece a la allowlist local autorizada.'
+      'El origen WebSocket configurado no pertenece a la allowlist autorizada.'
     );
   }
 

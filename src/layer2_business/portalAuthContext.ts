@@ -137,6 +137,14 @@ export function inferAuthPortalContextFromRoute(
 
   if (cleanTab === 'portales' && cleanSub) {
     if (cleanSub === 'docente' || cleanSub.startsWith('docente/')) return 'docente';
+    if (
+      cleanSub === 'coord/usuarios' ||
+      cleanSub.startsWith('coord/usuarios/') ||
+      cleanSub === 'coord/catalogos' ||
+      cleanSub.startsWith('coord/catalogos/')
+    ) {
+      return 'administrativo';
+    }
     if (cleanSub === 'coord' || cleanSub.startsWith('coord/')) return 'coordinacion';
     if (cleanSub === 'admin' || cleanSub.startsWith('admin/')) return 'administrativo';
     return 'alumno';

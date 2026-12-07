@@ -5,8 +5,10 @@ import {
   ChevronRight,
   CreditCard,
   Calendar,
-  FileText
+  FileText,
+  RefreshCw
 } from 'lucide-react';
+import type { AcademicLanguage } from '../../types';
 import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
 import { GENERIC_LANGUAGE_VISUAL_URI, resolveLanguageVisual } from '../../utils/languageVisuals';
 import logoCelex from '../../assets/logo_celex.jpg';
@@ -16,16 +18,28 @@ interface HeroBannerProps {
   onOpenPreRegister: () => void;
   onOpenCalendar?: () => void;
   onOpenManual?: () => void;
+  remoteActiveLanguages?: readonly Pick<AcademicLanguage, 'id' | 'nombre' | 'codigo' | 'flagAssetId' | 'activo'>[];
+  isRemoteMode?: boolean;
+  languagesLoading?: boolean;
+  languagesError?: string | null;
+  onRetryLanguages?: () => void;
 }
 
 export const HeroBanner: React.FC<HeroBannerProps> = ({
   onExploreClick,
   onOpenPreRegister,
   onOpenCalendar,
-  onOpenManual
+  onOpenManual,
+  remoteActiveLanguages,
+  isRemoteMode = false,
+  languagesLoading = false,
+  languagesError = null,
+  onRetryLanguages,
 }) => {
   const [showCuotas, setShowCuotas] = React.useState(false);
-  const activeLanguages = academicCatalogReader.getActiveLanguages();
+  const activeLanguages = isRemoteMode
+    ? (remoteActiveLanguages ?? []).filter((l) => l.activo)
+    : academicCatalogReader.getActiveLanguages();
 
   return (
     <div style={{
@@ -169,7 +183,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             boxShadow: 'var(--shadow-sm)',
             minWidth: 0
           }}>
-            {/* Oferta de idiomas: Abreviaturas EN, FR, DE, IT (Grid responsivo 2 o 4 columnas) */}
+            {/* Oferta de idiomas dinámica (catálogo remoto en SUPABASE_AUTH, local en DEMO_ISOLATED) */}
             <div style={{ marginBottom: '1.5rem' }}>
               <h3 style={{
                 fontSize: '1rem',
@@ -180,48 +194,117 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                 Oferta de idiomas
               </h3>
 
-              <div className="languages-grid">
-                {activeLanguages.map((lang) => {
-                  const visual = resolveLanguageVisual({
-                    nombre: lang.nombre,
-                    codigo: lang.codigo,
-                    flagAssetId: lang.flagAssetId,
-                  });
-                  return (
-                    <div
-                      key={lang.id}
-                      style={{
-                        padding: '0.65rem 0.5rem',
-                        backgroundColor: 'var(--lang-siglas-bg)',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-color)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: '0.3rem',
-                      }}
+              {isRemoteMode && languagesLoading ? (
+                <div
+                  role="status"
+                  data-testid="hero-languages-loading"
+                  style={{
+                    padding: '1rem',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-color)',
+                    backgroundColor: 'var(--bg-alt)',
+                    fontSize: '0.84rem',
+                    color: 'var(--text-secondary)',
+                    textAlign: 'center',
+                  }}
+                >
+                  Cargando idiomas activos desde Supabase…
+                </div>
+              ) : isRemoteMode && languagesError ? (
+                <div
+                  role="alert"
+                  data-testid="hero-languages-error"
+                  style={{
+                    padding: '0.9rem 1rem',
+                    borderRadius: '8px',
+                    border: '1px solid var(--color-danger)',
+                    backgroundColor: 'var(--bg-alt)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.6rem',
+                    fontSize: '0.82rem',
+                    color: 'var(--text-main)',
+                  }}
+                >
+                  <span>No fue posible consultar el catálogo de idiomas activos: {languagesError}</span>
+                  {onRetryLanguages && (
+                    <button
+                      type="button"
+                      onClick={onRetryLanguages}
+                      className="btn btn-secondary btn-sm"
+                      style={{ width: 'fit-content', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
                     >
-                      <img
-                        src={visual.imageUri || GENERIC_LANGUAGE_VISUAL_URI}
-                        alt={`Bandera de ${lang.nombre}`}
+                      <RefreshCw size={14} /> Reintentar
+                    </button>
+                  )}
+                </div>
+              ) : activeLanguages.length === 0 ? (
+                <div
+                  data-testid="hero-languages-empty"
+                  style={{
+                    padding: '1rem',
+                    borderRadius: '8px',
+                    border: '1px dashed var(--border-color)',
+                    backgroundColor: 'var(--bg-alt)',
+                    fontSize: '0.84rem',
+                    color: 'var(--text-secondary)',
+                    textAlign: 'center',
+                  }}
+                >
+                  Por el momento no hay idiomas activos publicados en el catálogo.
+                </div>
+              ) : (
+                <div className="languages-grid" data-testid="hero-languages-grid">
+                  {activeLanguages.map((lang) => {
+                    const visual = resolveLanguageVisual({
+                      nombre: lang.nombre,
+                      codigo: lang.codigo,
+                      flagAssetId: lang.flagAssetId,
+                    });
+                    return (
+                      <div
+                        key={lang.id}
+                        data-testid={`hero-language-item-${lang.codigo}`}
                         style={{
-                          width: '32px',
-                          height: '21px',
-                          objectFit: 'cover',
-                          borderRadius: '3px',
+                          padding: '0.65rem 0.5rem',
+                          backgroundColor: 'var(--lang-siglas-bg)',
+                          borderRadius: '8px',
                           border: '1px solid var(--border-color)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '0.3rem',
+                          textAlign: 'center',
+                          minWidth: 0,
                         }}
-                      />
-                      <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--lang-siglas-color)', lineHeight: 1.1 }}>
-                        {lang.codigo}
+                      >
+                        <img
+                          src={visual.imageUri || GENERIC_LANGUAGE_VISUAL_URI}
+                          alt={`Bandera de ${lang.nombre}`}
+                          onError={(e) => {
+                            if (e.currentTarget.src !== GENERIC_LANGUAGE_VISUAL_URI) {
+                              e.currentTarget.src = GENERIC_LANGUAGE_VISUAL_URI;
+                            }
+                          }}
+                          style={{
+                            width: '32px',
+                            height: '21px',
+                            objectFit: 'cover',
+                            borderRadius: '3px',
+                            border: '1px solid var(--border-color)',
+                          }}
+                        />
+                        <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--lang-siglas-color)', lineHeight: 1.1 }}>
+                          {lang.codigo}
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.2, overflowWrap: 'anywhere' }}>
+                          {lang.nombre}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.2 }}>
-                        {lang.nombre}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Información para aspirantes */}

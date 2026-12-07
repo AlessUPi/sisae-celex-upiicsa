@@ -5,16 +5,25 @@ import {
   AlertTriangle, 
   Pin, 
   Megaphone,
-  ChevronRight
+  ChevronRight,
+  RefreshCw
 } from 'lucide-react';
 import type { Announcement, AnnouncementPriority } from '../../types';
 
 interface AnnouncementsSectionProps {
   announcements: Announcement[];
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  isRemoteMode?: boolean;
 }
 
 export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
-  announcements
+  announcements,
+  loading = false,
+  error = null,
+  onRetry,
+  isRemoteMode = false,
 }) => {
   const [filter, setFilter] = useState<string>('TODOS');
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null);
@@ -76,7 +85,125 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
           </div>
         </div>
 
-        {/* Grid de Comunicados: 1 col celular, 2 col tablet, 3 col computadora */}
+        {/* Estado de carga, error de conexión, estado vacío institucional o grid de comunicados */}
+        {loading ? (
+          <div
+            role="status"
+            data-testid="announcements-loading"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '2.5rem 1.25rem',
+              textAlign: 'center',
+              color: 'var(--text-secondary)',
+              fontSize: '0.92rem',
+            }}
+          >
+            Cargando convocatorias y comunicados oficiales{isRemoteMode ? ' desde Supabase' : ''}…
+          </div>
+        ) : error ? (
+          <div
+            role="alert"
+            data-testid="announcements-error"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--color-danger)',
+              borderLeft: '4px solid var(--color-danger)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '1.75rem 1.25rem',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '0.65rem',
+            }}
+          >
+            <AlertTriangle size={28} color="var(--color-danger)" />
+            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              No fue posible cargar las convocatorias oficiales
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: '520px' }}>
+              {error}
+            </p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="btn btn-secondary btn-sm"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.25rem' }}
+              >
+                <RefreshCw size={14} /> Reintentar conexión
+              </button>
+            )}
+          </div>
+        ) : announcements.length === 0 ? (
+          <div
+            data-testid="announcements-empty"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              border: '1px dashed var(--border-color)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '2.5rem 1.5rem',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '0.6rem',
+            }}
+          >
+            <div
+              style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '50%',
+                backgroundColor: 'var(--bg-alt)',
+                border: '1px solid var(--border-color)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--header-sub-guinda)',
+              }}
+            >
+              <Megaphone size={22} />
+            </div>
+            <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: 'var(--header-title-color)' }}>
+              Por el momento no hay convocatorias o comunicados disponibles
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: '520px', lineHeight: 1.55 }}>
+              Cuando la Coordinación CELEX UPIICSA publique nuevos avisos, convocatorias o fechas de examen, aparecerán automáticamente en esta cartelera.
+            </p>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div
+            data-testid="announcements-filter-empty"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              border: '1px dashed var(--border-color)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '2rem 1.25rem',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '0.6rem',
+            }}
+          >
+            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              No hay comunicados en la categoría «{filter}»
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+              Prueba seleccionando otra categoría o muestra todos los comunicados disponibles.
+            </p>
+            <button
+              type="button"
+              onClick={() => setFilter('TODOS')}
+              className="btn btn-secondary btn-sm"
+            >
+              Ver todos los comunicados
+            </button>
+          </div>
+        ) : (
         <div className="announcements-grid">
           {filtered.map(ann => {
             const badge = getBadgeStyle(ann.prioridad);
@@ -153,6 +280,7 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
             );
           })}
         </div>
+        )}
 
         {/* Modal Detalle de Noticia */}
         {selectedAnnouncement && (

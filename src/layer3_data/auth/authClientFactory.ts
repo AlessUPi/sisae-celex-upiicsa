@@ -40,7 +40,8 @@ import type {
   TeardownStageStatus,
 } from '../../layer2_business/auth/authContracts';
 import {
-  AUTHORIZED_SUPABASE_WS_ORIGINS,
+  ALL_AUTHORIZED_SUPABASE_WS_ORIGINS,
+  deriveAuthorizedWsOriginFromHttpOrigin,
   resolveAuthConfiguration,
 } from '../../layer2_business/auth/authConfigResolver';
 import { getActiveAuthConfigInput } from '../../layer2_business/authModeConfig';
@@ -414,8 +415,24 @@ export class AuthClientFactory {
       epochSignal: abortController.signal,
     });
 
+    const derivedWsOrigin = deriveAuthorizedWsOriginFromHttpOrigin(
+      resolved.config.supabaseOrigin,
+      ALL_AUTHORIZED_SUPABASE_WS_ORIGINS
+    );
+    if (!derivedWsOrigin) {
+      storageAdapter.sealPermanently();
+      abortController.abort();
+      this.sealedEpochs.add(epochId);
+      this.highestEpochId = Math.max(this.highestEpochId, epochId);
+      throw new EpochLifecycleError(
+        'EPOCH_INVALID_ID',
+        'No se pudo derivar un origen WebSocket autorizado para el destino Supabase configurado.',
+        epochId
+      );
+    }
+
     const guardedWsTransport = createAuthorizedWebSocketTransport({
-      allowedWsOrigin: AUTHORIZED_SUPABASE_WS_ORIGINS[0],
+      allowedWsOrigin: derivedWsOrigin,
       baseTransport: options.baseWebSocketTransport,
       isEpochActive: checkEpochOperational,
       requireRealtimePath: true,

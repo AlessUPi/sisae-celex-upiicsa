@@ -5,11 +5,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { isSupabaseAuthMode } from '../../../layer2_business/authModeConfig';
 import { authorizeLocalOperation } from '../../../layer2_business/adminAuthorizationPolicy';
 import { adminPortalService } from '../../../layer2_business/adminPortalService';
 import type { AdminDashboardBucket } from '../../../layer2_business/adminDocumentAndPaymentRules';
 import type { AuthSession } from '../../../types';
 import { EmptyState, InlineNotice } from '../teacher/teacherUi';
+import { RemoteAdministrativePendingViews } from './RemoteAdministrativePendingViews';
 import {
   createAdministrativeNoticeController,
   type AdministrativeNoticeState,
@@ -62,9 +64,35 @@ export const AdministrativePortalView: React.FC<AdministrativePortalViewProps> =
     noticeControllerRef.current.onModuleChange(activeTab);
   }, [activeTab]);
 
-  // Validación estricta fail-closed vía política centralizada de Capa 2 (F.2 / F.3.2)
+  // En SUPABASE_AUTH: usar la sesión verificada por servidor sin consultar dbRepository ni authorizeLocalOperation
+  const isAuthorizedRemoteAdministrative =
+    isSupabaseAuthMode() &&
+    session.authMode === 'SUPABASE_AUTH' &&
+    session.isAuthenticated &&
+    session.user !== null &&
+    session.user.rol === 'ADMINISTRATIVO';
+
+  if (isAuthorizedRemoteAdministrative) {
+    return (
+      <div
+        className="administrative-portal"
+        style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem', minWidth: 0, width: '100%' }}
+      >
+        <RemoteAdministrativePendingViews
+          session={session}
+          activeTab={activeTab}
+          onNavigate={(tab) => {
+            noticeControllerRef.current.dismiss();
+            onNavigate(tab);
+          }}
+          onRefreshData={onRefreshData}
+        />
+      </div>
+    );
+  }
+
+  // Validación estricta fail-closed vía política centralizada de Capa 2 (F.2 / F.3.2 — exclusivo DEMO_ISOLATED)
   // No confía únicamente en props visuales ni en parámetros manipulables.
-  void session;
   const authCheck = authorizeLocalOperation('REQUESTS_READ_ALL');
   if (!authCheck.ok) {
     return (

@@ -28,3 +28,6 @@ dist-ssr
 
 cloudflared.exe
 *.exe
+
+# Supabase CLI local metadata
+supabase/.temp/

@@ -32,9 +32,11 @@ import type {
   Announcement,
   UserRole
 } from '../../types';
+import { isSupabaseAuthMode } from '../../layer2_business/authModeConfig';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { notificationService } from '../../layer2_business/notificationService';
 import { resolvePortalRoleFromSession } from '../../layer2_business/routeAuthorizationRules';
+import { RemoteStudentPendingViews } from '../components/RemoteStudentPendingViews';
 import { StudentProfileView } from '../components/StudentProfileView';
 import { StudentNotificationsView } from '../components/StudentNotificationsView';
 import { StudentAcademicOfferView } from '../components/StudentAcademicOfferView';
@@ -113,9 +115,11 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
   const [focusedTrackingRequestId, setFocusedTrackingRequestId] = useState<string | null>(null);
 
+  const isRemoteSession = isSupabaseAuthMode() || session.authMode === 'SUPABASE_AUTH';
+
   const pendingStudentRequestsCount = React.useMemo(() => {
     void requests;
-    if (!session.isAuthenticated || !session.user || session.user.rol !== 'ALUMNO') {
+    if (isRemoteSession || !session.isAuthenticated || !session.user || session.user.rol !== 'ALUMNO') {
       return 0;
     }
     return enrollmentService
@@ -126,7 +130,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
           r.estado === 'EN_REVISION' ||
           r.estado === 'REQUIERE_CORRECCION'
       ).length;
-  }, [session.isAuthenticated, session.user, requests]);
+  }, [isRemoteSession, session.isAuthenticated, session.user, requests]);
 
   React.useEffect(() => {
     if (initialStudentTab) {
@@ -171,18 +175,22 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(() =>
-    notificationService.getNotificationsForCurrentUser().summary.unread
+    isRemoteSession ? 0 : notificationService.getNotificationsForCurrentUser().summary.unread
   );
   const [studentMobileMenuOpen, setStudentMobileMenuOpen] = useState<boolean>(false);
 
   useEffect(() => {
+    if (isRemoteSession) {
+      setUnreadNotificationsCount(0);
+      return;
+    }
     const refreshUnread = () => {
       setUnreadNotificationsCount(notificationService.getNotificationsForCurrentUser().summary.unread);
     };
     refreshUnread();
     const unsub = notificationService.subscribe(refreshUnread);
     return () => unsub();
-  }, [session.user?.id, session.user?.identificador]);
+  }, [isRemoteSession, session.user?.id, session.user?.identificador]);
 
   const showFeedback = (msg: string) => {
     setActionSuccessMsg(msg);
@@ -722,10 +730,19 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                 <ChevronRight size={14} />
                 <button
                   onClick={() => {
-                    if (selectedRole === 'ALUMNO') setActiveMenuAlumno('inicio');
-                    else if (selectedRole === 'DOCENTE') setActiveMenuDocente('inicio');
-                    else if (selectedRole === 'ADMINISTRATIVO') setActiveMenuAdmin('inicio');
-                    else setActiveMenuCoord('inicio');
+                    if (selectedRole === 'ALUMNO') {
+                      setActiveMenuAlumno('inicio');
+                      onSubTabChange?.('ALUMNO', 'inicio');
+                    } else if (selectedRole === 'DOCENTE') {
+                      setActiveMenuDocente('inicio');
+                      onSubTabChange?.('DOCENTE', 'inicio');
+                    } else if (selectedRole === 'ADMINISTRATIVO') {
+                      setActiveMenuAdmin('inicio');
+                      onSubTabChange?.('ADMINISTRATIVO', 'inicio');
+                    } else {
+                      setActiveMenuCoord('inicio');
+                      onSubTabChange?.('COORDINADOR', 'inicio');
+                    }
                   }}
                   style={{ background: 'none', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer', font: 'inherit' }}
                 >
@@ -757,9 +774,24 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               </div>
 
               {/* ========================================================================= */}
-              {/* VISTA: MIS SOLICITUDES (PORTAL DEL ALUMNO)                                */}
+              {/* PORTAL DEL ALUMNO EN MODO REMOTO (SUPABASE_AUTH — CERO DATOS SIMULADOS)   */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'solicitudes' && (
+              {selectedRole === 'ALUMNO' && isRemoteSession && (
+                <RemoteStudentPendingViews
+                  session={session}
+                  activeTab={activeMenuAlumno}
+                  onNavigate={(tab) => {
+                    setActiveMenuAlumno(tab);
+                    setStudentMobileMenuOpen(false);
+                    onSubTabChange?.('ALUMNO', tab);
+                  }}
+                />
+              )}
+
+              {/* ========================================================================= */}
+              {/* VISTA: MIS SOLICITUDES (PORTAL DEL ALUMNO — DEMO_ISOLATED)                */}
+              {/* ========================================================================= */}
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'solicitudes' && (
                 <StudentRequestsView
                   session={session}
                   requests={requests}
@@ -778,7 +810,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: SEGUIMIENTO DE COMPROBANTES (PORTAL DEL ALUMNO)                    */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'comprobantes' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'comprobantes' && (
                 <StudentPaymentTrackingView
                   session={session}
                   focusedRequestId={focusedTrackingRequestId}
@@ -793,7 +825,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: HISTORIAL ACADÉMICO (PORTAL DEL ALUMNO)                            */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'historial' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'historial' && (
                 <StudentAcademicHistoryView
                   session={session}
                   onNavigateStudentTab={(tab) => {
@@ -806,7 +838,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: AYUDA Y SOPORTE (PORTAL DEL ALUMNO)                                */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'ayuda' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'ayuda' && (
                 <StudentSupportView
                   session={session}
                   onNavigateStudentTab={(tab) => {
@@ -819,7 +851,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: CALIFICACIONES (PORTAL DEL ALUMNO)                                 */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'calificaciones' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'calificaciones' && (
                 <StudentGradesView
                   session={session}
                   onNavigateStudentTab={(tab) => {
@@ -832,7 +864,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: MIS HORARIOS (PORTAL DEL ALUMNO)                                   */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'horarios' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'horarios' && (
                 <StudentScheduleView
                   session={session}
                   onNavigateStudentTab={(tab) => {
@@ -845,7 +877,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: MIS CURSOS (PORTAL DEL ALUMNO)                                     */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'cursos' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'cursos' && (
                 <StudentCoursesView
                   session={session}
                   onNavigateStudentTab={(tab) => {
@@ -858,7 +890,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: PRERREGISTRO (PORTAL DEL ALUMNO)                                   */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'prerregistro' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'prerregistro' && (
                 <StudentPreRegistrationView
                   session={session}
                   activities={activities}
@@ -875,7 +907,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: OFERTA ACADÉMICA (PORTAL DEL ALUMNO)                               */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'oferta' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'oferta' && (
                 <StudentAcademicOfferView
                   session={session}
                   activities={activities}
@@ -888,7 +920,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: NOTIFICACIONES (PORTAL DEL ALUMNO)                                 */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'notificaciones' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'notificaciones' && (
                 <StudentNotificationsView
                   session={session}
                   onNavigateStudentTab={(tab) => {
@@ -901,7 +933,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* VISTA: MI PERFIL (PORTAL DEL ALUMNO)                                      */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'perfil' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'perfil' && (
                 <StudentProfileView
                   session={session}
                   onRefreshData={onRefreshData}
@@ -916,7 +948,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               {/* ========================================================================= */}
               {/* 1. VISTA INICIO: PORTAL DEL ALUMNO (LÁMINA 5, 8 Y 9)                       */}
               {/* ========================================================================= */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'inicio' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'inicio' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   <div>
                     <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
@@ -1198,7 +1230,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
 
               {/* Constancias (Alumno únicamente; Administrativo usa módulo 10 en AdministrativePortalView) */}
-              {selectedRole === 'ALUMNO' && activeMenuAlumno === 'constancias' && (
+              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'constancias' && (
                 <div style={{ backgroundColor: 'var(--bg-card)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                   <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '0.5rem' }}>
                     Emisión de Constancias y Certificados de Nivel

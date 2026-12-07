@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { 
   User, 
   Lock, 
@@ -13,11 +14,17 @@ import {
   X
 } from 'lucide-react';
 import type { AuthSession, Student } from '../../types';
+import { isSupabaseAuthMode } from '../../layer2_business/authModeConfig';
 import { authService } from '../../layer2_business/authService';
+import { RemoteStudentPendingViews } from './RemoteStudentPendingViews';
 import {
   getStudentAdminStatusLabel,
   resolveStudentAdminStatus,
 } from '../../layer2_business/studentLifecycleRules';
+import {
+  formatStudentSemesterDisplay,
+  formatStudentTurnoDisplay,
+} from '../../layer2_business/studentAcademicProfileRules';
 
 interface StudentProfileViewProps {
   session: AuthSession;
@@ -42,10 +49,29 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
 
   // Modal informativo de cambio de contraseña
   const [showPasswordModal, setShowPasswordModal] = useState<boolean>(false);
+  useBodyScrollLock(showPasswordModal);
+
+  const isRemoteStudentSession =
+    isSupabaseAuthMode() &&
+    session.authMode === 'SUPABASE_AUTH' &&
+    session.isAuthenticated &&
+    session.user !== null &&
+    session.user.rol === 'ALUMNO';
 
   useEffect(() => {
+    if (isRemoteStudentSession) return;
     loadProfile();
-  }, [session]);
+  }, [session, isRemoteStudentSession]);
+
+  if (isRemoteStudentSession) {
+    return (
+      <RemoteStudentPendingViews
+        session={session}
+        activeTab="perfil"
+        onNavigate={(tab) => _onNavigateTab?.(tab)}
+      />
+    );
+  }
 
   const loadProfile = () => {
     setLoading(true);
@@ -344,6 +370,43 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Semestre / Situación */}
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                Semestre / Situación
+              </label>
+              <input
+                type="text"
+                className="input-field"
+                value={formatStudentSemesterDisplay({
+                  tipoAspirante: 'INTERNO_IPN',
+                  semestre: student?.semestre ?? session.user?.semestre ?? null,
+                  estadoAdministrativo: studentAdminStatus,
+                })}
+                disabled
+                readOnly
+                style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}
+              />
+            </div>
+
+            {/* Turno */}
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                Turno escolar
+              </label>
+              <input
+                type="text"
+                className="input-field"
+                value={formatStudentTurnoDisplay({
+                  tipoAspirante: 'INTERNO_IPN',
+                  turno: student?.turno ?? session.user?.turno ?? null,
+                })}
+                disabled
+                readOnly
+                style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.85, cursor: 'not-allowed' }}
+              />
+            </div>
           </div>
         ) : (
           <div className="form-row-2col" style={{ marginBottom: '1.25rem' }}>
@@ -616,16 +679,22 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
 
       {/* MODAL INFORMATIVO DE SEGURIDAD Y CAMBIO DE CONTRASEÑA */}
       {showPasswordModal && (
-        <div className="modal-overlay" onClick={() => setShowPasswordModal(false)}>
+        <div
+          className="modal-overlay modal-overlay-locked"
+          data-testid="password-modal-overlay"
+          onClick={() => setShowPasswordModal(false)}
+        >
           <div
-            className="modal-content"
+            className="modal-content responsive-modal-dialog"
+            data-testid="password-modal-dialog"
             style={{ maxWidth: '520px' }}
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
+            aria-labelledby="password-modal-title"
           >
             {/* Cabecera */}
-            <div className="modal-header" style={{
+            <div className="modal-header auth-modal-header" style={{
               backgroundColor: 'var(--ipn-guinda)',
               color: '#ffffff',
               display: 'flex',
@@ -633,18 +702,25 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               justifyContent: 'space-between',
               padding: '1rem 1.25rem'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <KeyRound size={18} />
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0, color: '#ffffff' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                <KeyRound size={18} style={{ flexShrink: 0 }} />
+                <h3 id="password-modal-title" style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0, color: '#ffffff' }}>
                   Seguridad de la Cuenta
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setShowPasswordModal(false)}
                 className="touch-target"
                 style={{
-                  background: 'transparent',
+                  background: 'rgba(255,255,255,0.2)',
                   border: 'none',
+                  borderRadius: '50%',
+                  width: '38px',
+                  height: '38px',
+                  minWidth: '38px',
+                  minHeight: '38px',
+                  flexShrink: 0,
                   color: '#ffffff',
                   cursor: 'pointer',
                   display: 'flex',
@@ -701,7 +777,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
             </div>
 
             {/* Pie */}
-            <div style={{
+            <div className="modal-footer" style={{
               padding: '1rem 1.5rem',
               borderTop: '1px solid var(--border-color)',
               backgroundColor: 'var(--bg-alt)',

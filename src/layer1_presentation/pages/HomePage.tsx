@@ -15,7 +15,7 @@ import { ActivityCard } from '../components/ActivityCard';
 import { AnnouncementsSection } from '../components/AnnouncementsSection';
 import { PortalsSection } from '../components/PortalsSection';
 import { FaqSection } from '../components/FaqSection';
-import type { CelexCourse, Announcement, AuthSession } from '../../types';
+import type { AcademicLanguage, CelexCourse, Announcement, AuthSession } from '../../types';
 import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
 import type { AuthPortalContext } from '../../layer2_business/portalAuthContext';
 
@@ -33,6 +33,16 @@ interface HomePageProps {
   onOpenCalendar?: () => void;
   onOpenManual?: () => void;
   enrolledActivityIds: string[];
+  activeRequestActivityIds?: readonly string[];
+  onGoToRequests?: () => void;
+  remoteActiveLanguages?: readonly AcademicLanguage[];
+  isRemoteMode?: boolean;
+  remoteOfferLoading?: boolean;
+  remoteOfferError?: string | null;
+  onRetryRemoteOffer?: () => void;
+  announcementsLoading?: boolean;
+  announcementsError?: string | null;
+  onRetryAnnouncements?: () => void;
 }
 
 const LANGUAGE_FLAGS: Record<string, string> = {
@@ -73,16 +83,59 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenAuth,
   onOpenCalendar,
   onOpenManual,
-  enrolledActivityIds
+  enrolledActivityIds,
+  activeRequestActivityIds = [],
+  onGoToRequests,
+  remoteActiveLanguages,
+  isRemoteMode = false,
+  remoteOfferLoading = false,
+  remoteOfferError = null,
+  onRetryRemoteOffer,
+  announcementsLoading = false,
+  announcementsError = null,
+  onRetryAnnouncements,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState('TODAS');
+  const [selectedPeriod, setSelectedPeriod] = useState('TODOS');
   const [selectedLevel, setSelectedLevel] = useState('TODOS');
   const [selectedModality, setSelectedModality] = useState('TODAS');
   const [selectedTurno, setSelectedTurno] = useState('TODOS');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
 
-  const activeLanguages = academicCatalogReader.getActiveLanguages();
+  const activeLanguages = React.useMemo(
+    () =>
+      isRemoteMode
+        ? (remoteActiveLanguages ?? []).filter((l) => l.activo)
+        : academicCatalogReader.getActiveLanguages(),
+    [isRemoteMode, remoteActiveLanguages]
+  );
+  const activeLanguageNames = React.useMemo(
+    () => new Set(activeLanguages.map((l) => l.nombre.trim().toLowerCase())),
+    [activeLanguages]
+  );
+
+  // Cursos elegibles (activos y con idioma activo) para derivar periodos académicos dinámicos (OBS-P1.4A-02)
+  const eligibleActivities = React.useMemo(
+    () =>
+      activities.filter((act) => {
+        if (!act.activa) return false;
+        if (isRemoteMode) {
+          return activeLanguageNames.has(act.idioma.trim().toLowerCase());
+        }
+        return academicCatalogReader.isLanguageActive(act.idioma);
+      }),
+    [activities, isRemoteMode, activeLanguageNames]
+  );
+
+  const availablePeriods = React.useMemo(() => {
+    const unique = new Set<string>();
+    for (const act of eligibleActivities) {
+      const p = (act.semestrePeriodo || '').trim();
+      if (p) unique.add(p);
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [eligibleActivities]);
 
   // Si el idioma seleccionado en el filtro fue desactivado, restablecer a 'TODAS'
   useEffect(() => {
@@ -93,6 +146,13 @@ export const HomePage: React.FC<HomePageProps> = ({
       setSelectedLanguage('TODAS');
     }
   }, [selectedLanguage, activeLanguages]);
+
+  // Si el periodo seleccionado deja de existir en los grupos activos, restablecer a 'TODOS'
+  useEffect(() => {
+    if (selectedPeriod !== 'TODOS' && !availablePeriods.includes(selectedPeriod)) {
+      setSelectedPeriod('TODOS');
+    }
+  }, [selectedPeriod, availablePeriods]);
 
   // Estados dinámicos del banner de prerregistro según periodo escolar (Lámina 3.6)
   type BannerState = 'abierto' | 'proxima' | 'cerrado' | 'agotado' | 'validacion';
@@ -120,7 +180,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       tag: 'PRÓXIMA APERTURA',
       tagColor: '#6ee7b7',
       title: 'Próxima apertura de prerregistro',
-      desc: 'Consulta las fechas del calendario oficial para conocer el inicio del periodo de registro del semestre 2026-2.',
+      desc: 'Consulta las fechas del calendario oficial para conocer el inicio del periodo de registro de los cursos CELEX.',
       buttonText: 'Consultar fechas',
       icon: <Calendar size={18} />,
       action: () => {
@@ -171,27 +231,35 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   // Filtrado de cursos de idiomas (excluye cursos inactivos y cursos con idioma inactivo)
-  const filteredActivities = activities.filter(act => {
-    if (!act.activa) return false;
-    if (!academicCatalogReader.isLanguageActive(act.idioma)) return false;
+  const filteredActivities = eligibleActivities.filter(act => {
     if (selectedLanguage !== 'TODAS' && act.idioma !== selectedLanguage) return false;
+    if (selectedPeriod !== 'TODOS' && (act.semestrePeriodo || '').trim() !== selectedPeriod) return false;
     if (selectedLevel !== 'TODOS' && act.nivel !== selectedLevel) return false;
     if (selectedModality !== 'TODAS' && act.modalidad !== selectedModality) return false;
     if (selectedTurno !== 'TODOS' && act.turno !== selectedTurno && act.turno !== 'Mixto') return false;
-    if (onlyAvailable && act.cupoOcupado >= act.cupoMaximo) return false;
+    if (onlyAvailable && act.cupoOcupado + (act.reservasActivas ?? 0) >= act.cupoMaximo) return false;
 
     if (searchQuery.trim() !== '') {
       const q = searchQuery.toLowerCase().trim();
       const matchName = act.nombre.toLowerCase().includes(q);
       const matchIdioma = act.idioma.toLowerCase().includes(q);
+      const matchPeriodo = (act.semestrePeriodo || '').toLowerCase().includes(q);
       const matchTeacher = act.profesorNombre?.toLowerCase().includes(q) || false;
       const matchSalon = act.salonOEspacio.toLowerCase().includes(q);
       const matchDesc = act.descripcion.toLowerCase().includes(q);
-      if (!matchName && !matchIdioma && !matchTeacher && !matchSalon && !matchDesc) return false;
+      if (!matchName && !matchIdioma && !matchPeriodo && !matchTeacher && !matchSalon && !matchDesc) return false;
     }
 
     return true;
   });
+
+  // Encabezado dinámico de oferta: neutral cuando conviven varios periodos (sin asumir vigente)
+  const offerPeriodHeading =
+    selectedPeriod !== 'TODOS'
+      ? `Oferta Académica · Periodo ${selectedPeriod}`
+      : availablePeriods.length === 1
+      ? `Oferta Académica · Periodo ${availablePeriods[0]}`
+      : 'Oferta Académica CELEX';
 
   return (
     <div>
@@ -223,10 +291,14 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--header-sub-oro)' }}>
-              Entorno de demostración académica
+              {isRemoteMode
+                ? 'Oferta académica y prerregistro conectados a Supabase (Fase P1.4B)'
+                : 'Entorno de demostración académica'}
             </div>
             <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', marginTop: '2px', lineHeight: 1.4 }}>
-              Los datos presentados son simulados y no corresponden a trámites institucionales vigentes.
+              {isRemoteMode
+                ? 'Los idiomas, grupos, horarios, reservas e inscripciones operan directamente con Supabase y almacenamiento documental privado.'
+                : 'Los datos presentados son simulados y no corresponden a trámites institucionales vigentes.'}
             </div>
           </div>
         </div>
@@ -241,6 +313,11 @@ export const HomePage: React.FC<HomePageProps> = ({
         onOpenPreRegister={onOpenPreRegister}
         onOpenCalendar={onOpenCalendar}
         onOpenManual={onOpenManual}
+        remoteActiveLanguages={isRemoteMode ? activeLanguages : undefined}
+        isRemoteMode={isRemoteMode}
+        languagesLoading={isRemoteMode ? remoteOfferLoading : false}
+        languagesError={isRemoteMode ? remoteOfferError : null}
+        onRetryLanguages={isRemoteMode ? onRetryRemoteOffer : undefined}
       />
 
       {/* 2. Servicios Escolares: 4 Portales Institucionales (Imagen 4) */}
@@ -257,15 +334,28 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* 3. Avisos y Convocatorias Vigentes */}
-      <AnnouncementsSection announcements={announcements} />
+      <AnnouncementsSection
+        announcements={announcements}
+        loading={announcementsLoading}
+        error={announcementsError}
+        onRetry={onRetryAnnouncements}
+        isRemoteMode={isRemoteMode}
+      />
 
       {/* 4. Zona de Oferta Académica: Catálogo Oficial de Cursos */}
       <section id="catalogo-cursos" style={{ padding: '3.5rem 0', backgroundColor: 'var(--bg-main)' }}>
         <div className="container">
           <div style={{ textAlign: 'center', maxWidth: '750px', margin: '0 auto 2.5rem' }}>
-            <span className="badge badge-guinda" style={{ marginBottom: '0.5rem' }}>
-              <Languages size={14} /> Oferta Académica Semestre 2026-2
-            </span>
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+              <span className="badge badge-guinda" data-testid="home-offer-period-badge">
+                <Languages size={14} /> {offerPeriodHeading}
+              </span>
+              {selectedPeriod === 'TODOS' && availablePeriods.length > 1 && (
+                <span className="badge badge-gold" data-testid="home-offer-periods-summary">
+                  Periodos disponibles: {availablePeriods.join(', ')}
+                </span>
+              )}
+            </div>
             <h2 style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--header-title-color)', letterSpacing: '-0.02em' }}>
               Catálogo Oficial de Cursos de Idiomas CELEX
             </h2>
@@ -315,6 +405,30 @@ export const HomePage: React.FC<HomePageProps> = ({
                   ))}
                 </select>
               </div>
+
+              {/* Filtro Periodo (dinámico cuando coexisten múltiples periodos académicos) */}
+              {availablePeriods.length > 1 && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
+                    PERIODO ACADÉMICO
+                  </label>
+                  <select
+                    className="input-field"
+                    style={{ width: '100%' }}
+                    value={selectedPeriod}
+                    onChange={(e) => setSelectedPeriod(e.target.value)}
+                    aria-label="Filtrar oferta por periodo académico"
+                    data-testid="home-period-filter"
+                  >
+                    <option value="TODOS">Todos los periodos ({availablePeriods.join(', ')})</option>
+                    {availablePeriods.map((period) => (
+                      <option key={period} value={period}>
+                        Periodo {period}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Filtro Nivel */}
               <div>
@@ -394,11 +508,12 @@ export const HomePage: React.FC<HomePageProps> = ({
               fontSize: '0.825rem',
               color: 'var(--text-muted)'
             }}>
-              <span>Mostrando <strong>{filteredActivities.length}</strong> de {activities.length} cursos en oferta</span>
-              {(selectedLanguage !== 'TODAS' || selectedLevel !== 'TODOS' || selectedModality !== 'TODAS' || selectedTurno !== 'TODOS' || searchQuery !== '') && (
+              <span>Mostrando <strong>{filteredActivities.length}</strong> de {eligibleActivities.length} cursos en oferta</span>
+              {(selectedLanguage !== 'TODAS' || selectedPeriod !== 'TODOS' || selectedLevel !== 'TODOS' || selectedModality !== 'TODAS' || selectedTurno !== 'TODOS' || onlyAvailable || searchQuery !== '') && (
                 <button
                   onClick={() => {
                     setSelectedLanguage('TODAS');
+                    setSelectedPeriod('TODOS');
                     setSelectedLevel('TODOS');
                     setSelectedModality('TODAS');
                     setSelectedTurno('TODOS');
@@ -415,7 +530,46 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {/* Grid de Cursos de Idiomas (1 col celular, 2 col tablet, 3 col computadora) */}
-          {filteredActivities.length > 0 ? (
+          {isRemoteMode && remoteOfferError ? (
+            <div
+              role="alert"
+              data-testid="home-remote-offer-error"
+              style={{
+                textAlign: 'center',
+                padding: '2.5rem 1.25rem',
+                backgroundColor: 'var(--bg-card)',
+                borderRadius: 'var(--radius-lg)',
+                border: '1px solid var(--color-danger)',
+              }}
+            >
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '0.5rem' }}>
+                Error al cargar la oferta académica desde Supabase
+              </h3>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: '460px', margin: '0 auto 1.25rem' }}>
+                {remoteOfferError}
+              </p>
+              {onRetryRemoteOffer && (
+                <button type="button" onClick={onRetryRemoteOffer} className="btn btn-primary">
+                  Reintentar conexión
+                </button>
+              )}
+            </div>
+          ) : isRemoteMode && remoteOfferLoading ? (
+            <div
+              role="status"
+              data-testid="home-remote-offer-loading"
+              style={{
+                textAlign: 'center',
+                padding: '3rem 1rem',
+                backgroundColor: 'var(--bg-card)',
+                borderRadius: 'var(--radius-lg)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              Cargando oferta académica real desde Supabase...
+            </div>
+          ) : filteredActivities.length > 0 ? (
             <div className="courses-grid">
               {filteredActivities.map(activity => (
                 <ActivityCard
@@ -424,6 +578,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onViewDetails={onViewActivityDetails}
                   onEnrollDirectly={onEnrollDirectly}
                   isEnrolled={enrolledActivityIds.includes(activity.id)}
+                  hasActiveRequest={activeRequestActivityIds.includes(activity.id)}
+                  onViewActiveRequest={onGoToRequests}
+                  languagesCatalog={isRemoteMode ? activeLanguages : undefined}
+                  isRemoteMode={isRemoteMode}
                 />
               ))}
             </div>
@@ -445,9 +603,11 @@ export const HomePage: React.FC<HomePageProps> = ({
               <button
                 onClick={() => {
                   setSelectedLanguage('TODAS');
+                  setSelectedPeriod('TODOS');
                   setSelectedLevel('TODOS');
                   setSelectedModality('TODAS');
                   setSelectedTurno('TODOS');
+                  setOnlyAvailable(false);
                   setSearchQuery('');
                 }}
                 className="btn btn-primary"
@@ -613,7 +773,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="btn btn-secondary btn-sm"
                 style={{ width: 'fit-content', fontWeight: 700 }}
               >
-                <span>Consultar Calendario 2026-2</span>
+                <span>Consultar Calendario Escolar</span>
                 <ArrowRight size={15} style={{ marginLeft: '4px' }} />
               </button>
             </div>

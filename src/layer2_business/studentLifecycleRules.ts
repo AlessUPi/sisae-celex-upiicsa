@@ -53,6 +53,7 @@ export const VALID_TURNOS: readonly TurnoType[] = [
   'Vespertino',
   'Sabatino',
   'Mixto',
+  'No aplica',
 ];
 
 export const MIN_LIFECYCLE_REASON_LENGTH = 5;
@@ -82,7 +83,13 @@ export function resolveStudentAdminStatus(
   student: Pick<Student, 'estadoAdministrativo'> | null | undefined
 ): StudentAdministrativeStatus {
   const raw = student?.estadoAdministrativo;
-  if (raw === 'BAJA_TEMPORAL' || raw === 'BAJA_DEFINITIVA' || raw === 'ACTIVO') {
+  if (
+    raw === 'BAJA_TEMPORAL' ||
+    raw === 'BAJA_DEFINITIVA' ||
+    raw === 'EGRESADO' ||
+    raw === 'SUSPENDIDO' ||
+    raw === 'ACTIVO'
+  ) {
     return raw;
   }
   return 'ACTIVO';
@@ -90,10 +97,14 @@ export function resolveStudentAdminStatus(
 
 export function getStudentAdminStatusLabel(status: StudentAdministrativeStatus): string {
   switch (status) {
+    case 'EGRESADO':
+      return 'Egresado';
     case 'BAJA_TEMPORAL':
       return 'Baja temporal';
     case 'BAJA_DEFINITIVA':
       return 'Baja definitiva';
+    case 'SUSPENDIDO':
+      return 'Suspendido';
     case 'ACTIVO':
     default:
       return 'Activo';

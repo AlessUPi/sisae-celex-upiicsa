@@ -27,7 +27,10 @@ function sisaePreBuildSecurityGuard(): Plugin {
       }
       assertSafeViteEnvBeforeBuild(
         { ...loadedViteEnv, ...processViteEnv },
-        { nodeEnv: process.env.NODE_ENV }
+        {
+          nodeEnv: process.env.NODE_ENV,
+          vercelEnv: process.env.VERCEL_ENV,
+        }
       );
     },
   };

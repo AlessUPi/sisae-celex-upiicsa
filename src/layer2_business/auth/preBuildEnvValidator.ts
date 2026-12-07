@@ -16,7 +16,6 @@
 // ============================================================================
 
 import {
-  AUTHORIZED_SUPABASE_ORIGINS,
   FORBIDDEN_VITE_ENV_NAME,
   classifySupabaseKeyStructure,
   isExplicitValidAuthMode,
@@ -24,6 +23,7 @@ import {
   validateNodeEnvForBuildContext,
   validateSupabaseEndpointUrl,
 } from './authPolicyCore.ts';
+import { ALL_AUTHORIZED_SUPABASE_ORIGINS } from './remoteAuthorizedOrigins.ts';
 import type { SupabaseKeyCategory } from './authContracts.ts';
 
 export type PreBuildKeyCategory = SupabaseKeyCategory;
@@ -31,6 +31,7 @@ export type PreBuildKeyCategory = SupabaseKeyCategory;
 export type PreBuildViolationCode =
   | 'PREBUILD_MISSING_AUTH_MODE'
   | 'PREBUILD_INVALID_AUTH_MODE'
+  | 'PREBUILD_DEMO_FORBIDDEN_IN_PRODUCTION'
   | 'PREBUILD_CONTRADICTORY_NODE_ENV'
   | 'PREBUILD_FORBIDDEN_PRIVILEGED_KEY'
   | 'PREBUILD_FORBIDDEN_PRIVILEGED_ENV_NAME'
@@ -52,6 +53,8 @@ export interface PreBuildValidationResult {
 export interface PreBuildValidationOptions {
   readonly authorizedOrigins?: readonly string[];
   readonly nodeEnv?: string;
+  readonly vercelEnv?: string;
+  readonly isProductionDeploy?: boolean;
 }
 
 export class PreBuildSecurityError extends Error {
@@ -76,7 +79,10 @@ export function validateViteEnvBeforeBuild(
   options: PreBuildValidationOptions = {}
 ): PreBuildValidationResult {
   const violations: PreBuildValidationViolation[] = [];
-  const allowedOrigins = options.authorizedOrigins ?? AUTHORIZED_SUPABASE_ORIGINS;
+  const allowedOrigins = options.authorizedOrigins ?? ALL_AUTHORIZED_SUPABASE_ORIGINS;
+  const isProdDeployment =
+    options.isProductionDeploy === true ||
+    (typeof options.vercelEnv === 'string' && options.vercelEnv.trim().toLowerCase() === 'production');
 
   // 1. Coherencia de NODE_ENV en contexto de compilación (R1-A06)
   const nodeEnvCheck = validateNodeEnvForBuildContext(options.nodeEnv);
@@ -127,6 +133,12 @@ export function validateViteEnvBeforeBuild(
       code: 'PREBUILD_INVALID_AUTH_MODE',
       envKeyName: 'VITE_SISAE_AUTH_MODE',
       message: 'Modalidad de autenticación inválida, vacía o no soportada en configuración de compilación.',
+    });
+  } else if (rawMode === 'DEMO_ISOLATED' && isProdDeployment) {
+    violations.push({
+      code: 'PREBUILD_DEMO_FORBIDDEN_IN_PRODUCTION',
+      envKeyName: 'VITE_SISAE_AUTH_MODE',
+      message: 'La modalidad DEMO_ISOLATED y las credenciales locales están prohibidas en despliegues de producción; configure SUPABASE_AUTH.',
     });
   }
 

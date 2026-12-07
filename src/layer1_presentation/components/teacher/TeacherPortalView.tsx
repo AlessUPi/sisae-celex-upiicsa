@@ -5,9 +5,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { isDemoIsolatedMode } from '../../../layer2_business/authModeConfig';
+import { isDemoIsolatedMode, isSupabaseAuthMode } from '../../../layer2_business/authModeConfig';
 import { teacherPortalService } from '../../../layer2_business/teacherPortalService';
 import type { AuthSession } from '../../../types';
+import { RemoteTeacherPendingViews } from './RemoteTeacherPendingViews';
 import { TeacherAttendanceView } from './TeacherAttendanceView';
 import { TeacherEvaluationsView } from './TeacherEvaluationsView';
 import { TeacherGroupsView, TeacherStudentsView } from './TeacherGroupsAndStudentsViews';
@@ -40,22 +41,39 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
   const [selectedGroupId, setSelectedGroupId] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
-  const isAuthorizedTeacher =
-    isDemoIsolatedMode() &&
+  const hasTeacherRole =
     session.isAuthenticated &&
     session.user !== null &&
     session.user.rol === 'DOCENTE';
 
+  const isAuthorizedDemoTeacher = isDemoIsolatedMode() && hasTeacherRole;
+  const isAuthorizedRemoteTeacher =
+    isSupabaseAuthMode() && session.authMode === 'SUPABASE_AUTH' && hasTeacherRole;
+
   useEffect(() => {
-    if (!isAuthorizedTeacher) return;
+    if (!isAuthorizedDemoTeacher) return;
     const res = teacherPortalService.ensureFixtures();
     if (res.ok && res.data.inserted.length > 0) {
       setVersion((v) => v + 1);
       onRefreshData();
     }
-  }, [isAuthorizedTeacher, session.user?.id]);
+  }, [isAuthorizedDemoTeacher, session.user?.id]);
 
-  if (!isAuthorizedTeacher) {
+  if (isAuthorizedRemoteTeacher) {
+    return (
+      <RemoteTeacherPendingViews
+        session={session}
+        activeTab={activeTab}
+        onNavigate={(tab) => {
+          setNotice(null);
+          onNavigate(tab);
+        }}
+      />
+    );
+  }
+
+  if (!isAuthorizedDemoTeacher) {
+    const isRemoteMode = isSupabaseAuthMode();
     return (
       <div
         style={{
@@ -75,7 +93,9 @@ export const TeacherPortalView: React.FC<TeacherPortalViewProps> = ({
           Acceso restringido al personal docente
         </h3>
         <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem', maxWidth: '520px' }}>
-          Inicia sesión con una cuenta docente en modo demostrativo (por ejemplo, Mtro. Robert Vance o Dr. Hans Weber) para acceder a los grupos, listas, asistencias y evaluaciones MT/FN.
+          {isRemoteMode
+            ? 'Inicia sesión con una cuenta docente institucional verificada mediante Supabase Auth para acceder a tu perfil y módulos académicos.'
+            : 'Inicia sesión con una cuenta docente en modo demostrativo (por ejemplo, Mtro. Robert Vance o Dr. Hans Weber) para acceder a los grupos, listas, asistencias y evaluaciones MT/FN.'}
         </p>
       </div>
     );

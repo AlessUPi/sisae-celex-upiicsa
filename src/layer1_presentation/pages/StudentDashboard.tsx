@@ -25,8 +25,10 @@ import {
   Mail,
   Phone
 } from 'lucide-react';
+import { isSupabaseAuthMode } from '../../layer2_business/authModeConfig';
 import { WeeklyScheduleView } from '../components/WeeklyScheduleView';
 import { EnrollmentReceiptModal } from '../components/EnrollmentReceiptModal';
+import { RemoteStudentPendingViews } from '../components/RemoteStudentPendingViews';
 import { StudentProfileView } from '../components/StudentProfileView';
 import { enrollmentService } from '../../layer2_business/enrollmentService';
 import { gradesService } from '../../layer2_business/gradesService';
@@ -82,6 +84,48 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [subsanarRequestId, setSubsanarRequestId] = useState<string | null>(null);
   const [newVoucherRef, setNewVoucherRef] = useState('');
   const [newVoucherUrl, setNewVoucherUrl] = useState('');
+
+  // En SUPABASE_AUTH, la vista heredada #alumno no consulta dbRepository ni datos demostrativos locales
+  if (
+    isSupabaseAuthMode() &&
+    session.authMode === 'SUPABASE_AUTH' &&
+    session.isAuthenticated &&
+    session.user?.rol === 'ALUMNO'
+  ) {
+    const mappedTab =
+      activeTab === 'PERFIL'
+        ? 'perfil'
+        : activeTab === 'SOLICITUDES'
+          ? 'solicitudes'
+          : activeTab === 'MIS_CURSOS'
+            ? 'cursos'
+            : activeTab === 'CALIFICACIONES'
+              ? 'calificaciones'
+              : activeTab === 'MI_HORARIO'
+                ? 'horarios'
+                : activeTab === 'HISTORIAL'
+                  ? 'historial'
+                  : 'inicio';
+
+    return (
+      <div style={{ padding: '2rem 1rem', minHeight: '65vh' }}>
+        <div className="container" style={{ maxWidth: '960px' }}>
+          <RemoteStudentPendingViews
+            session={session}
+            activeTab={mappedTab}
+            onNavigate={(next) => {
+              if (next === 'perfil') setActiveTab('PERFIL');
+              else if (next === 'solicitudes') setActiveTab('SOLICITUDES');
+              else if (next === 'cursos') setActiveTab('MIS_CURSOS');
+              else if (next === 'calificaciones') setActiveTab('CALIFICACIONES');
+              else if (next === 'horarios') setActiveTab('MI_HORARIO');
+              else if (next === 'historial') setActiveTab('HISTORIAL');
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   const studentBoleta = session.user?.identificador || '';
   const student = dbRepository.getStudentByBoleta(studentBoleta);

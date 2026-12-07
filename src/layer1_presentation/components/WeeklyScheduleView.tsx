@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Calendar } from 'lucide-react';
-import type { CelexCourse, Enrollment } from '../../types';
+import { Calendar, RefreshCw } from 'lucide-react';
+import type { AcademicLanguage, CelexCourse, Enrollment } from '../../types';
 import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
 
 interface WeeklyScheduleViewProps {
@@ -8,41 +8,76 @@ interface WeeklyScheduleViewProps {
   enrollments?: Enrollment[];
   onSelectActivity?: (activity: CelexCourse) => void;
   filterEnrolledOnly?: boolean;
+  remoteActiveLanguages?: readonly AcademicLanguage[];
+  isRemoteMode?: boolean;
+  remoteLoading?: boolean;
+  remoteError?: string | null;
+  onRetryRemote?: () => void;
 }
 
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const TIME_SLOTS = [
-  '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', 
-  '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'
+  '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
+  '13:00', '14:00', '15:00', '16:00', '17:00', '18:00',
+  '19:00', '20:00'
 ];
 
 export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
   activities,
   enrollments = [],
   onSelectActivity,
-  filterEnrolledOnly = false
+  filterEnrolledOnly = false,
+  remoteActiveLanguages,
+  isRemoteMode = false,
+  remoteLoading = false,
+  remoteError = null,
+  onRetryRemote,
 }) => {
   const [selectedLanguage, setSelectedLanguage] = useState<string>('TODOS');
+  const [selectedPeriod, setSelectedPeriod] = useState<string>('TODOS');
   const [selectedTurno, setSelectedTurno] = useState<string>('TODOS');
 
   const enrolledActivityIds = new Set(
     enrollments.filter(e => e.estado !== 'CANCELADO').map(e => e.actividadId)
   );
 
-  const activeLanguages = academicCatalogReader.getActiveLanguages();
+  const activeLanguages = isRemoteMode
+    ? (remoteActiveLanguages ?? []).filter((l) => l.activo)
+    : academicCatalogReader.getActiveLanguages();
 
-  let filteredActivities = activities;
+  const isCourseLanguageActive = (course: CelexCourse): boolean => {
+    if (!isRemoteMode) {
+      return academicCatalogReader.isLanguageActive(course.idioma);
+    }
+    if (activeLanguages.length === 0) return false;
+    const courseLangId = (course as CelexCourse & { idiomaId?: string }).idiomaId;
+    return activeLanguages.some(
+      (lang) =>
+        (courseLangId && lang.id === courseLangId) ||
+        lang.nombre.trim().toLowerCase() === course.idioma.trim().toLowerCase()
+    );
+  };
+
+  let baseActivities = activities;
   if (filterEnrolledOnly) {
     // Alumnos inscritos conservan su horario aunque el idioma se desactive después
-    filteredActivities = activities.filter(a => enrolledActivityIds.has(a.id));
+    baseActivities = activities.filter(a => enrolledActivityIds.has(a.id));
   } else {
     // Vista pública de horarios: excluye cursos inactivos e idiomas inactivos
-    filteredActivities = activities.filter(
-      a => a.activa && academicCatalogReader.isLanguageActive(a.idioma)
+    baseActivities = activities.filter(
+      a => a.activa && isCourseLanguageActive(a)
     );
   }
+  const availablePeriods = Array.from(
+    new Set(baseActivities.map((a) => (a.semestrePeriodo || '').trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+  let filteredActivities = baseActivities;
   if (selectedLanguage !== 'TODOS') {
     filteredActivities = filteredActivities.filter(a => a.idioma === selectedLanguage);
+  }
+  if (selectedPeriod !== 'TODOS') {
+    filteredActivities = filteredActivities.filter(a => (a.semestrePeriodo || '').trim() === selectedPeriod);
   }
   if (selectedTurno !== 'TODOS') {
     filteredActivities = filteredActivities.filter(a => a.turno === selectedTurno || a.turno === 'Mixto');
@@ -64,6 +99,8 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
       case 'Francés': return { bg: 'rgba(2, 132, 199, 0.12)', border: '#0284c7', text: '#0284c7' };
       case 'Alemán': return { bg: 'rgba(245, 158, 11, 0.12)', border: '#f59e0b', text: '#b45309' };
       case 'Italiano': return { bg: 'rgba(16, 185, 129, 0.12)', border: '#10b981', text: '#047857' };
+      case 'Japonés': return { bg: 'rgba(225, 29, 72, 0.12)', border: '#e11d48', text: '#be123c' };
+      case 'Chino mandarín': return { bg: 'rgba(220, 38, 38, 0.12)', border: '#dc2626', text: '#b91c1c' };
       default: return { bg: 'rgba(100, 116, 139, 0.12)', border: '#64748b', text: '#334155' };
     }
   };
@@ -103,6 +140,25 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
               ))}
             </select>
 
+            {/* Filtro Periodo (cuando coexisten múltiples periodos académicos) */}
+            {availablePeriods.length > 1 && (
+              <select
+                className="input-field"
+                value={selectedPeriod}
+                onChange={(e) => setSelectedPeriod(e.target.value)}
+                aria-label="Filtrar horarios por periodo académico"
+                data-testid="schedule-period-filter"
+                style={{ width: 'auto', padding: '0.45rem 1rem', fontSize: '0.85rem' }}
+              >
+                <option value="TODOS">Todos los Periodos</option>
+                {availablePeriods.map((period) => (
+                  <option key={period} value={period}>
+                    Periodo {period}
+                  </option>
+                ))}
+              </select>
+            )}
+
             {/* Filtro Turno */}
             <select
               className="input-field"
@@ -118,6 +174,63 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Estado remoto: carga, error o matriz semanal */}
+      {isRemoteMode && remoteLoading ? (
+        <div
+          data-testid="remote-schedule-loading"
+          style={{
+            padding: '2.5rem 1rem',
+            textAlign: 'center',
+            color: 'var(--text-secondary)',
+            fontSize: '0.92rem',
+          }}
+        >
+          Cargando matriz oficial de horarios desde Supabase…
+        </div>
+      ) : isRemoteMode && remoteError ? (
+        <div
+          role="alert"
+          data-testid="remote-schedule-error"
+          style={{
+            padding: '1.5rem',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid rgba(220, 38, 38, 0.35)',
+            backgroundColor: 'rgba(220, 38, 38, 0.08)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            fontSize: '0.88rem',
+            color: 'var(--text-main)',
+          }}
+        >
+          <span>No fue posible consultar los horarios oficiales en Supabase: {remoteError}</span>
+          {onRetryRemote && (
+            <button type="button" className="btn btn-outline" onClick={onRetryRemote}>
+              <RefreshCw size={15} /> Reintentar
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {isRemoteMode && filteredActivities.length === 0 && (
+            <div
+              data-testid="remote-schedule-empty"
+              style={{
+                marginBottom: '1rem',
+                padding: '0.9rem 1rem',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-alt)',
+                border: '1px solid var(--border-color)',
+                fontSize: '0.86rem',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              No hay grupos activos publicados en Supabase que coincidan con los filtros seleccionados.
+            </div>
+          )}
 
       {/* Tabla del Horario Semanal */}
       <div style={{ minWidth: '780px' }}>
@@ -208,6 +321,7 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
                         </div>
                         <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                           ⏰ {act.horaInicio} - {act.horaFin}
+                          {act.semestrePeriodo ? ` · ${act.semestrePeriodo}` : ''}
                         </div>
                       </div>
                     );
@@ -218,6 +332,8 @@ export const WeeklyScheduleView: React.FC<WeeklyScheduleViewProps> = ({
           </div>
         ))}
       </div>
+        </>
+      )}
     </div>
   );
 };

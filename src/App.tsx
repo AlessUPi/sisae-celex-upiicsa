@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Navbar } from './layer1_presentation/components/Navbar';
 import { Footer } from './layer1_presentation/components/Footer';
 import { HomePage } from './layer1_presentation/pages/HomePage';
@@ -10,6 +10,7 @@ import { CalendarPage } from './layer1_presentation/pages/CalendarPage';
 import { AuthModal } from './layer1_presentation/components/AuthModal';
 import { ActivityDetailModal } from './layer1_presentation/components/ActivityDetailModal';
 import { PreRegistrationModal } from './layer1_presentation/components/PreRegistrationModal';
+import { RemotePreRegistrationModal } from './layer1_presentation/components/RemotePreRegistrationModal';
 import { EnrollmentReceiptModal } from './layer1_presentation/components/EnrollmentReceiptModal';
 import { LayerInspectorModal } from './layer1_presentation/components/LayerInspectorModal';
 import { AcademicCalendarModal } from './layer1_presentation/components/AcademicCalendarModal';
@@ -20,15 +21,30 @@ import { AnnouncementsSection } from './layer1_presentation/components/Announcem
 import { WeeklyScheduleView } from './layer1_presentation/components/WeeklyScheduleView';
 
 import { authService, NAV_STORAGE_KEY } from './layer2_business/authService';
-import { getResolvedAuthConfiguration } from './layer2_business/authModeConfig';
+import { authSessionCoordinator } from './layer2_business/auth/authSessionCoordinator';
+import {
+  getResolvedAuthConfiguration,
+  isDemoIsolatedMode,
+  isSupabaseAuthMode,
+} from './layer2_business/authModeConfig';
 import type { AuthError } from './layer2_business/auth/authContracts';
 import { activityService } from './layer2_business/activityService';
 import { announcementService } from './layer2_business/announcementService';
 import { enrollmentService } from './layer2_business/enrollmentService';
+import { remoteAcademicService } from './layer2_business/remoteAcademicService';
+import { remoteCatalogService } from './layer2_business/remoteCatalogService';
 import {
+  computeAvailableSlotsWithReservations,
+  remotePreregistrationService,
+} from './layer2_business/remotePreregistrationService';
+import {
+  captureNavigationIntent,
   evaluateRouteAccess,
   getDefaultPortalDestinationForRole,
   PRIVATE_TABS,
+  resolvePostHydrationNavigation,
+  type NavigationIntent,
+  type ResolvedNavigationState,
 } from './layer2_business/routeAuthorizationRules';
 import {
   inferAuthPortalContextFromRoute,
@@ -36,108 +52,85 @@ import {
 } from './layer2_business/portalAuthContext';
 import { dbRepository } from './layer3_data/dbRepository';
 import type {
+  AcademicLanguage,
   AuthSession,
   CelexCourse,
   Enrollment,
   Announcement,
   Teacher,
   Student,
-  PreRegistrationRequest
+  PreRegistrationRequest,
 } from './types';
 
-// Función para restaurar la vista y sub-pestaña navegada antes de recargar la página (F5)
-function getInitialNavState(): {
-  tab: string;
-  subTab?: string;
-  docenteSubTab?: string;
-  adminSubTab?: string;
-  coordSubTab?: string;
-  studentDashboardTab?: string;
-} {
-  try {
-    const curSession = authService.getSession();
-
-    // 1. Revisar URL hash primero (ej. #portales/perfil o #horarios) con validación por rol
-    const hash = typeof window !== 'undefined' ? window.location.hash.toLowerCase().replace('#', '') : '';
-    if (hash) {
-      const parts = hash.split('/');
-      const main = parts[0];
-      const subFull = parts.slice(1).join('/') || undefined;
-      const decision = evaluateRouteAccess(curSession, main, subFull);
-
-      if (decision.allowed) {
-        if (main === 'portales' && (parts[1] === 'docente' || parts[1] === 'admin' || parts[1] === 'coord')) {
-          return {
-            tab: main,
-            docenteSubTab: parts[1] === 'docente' ? parts[2] : undefined,
-            adminSubTab: parts[1] === 'admin' ? parts[2] : undefined,
-            coordSubTab: parts[1] === 'coord' ? parts[2] : undefined
-          };
-        }
-        if (main === 'docente') {
-          return { tab: main, docenteSubTab: parts[1] };
-        }
-        return { tab: main, subTab: parts[1] };
-      }
-
-      if (decision.redirectTab === 'portales' && decision.redirectSubTab) {
-        const rParts = decision.redirectSubTab.split('/');
-        return {
-          tab: 'portales',
-          subTab: rParts.length === 1 ? rParts[0] : undefined,
-          docenteSubTab: rParts[0] === 'docente' ? rParts[1] : undefined,
-          adminSubTab: rParts[0] === 'admin' ? rParts[1] : undefined,
-          coordSubTab: rParts[0] === 'coord' ? rParts[1] : undefined
-        };
-      }
-      return { tab: 'inicio' };
+// Para rutas `portales/coord/*` compartidas entre COORDINADOR y ADMIN (p. ej.
+// `coord/reportes` o `coord/inicio`), cuando no hay sesión activa conviene abrir
+// el selector de portales (`null`) en lugar de preseleccionar únicamente
+// `coordinacion` (que rechaza a ADMIN). Las rutas exclusivas de ADMIN
+// (`coord/usuarios`, `coord/catalogos`) sí abren el contexto `administrativo`.
+function resolveModalContextForUnauthenticatedRoute(
+  tab: string,
+  sub?: string
+): AuthPortalContext | null {
+  const cleanTab = (tab || '').trim().toLowerCase();
+  const cleanSub = (sub || '').trim().toLowerCase();
+  if (cleanTab === 'portales' && (cleanSub === 'coord' || cleanSub.startsWith('coord/'))) {
+    if (
+      cleanSub === 'coord/usuarios' ||
+      cleanSub.startsWith('coord/usuarios/') ||
+      cleanSub === 'coord/catalogos' ||
+      cleanSub.startsWith('coord/catalogos/')
+    ) {
+      return 'administrativo';
     }
-
-    // 2. Revisar localStorage (sisae_celex_nav_state) validando sesión y rol
-    const raw = typeof window !== 'undefined' ? localStorage.getItem(NAV_STORAGE_KEY) : null;
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.tab) {
-        const storedSub =
-          parsed.docenteSubTab
-            ? `docente/${parsed.docenteSubTab}`
-            : parsed.adminSubTab
-            ? `admin/${parsed.adminSubTab}`
-            : parsed.coordSubTab
-            ? `coord/${parsed.coordSubTab}`
-            : parsed.subTab;
-        const decision = evaluateRouteAccess(curSession, parsed.tab, storedSub);
-        if (decision.allowed) {
-          return {
-            tab: parsed.tab,
-            subTab: parsed.subTab,
-            docenteSubTab: parsed.docenteSubTab,
-            adminSubTab: parsed.adminSubTab,
-            coordSubTab: parsed.coordSubTab,
-            studentDashboardTab: parsed.studentDashboardTab
-          };
-        }
-        if (!curSession.isAuthenticated) {
-          localStorage.removeItem(NAV_STORAGE_KEY);
-          return { tab: 'inicio' };
-        }
-        if (decision.redirectTab === 'portales' && decision.redirectSubTab) {
-          const rParts = decision.redirectSubTab.split('/');
-          return {
-            tab: 'portales',
-            subTab: rParts.length === 1 ? rParts[0] : undefined,
-            docenteSubTab: rParts[0] === 'docente' ? rParts[1] : undefined,
-            adminSubTab: rParts[0] === 'admin' ? rParts[1] : undefined,
-            coordSubTab: rParts[0] === 'coord' ? rParts[1] : undefined
-          };
-        }
-        return { tab: 'inicio' };
-      }
-    }
-  } catch {
-    // fallback
+    return null;
   }
-  return { tab: 'inicio' };
+  return inferAuthPortalContextFromRoute(tab, sub);
+}
+
+// Captura la intención inicial de navegación (hash -> storage -> inicio) sin
+// borrar `NAV_STORAGE_KEY` ni asumir autorización antes de hidratar la sesión.
+function readInitialNavigationIntent(): NavigationIntent {
+  try {
+    const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    const stored = typeof window !== 'undefined' ? localStorage.getItem(NAV_STORAGE_KEY) : null;
+    return captureNavigationIntent(hash, stored);
+  } catch {
+    return { tab: 'inicio', source: 'default' };
+  }
+}
+
+// En modo DEMO_ISOLATED la sesión está disponible de forma síncrona; en
+// SUPABASE_AUTH se mantiene fail-closed hasta que concluya hydrateOnAppMount().
+function getInitialResolvedNavState(
+  intent: NavigationIntent,
+  deferPrivateUntilHydration: boolean
+): ResolvedNavigationState {
+  if (deferPrivateUntilHydration) {
+    if (!PRIVATE_TABS.has(intent.tab)) {
+      return resolvePostHydrationNavigation(
+        { user: null, authMode: 'SUPABASE_AUTH', isAuthenticated: false },
+        intent
+      );
+    }
+    return {
+      tab: 'inicio',
+      canonicalHash: '',
+      shouldClearStoredNav: false,
+      shouldPromptAuth: false,
+      accessDecision: { allowed: false, reason: 'UNAUTHENTICATED', redirectTab: 'inicio' },
+    };
+  }
+
+  const curSession = authSessionCoordinator.getSession();
+  const resolved = resolvePostHydrationNavigation(curSession, intent);
+  if (resolved.shouldClearStoredNav) {
+    try {
+      localStorage.removeItem(NAV_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+  return resolved;
 }
 
 function ConfigErrorScreen({ error }: { error: AuthError }) {
@@ -211,10 +204,18 @@ function AppContent() {
     }
   });
 
-  const [session, setSession] = useState<AuthSession>(authService.getSession());
+  const [session, setSession] = useState<AuthSession>(authSessionCoordinator.getSession());
+  const remoteModeActive = isSupabaseAuthMode();
+  const [isHydratingAuth, setIsHydratingAuth] = useState<boolean>(() => remoteModeActive);
+  const isHydratingAuthRef = useRef<boolean>(remoteModeActive);
+  const [initialNavIntent] = useState<NavigationIntent>(() => readInitialNavigationIntent());
+  const initialNavIntentRef = useRef<NavigationIntent>(initialNavIntent);
 
-  // Estado de Navegación Persistente
-  const initialNav = getInitialNavState();
+  // Estado de Navegación Persistente (en SUPABASE_AUTH espera hidratación antes de resolver rutas privadas)
+  const initialNav = useMemo(
+    () => getInitialResolvedNavState(initialNavIntent, remoteModeActive),
+    [initialNavIntent, remoteModeActive]
+  );
   const [activeTab, setActiveTabState] = useState<string>(initialNav.tab);
   const [portalInitialSubTab, setPortalInitialSubTab] = useState<string | undefined>(initialNav.subTab);
   const [docenteInitialSubTab, setDocenteInitialSubTab] = useState<string | undefined>(initialNav.docenteSubTab);
@@ -225,16 +226,53 @@ function AppContent() {
   // Estados de control de inactividad institucional (10 min / aviso 2 min)
   const [inactivityModalOpen, setInactivityModalOpen] = useState(false);
   const [inactivityRemainingSeconds, setInactivityRemainingSeconds] = useState(120);
-  const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(authService.getExpiredNotice());
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(() =>
+    isDemoIsolatedMode() ? authService.getExpiredNotice() : null
+  );
 
-  // Datos reactivos de Capa 3 (Repositorio)
-  const [activities, setActivities] = useState<CelexCourse[]>(activityService.getAllActivities());
-  const [teachers, setTeachers] = useState<Teacher[]>(dbRepository.getTeachers());
-  const [students, setStudents] = useState<Student[]>(dbRepository.getStudents());
-  const [enrollments, setEnrollments] = useState<Enrollment[]>(dbRepository.getEnrollments());
-  const [announcements, setAnnouncements] = useState<Announcement[]>(announcementService.getAllAnnouncements());
-  const [requests, setRequests] = useState<PreRegistrationRequest[]>(dbRepository.getRequests());
+  // Datos reactivos de Capa 3 (Repositorio local exclusivamente en DEMO_ISOLATED)
+  const [activities, setActivities] = useState<CelexCourse[]>(() =>
+    remoteModeActive ? [] : activityService.getAllActivities()
+  );
+  const [teachers, setTeachers] = useState<Teacher[]>(() =>
+    remoteModeActive ? [] : dbRepository.getTeachers()
+  );
+  const [students, setStudents] = useState<Student[]>(() =>
+    remoteModeActive ? [] : dbRepository.getStudents()
+  );
+  const [enrollments, setEnrollments] = useState<Enrollment[]>(() =>
+    remoteModeActive ? [] : dbRepository.getEnrollments()
+  );
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
+    remoteModeActive ? [] : announcementService.getAllAnnouncements()
+  );
+  const [requests, setRequests] = useState<PreRegistrationRequest[]>(() =>
+    remoteModeActive ? [] : dbRepository.getRequests()
+  );
   const [catalogVersion, setCatalogVersion] = useState<number>(0);
+
+  // Fase P1.4A — Oferta académica pública e idiomas activos desde Supabase (SUPABASE_AUTH)
+  const [remotePublicActivities, setRemotePublicActivities] = useState<CelexCourse[]>([]);
+  const [remoteActiveLanguages, setRemoteActiveLanguages] = useState<AcademicLanguage[]>([]);
+  const [remoteOfferLoading, setRemoteOfferLoading] = useState<boolean>(() => remoteModeActive);
+  const [remoteOfferError, setRemoteOfferError] = useState<string | null>(null);
+  const [remoteOfferReloadTick, setRemoteOfferReloadTick] = useState<number>(0);
+
+  // Fase P1.4A.1 — Cartelera pública de convocatorias desde Supabase (sin fallback local)
+  const [remotePublicAnnouncements, setRemotePublicAnnouncements] = useState<Announcement[]>([]);
+  const [remoteAnnouncementsLoading, setRemoteAnnouncementsLoading] = useState<boolean>(() => remoteModeActive);
+  const [remoteAnnouncementsError, setRemoteAnnouncementsError] = useState<string | null>(null);
+  const [remoteAnnouncementsReloadTick, setRemoteAnnouncementsReloadTick] = useState<number>(0);
+
+  // Fase P1.4B — Estado de cursos inscritos / con solicitud activa del alumno remoto y avisos fuera del modal
+  const [remoteStudentEnrolledIds, setRemoteStudentEnrolledIds] = useState<string[]>([]);
+  const [remoteStudentActiveReqCourseIds, setRemoteStudentActiveReqCourseIds] = useState<string[]>([]);
+  const [remoteRolePreregNotice, setRemoteRolePreregNotice] = useState<string | null>(null);
+  const [remotePreregBanner, setRemotePreregBanner] = useState<{
+    readonly tone: 'success' | 'warning';
+    readonly text: string;
+    readonly showGoToRequests?: boolean;
+  } | null>(null);
 
   // Estados de Modales
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -254,7 +292,10 @@ function AppContent() {
 
   // Función transversal de navegación persistente con guarda centralizada por sesión y rol
   const handleNavigation = (tab: string, sub?: string) => {
-    const curSession = authService.getSession();
+    if (isHydratingAuthRef.current && PRIVATE_TABS.has((tab || '').trim().toLowerCase())) {
+      return;
+    }
+    const curSession = authSessionCoordinator.getSession();
     const access = evaluateRouteAccess(curSession, tab, sub);
 
     let effectiveTab = tab;
@@ -264,7 +305,7 @@ function AppContent() {
       if (access.reason === 'UNAUTHENTICATED') {
         effectiveTab = 'inicio';
         effectiveSub = undefined;
-        openAuthModal(inferAuthPortalContextFromRoute(tab, sub));
+        openAuthModal(resolveModalContextForUnauthenticatedRoute(tab, sub));
       } else {
         effectiveTab = access.redirectTab || 'inicio';
         effectiveSub = access.redirectSubTab;
@@ -274,29 +315,47 @@ function AppContent() {
     }
 
     setActiveTabState(effectiveTab);
-    let nextPortalSubTab = effectiveTab === 'portales' ? portalInitialSubTab : undefined;
-    let nextDocenteSubTab = docenteInitialSubTab;
-    let nextAdminSubTab = adminInitialSubTab;
-    let nextCoordSubTab = coordInitialSubTab;
+    let nextPortalSubTab: string | undefined = effectiveTab === 'portales' ? portalInitialSubTab : undefined;
+    let nextDocenteSubTab: string | undefined = effectiveTab === 'docente' ? docenteInitialSubTab : undefined;
+    let nextAdminSubTab: string | undefined = undefined;
+    let nextCoordSubTab: string | undefined = undefined;
 
     if (effectiveSub) {
       if (!effectiveSub.includes('/')) {
         if (effectiveTab === 'docente') {
           nextDocenteSubTab = effectiveSub;
           setDocenteInitialSubTab(effectiveSub);
+          setPortalInitialSubTab(undefined);
+          setAdminInitialSubTab(undefined);
+          setCoordInitialSubTab(undefined);
         } else {
           nextPortalSubTab = effectiveSub;
           setPortalInitialSubTab(effectiveSub);
+          setDocenteInitialSubTab(undefined);
+          setAdminInitialSubTab(undefined);
+          setCoordInitialSubTab(undefined);
         }
       } else if (effectiveSub.startsWith('docente/')) {
         nextDocenteSubTab = effectiveSub.split('/')[1];
+        nextPortalSubTab = undefined;
         setDocenteInitialSubTab(nextDocenteSubTab);
+        setPortalInitialSubTab(undefined);
+        setAdminInitialSubTab(undefined);
+        setCoordInitialSubTab(undefined);
       } else if (effectiveSub.startsWith('admin/')) {
         nextAdminSubTab = effectiveSub.split('/')[1];
+        nextPortalSubTab = undefined;
         setAdminInitialSubTab(nextAdminSubTab);
+        setPortalInitialSubTab(undefined);
+        setDocenteInitialSubTab(undefined);
+        setCoordInitialSubTab(undefined);
       } else if (effectiveSub.startsWith('coord/')) {
         nextCoordSubTab = effectiveSub.split('/')[1];
+        nextPortalSubTab = undefined;
         setCoordInitialSubTab(nextCoordSubTab);
+        setPortalInitialSubTab(undefined);
+        setDocenteInitialSubTab(undefined);
+        setAdminInitialSubTab(undefined);
       }
     }
     try {
@@ -328,7 +387,7 @@ function AppContent() {
     } else if (role === 'ADMINISTRATIVO') {
       setAdminInitialSubTab(subTab);
       handleNavigation('portales', `admin/${subTab}`);
-    } else if (role === 'COORDINADOR') {
+    } else if (role === 'COORDINADOR' || role === 'ADMIN') {
       setCoordInitialSubTab(subTab);
       handleNavigation('portales', `coord/${subTab}`);
     }
@@ -336,7 +395,7 @@ function AppContent() {
 
   // Cierre de sesión seguro: invalida memoria, storage y bloquea historial (botón Atrás)
   const handleLogout = (reason: 'MANUAL' | 'INACTIVITY' | 'UNAUTHORIZED' = 'MANUAL') => {
-    authService.logout(reason);
+    void authSessionCoordinator.logout(reason);
     setActiveTabState('inicio');
     setPortalInitialSubTab(undefined);
     setDocenteInitialSubTab(undefined);
@@ -353,20 +412,22 @@ function AppContent() {
 
     window.history.replaceState(null, '', window.location.pathname);
     if (reason === 'INACTIVITY') {
-      const timeoutMin = authService.getInactivityConfig().timeoutMinutes;
+      const timeoutMin = authSessionCoordinator.getInactivityConfig().timeoutMinutes;
       setSessionExpiredNotice(`Tu sesión institucional ha finalizado automáticamente tras ${timeoutMin} minutos de inactividad.`);
     }
   };
 
   // Protección de rutas: impide el acceso a portales y paneles privados sin sesión activa
+  // (en SUPABASE_AUTH espera a que finalice la hidratación inicial para evitar borrar la ruta tras F5)
   useEffect(() => {
+    if (isHydratingAuth) return;
     const protectedTabs = ['alumno', 'portales', 'admin', 'docente', 'administrativo', 'coordinador', 'saes'];
     if (protectedTabs.includes(activeTab) && !session.isAuthenticated) {
       setActiveTabState('inicio');
       window.history.replaceState(null, '', window.location.pathname);
-      setIsAuthModalOpen(true);
+      openAuthModal(null);
     }
-  }, [activeTab, session.isAuthenticated]);
+  }, [activeTab, session.isAuthenticated, isHydratingAuth]);
 
   // Temporizador de inactividad institucional (10 minutos) con preaviso visual (2 minutos)
   useEffect(() => {
@@ -376,7 +437,7 @@ function AppContent() {
     }
 
     const onUserInteraction = () => {
-      authService.recordActivity();
+      authSessionCoordinator.recordActivity();
     };
 
     const events = ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
@@ -384,7 +445,7 @@ function AppContent() {
 
     // Verificación regular por segundo del estado de inactividad
     const intervalId = setInterval(() => {
-      const status = authService.getSessionTimeRemaining();
+      const status = authSessionCoordinator.getSessionTimeRemaining();
       if (!status.isAuthenticated) {
         setInactivityModalOpen(false);
         return;
@@ -409,7 +470,71 @@ function AppContent() {
 
   // Subscripciones a servicios y control del botón Atrás/Adelante (popstate)
   useEffect(() => {
-    const unsubAuth = authService.subscribe(setSession);
+    let cancelled = false;
+    const unsubAuth = authSessionCoordinator.subscribe(setSession);
+    if (isSupabaseAuthMode()) {
+      isHydratingAuthRef.current = true;
+      setIsHydratingAuth(true);
+      void authSessionCoordinator
+        .hydrateOnAppMount()
+        .then((hydrated) => {
+          if (cancelled) return;
+          const intent = initialNavIntentRef.current ?? { tab: 'inicio', source: 'default' };
+          const resolved = resolvePostHydrationNavigation(hydrated, intent);
+
+          // Confirmación atómica de sesión, ruta autorizada y fin de hidratación en el mismo lote
+          isHydratingAuthRef.current = false;
+          setSession(hydrated);
+          setActiveTabState(resolved.tab);
+          setPortalInitialSubTab(resolved.subTab);
+          setDocenteInitialSubTab(resolved.docenteSubTab);
+          setAdminInitialSubTab(resolved.adminSubTab);
+          setCoordInitialSubTab(resolved.coordSubTab);
+          setStudentDashboardInitialTab(resolved.studentDashboardTab);
+          setIsHydratingAuth(false);
+
+          window.history.replaceState(null, '', resolved.canonicalHash || window.location.pathname);
+
+          try {
+            if (resolved.shouldClearStoredNav) {
+              localStorage.removeItem(NAV_STORAGE_KEY);
+            } else if (hydrated.isAuthenticated) {
+              localStorage.setItem(
+                NAV_STORAGE_KEY,
+                JSON.stringify({
+                  tab: resolved.tab,
+                  subTab: resolved.subTab,
+                  docenteSubTab: resolved.docenteSubTab,
+                  adminSubTab: resolved.adminSubTab,
+                  coordSubTab: resolved.coordSubTab,
+                  studentDashboardTab: resolved.studentDashboardTab,
+                  updatedAt: Date.now(),
+                })
+              );
+            }
+          } catch {
+            // ignore
+          }
+
+          if (resolved.shouldPromptAuth) {
+            const subForModal = intent.coordSubTab
+              ? `coord/${intent.coordSubTab}`
+              : intent.adminSubTab
+              ? `admin/${intent.adminSubTab}`
+              : intent.docenteSubTab
+              ? `docente/${intent.docenteSubTab}`
+              : intent.subTab;
+            openAuthModal(resolveModalContextForUnauthenticatedRoute(intent.tab, subForModal));
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          isHydratingAuthRef.current = false;
+          setActiveTabState('inicio');
+          setIsHydratingAuth(false);
+          window.history.replaceState(null, '', window.location.pathname);
+        });
+    }
     const unsubCatalogAndDb = enrollmentService.subscribeToPreRegistrationCatalogChanges(() => {
       setActivities(activityService.getAllActivities());
       setTeachers(dbRepository.getTeachers());
@@ -421,7 +546,8 @@ function AppContent() {
     });
 
     const handlePopState = () => {
-      const curSession = authService.getSession();
+      if (isHydratingAuthRef.current) return;
+      const curSession = authSessionCoordinator.getSession();
       const h = window.location.hash.toLowerCase().replace('#', '');
       const parts = h.split('/');
       const main = parts[0] || 'inicio';
@@ -433,7 +559,7 @@ function AppContent() {
           window.history.replaceState(null, '', window.location.pathname);
           setActiveTabState('inicio');
           if (PRIVATE_TABS.has(main)) {
-            setIsAuthModalOpen(true);
+            openAuthModal(resolveModalContextForUnauthenticatedRoute(main, subFull));
           }
           return;
         }
@@ -457,6 +583,7 @@ function AppContent() {
     window.addEventListener('hashchange', handlePopState);
 
     return () => {
+      cancelled = true;
       unsubAuth();
       unsubCatalogAndDb();
       window.removeEventListener('popstate', handlePopState);
@@ -485,7 +612,131 @@ function AppContent() {
     }
   }, [darkMode]);
 
+  // Fase P1.4A: Carga y suscripción reactiva de oferta académica pública desde Supabase
+  useEffect(() => {
+    if (!remoteModeActive) return;
+    let cancelled = false;
+    setRemoteOfferLoading(true);
+    setRemoteOfferError(null);
+
+    void remoteAcademicService
+      .listPublicOffer()
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.ok) {
+          setRemoteOfferError(res.error || 'No fue posible consultar la oferta académica en Supabase.');
+          setRemotePublicActivities([]);
+          setRemoteActiveLanguages([]);
+        } else {
+          setRemotePublicActivities(res.data.courses);
+          setRemoteActiveLanguages(res.data.activeLanguages);
+          setRemoteOfferError(null);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRemoteOfferError(
+          err instanceof Error ? err.message : 'Error al consultar la oferta académica en Supabase.'
+        );
+        setRemotePublicActivities([]);
+        setRemoteActiveLanguages([]);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setRemoteOfferLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [remoteModeActive, remoteOfferReloadTick, session.isAuthenticated]);
+
+  // Fase P1.4A.1: Consulta remota de convocatorias oficiales (diferencia carga, vacío y error sin fallback)
+  useEffect(() => {
+    if (!remoteModeActive) return;
+    let cancelled = false;
+    setRemoteAnnouncementsLoading(true);
+    setRemoteAnnouncementsError(null);
+
+    void remoteAcademicService
+      .listPublicAnnouncements()
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.ok) {
+          setRemoteAnnouncementsError(
+            res.error || 'No fue posible consultar las convocatorias oficiales en Supabase.'
+          );
+          setRemotePublicAnnouncements([]);
+        } else {
+          setRemotePublicAnnouncements(res.data);
+          setRemoteAnnouncementsError(null);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRemoteAnnouncementsError(
+          err instanceof Error ? err.message : 'Error de conexión al consultar las convocatorias oficiales.'
+        );
+        setRemotePublicAnnouncements([]);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setRemoteAnnouncementsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [remoteModeActive, remoteAnnouncementsReloadTick, session.isAuthenticated]);
+
+  useEffect(() => {
+    if (!remoteModeActive) return;
+    const triggerReload = () => setRemoteOfferReloadTick((t) => t + 1);
+    const unsubAcademic = remoteAcademicService.subscribeAcademicChanges(triggerReload);
+    const unsubCatalog = remoteCatalogService.subscribeCatalogChanges(triggerReload);
+    const unsubPrereg = remotePreregistrationService.subscribeChanges(triggerReload);
+    return () => {
+      unsubAcademic();
+      unsubCatalog();
+      unsubPrereg();
+    };
+  }, [remoteModeActive]);
+
+  useEffect(() => {
+    if (
+      !remoteModeActive ||
+      !session.isAuthenticated ||
+      session.authMode !== 'SUPABASE_AUTH' ||
+      session.user?.rol !== 'ALUMNO'
+    ) {
+      setRemoteStudentEnrolledIds([]);
+      setRemoteStudentActiveReqCourseIds([]);
+      return;
+    }
+    let cancelled = false;
+    void remotePreregistrationService.loadStudentPortalData(session).then((res) => {
+      if (cancelled || !res.ok) return;
+      setRemoteStudentEnrolledIds(
+        res.data.enrollments.filter((e) => e.estado !== 'CANCELADO').map((e) => e.actividadId)
+      );
+      setRemoteStudentActiveReqCourseIds(
+        res.data.requests
+          .filter((r) => ['REGISTRADA', 'EN_REVISION', 'REQUIERE_CORRECCION', 'APROBADA'].includes(r.estado))
+          .map((r) => r.cursoId)
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [remoteModeActive, remoteOfferReloadTick, session]);
+
   const refreshData = () => {
+    if (remoteModeActive) {
+      setRemoteOfferReloadTick((t) => t + 1);
+      return;
+    }
     setActivities(activityService.getAllActivities());
     setTeachers(dbRepository.getTeachers());
     setStudents(dbRepository.getStudents());
@@ -494,16 +745,71 @@ function AppContent() {
     setRequests(dbRepository.getRequests());
   };
 
-  // Fuente única de cursos elegibles para nuevos prerregistros (excluye cursos e idiomas inactivos)
+  // Fuente única de cursos elegibles para nuevos prerregistros (solo DEMO_ISOLATED)
   const preRegistrationCourses = useMemo(() => {
+    if (remoteModeActive) return [];
     void activities;
     void catalogVersion;
     return enrollmentService.getAvailablePreRegistrationCourses();
-  }, [activities, catalogVersion]);
+  }, [remoteModeActive, activities, catalogVersion]);
 
-  // Manejo de Pre-registro directo desde catálogo o ficha de curso
+  // Manejo de Pre-registro directo desde catálogo o ficha de curso (INC-P1.4B-004: prevención anticipada)
   const handleStartPreRegister = (course?: CelexCourse) => {
     setSelectedActivity(null);
+    setRemoteRolePreregNotice(null);
+    setRemotePreregBanner(null);
+    if (remoteModeActive) {
+      if (!session.isAuthenticated || !session.user) {
+        openAuthModal('alumno');
+        return;
+      }
+      if (session.user.rol !== 'ALUMNO') {
+        setRemoteRolePreregNotice(
+          `El prerregistro en línea es exclusivo para cuentas con rol ALUMNO. Tu sesión institucional (${session.user.rol}) permanece activa sin cambios.`
+        );
+        return;
+      }
+      if (course) {
+        if (remoteStudentEnrolledIds.includes(course.id)) {
+          setRemotePreregBanner({
+            tone: 'warning',
+            text: `Ya cuentas con una inscripción activa en ${course.nombre} (${course.codigoGrupo || course.subnivel}). Consulta tu expediente en Mis solicitudes.`,
+            showGoToRequests: true,
+          });
+          return;
+        }
+        if (remoteStudentActiveReqCourseIds.includes(course.id)) {
+          setRemotePreregBanner({
+            tone: 'warning',
+            text: `Ya tienes una solicitud activa en trámite para ${course.nombre} (${course.codigoGrupo || course.subnivel}). Consulta su seguimiento en Mis solicitudes.`,
+            showGoToRequests: true,
+          });
+          return;
+        }
+      } else {
+        const activeLangSet = new Set(
+          remoteActiveLanguages.filter((l) => l.activo).map((l) => l.nombre.trim().toLowerCase())
+        );
+        const remainingEligible = remotePublicActivities.filter((c) => {
+          if (!c.activa) return false;
+          if (activeLangSet.size > 0 && !activeLangSet.has(c.idioma.trim().toLowerCase())) return false;
+          if (remoteStudentEnrolledIds.includes(c.id)) return false;
+          if (remoteStudentActiveReqCourseIds.includes(c.id)) return false;
+          return computeAvailableSlotsWithReservations(c) > 0;
+        });
+        if (remotePublicActivities.length > 0 && remainingEligible.length === 0) {
+          setRemotePreregBanner({
+            tone: 'warning',
+            text: 'No hay grupos adicionales disponibles para nueva solicitud: los grupos abiertos ya tienen una solicitud activa o inscripción en tu cuenta.',
+            showGoToRequests: true,
+          });
+          return;
+        }
+      }
+      setPreRegisterCourse(course ?? null);
+      setIsPreRegisterModalOpen(true);
+      return;
+    }
     if (course) {
       const check = enrollmentService.validateCourseIdOpenForPreRegistration(course.id);
       setPreRegisterCourse(check.allowed ? check.course ?? course : course);
@@ -521,6 +827,21 @@ function AppContent() {
     if (session.user.rol === 'ALUMNO') {
       setPortalInitialSubTab('perfil');
       handleNavigation('portales', 'perfil');
+      return;
+    }
+    if (session.user.rol === 'DOCENTE') {
+      setDocenteInitialSubTab('perfil');
+      handleNavigation('portales', 'docente/perfil');
+      return;
+    }
+    if (session.user.rol === 'ADMINISTRATIVO') {
+      setAdminInitialSubTab('perfil');
+      handleNavigation('portales', 'admin/perfil');
+      return;
+    }
+    if (session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN') {
+      setCoordInitialSubTab('perfil');
+      handleNavigation('portales', 'coord/perfil');
       return;
     }
     const dest = getDefaultPortalDestinationForRole(session.user.rol);
@@ -571,7 +892,9 @@ function AppContent() {
           </div>
           <button
             onClick={() => {
-              authService.clearExpiredNotice();
+              if (isDemoIsolatedMode()) {
+                authService.clearExpiredNotice();
+              }
               setSessionExpiredNotice(null);
             }}
             style={{
@@ -585,6 +908,87 @@ function AppContent() {
               lineHeight: 1
             }}
             title="Cerrar aviso"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Aviso externo de éxito con folio o prevención anticipada de duplicados (INC-P1.4B-001 / INC-P1.4B-004) */}
+      {remotePreregBanner && (
+        <div
+          role="status"
+          data-testid={remotePreregBanner.tone === 'success' ? 'remote-prereg-global-success' : 'remote-prereg-global-warning'}
+          style={{
+            backgroundColor:
+              remotePreregBanner.tone === 'success' ? 'var(--color-success-bg)' : 'var(--color-warning-bg)',
+            borderBottom: `1px solid ${
+              remotePreregBanner.tone === 'success' ? 'var(--color-success)' : 'var(--color-warning)'
+            }`,
+            color: 'var(--text-main)',
+            padding: '0.7rem 1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            fontSize: '0.86rem',
+            fontWeight: 600,
+            zIndex: 50,
+          }}
+        >
+          <span>{remotePreregBanner.text}</span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+            {remotePreregBanner.showGoToRequests && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setRemotePreregBanner(null);
+                  setPortalInitialSubTab('solicitudes');
+                  handleNavigation('portales', 'solicitudes');
+                }}
+              >
+                Ir a Mis solicitudes
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setRemotePreregBanner(null)}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontWeight: 700 }}
+              aria-label="Cerrar notificación de prerregistro"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Aviso no destructivo cuando otro rol institucional intenta abrir el prerregistro de alumnos */}
+      {remoteRolePreregNotice && (
+        <div
+          role="status"
+          data-testid="remote-role-prereg-notice"
+          style={{
+            backgroundColor: 'var(--color-warning-bg)',
+            borderBottom: '1px solid var(--color-warning)',
+            color: 'var(--text-main)',
+            padding: '0.65rem 1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            zIndex: 50,
+          }}
+        >
+          <span>{remoteRolePreregNotice}</span>
+          <button
+            type="button"
+            onClick={() => setRemoteRolePreregNotice(null)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontWeight: 700 }}
+            aria-label="Cerrar aviso de prerregistro"
           >
             ✕
           </button>
@@ -613,7 +1017,7 @@ function AppContent() {
           zIndex: 40,
           textAlign: 'center'
         }}
-        title="Consultar convocatorias oficiales y fechas del semestre 2026-2"
+        title="Consultar convocatorias oficiales y fechas del periodo escolar"
       >
         <span>Consulta las convocatorias y fechas del periodo escolar vigente</span>
         <span style={{ fontSize: '0.8rem', opacity: 0.85 }}>↓</span>
@@ -621,12 +1025,65 @@ function AppContent() {
 
       {/* Contenido Principal según la pestaña activa */}
       <main style={{ flexGrow: 1 }}>
+        {isHydratingAuth && PRIVATE_TABS.has(initialNavIntent.tab) ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="auth-hydration-guard"
+            style={{
+              minHeight: '55vh',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '2.5rem 1rem',
+            }}
+          >
+            <div
+              style={{
+                maxWidth: '460px',
+                width: '100%',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                borderRadius: '10px',
+                padding: '1.75rem',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--header-sub-guinda)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                SISAE · CELEX UPIICSA
+              </div>
+              <h2 style={{ margin: '0.45rem 0 0.5rem', fontSize: '1.1rem', color: 'var(--header-title-color)' }}>
+                Verificando sesión institucional…
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                Validando identidad y rol autorizado mediante Supabase Auth antes de restaurar tu portal.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
+        {isSupabaseAuthMode() && session.isAuthenticated && session.user && activeTab !== 'inicio' && (
+          <div
+            role="status"
+            style={{
+              backgroundColor: 'var(--bg-alt)',
+              borderBottom: '1px solid var(--border-color)',
+              padding: '0.6rem 1rem',
+              fontSize: '0.82rem',
+              color: 'var(--text-secondary)',
+              textAlign: 'center',
+            }}
+          >
+            Sesión remota autenticada mediante <strong>Supabase Auth</strong> (rol verificado:{' '}
+            <strong>{session.user.rol}</strong>). Los módulos operativos sin persistencia remota aún se muestran como pendientes de integración; no se simulan operaciones académicas locales en este modo.
+          </div>
+        )}
         {activeTab === 'inicio' && (
           <HomePage
             session={session}
-            activities={activities}
-            announcements={announcements}
-            totalRequests={requests.length}
+            activities={remoteModeActive ? remotePublicActivities : activities}
+            announcements={remoteModeActive ? remotePublicAnnouncements : announcements}
+            totalRequests={remoteModeActive ? 0 : requests.length}
             onViewActivityDetails={(act) => setSelectedActivity(act)}
             onEnrollDirectly={(act) => handleStartPreRegister(act)}
             onOpenPreRegister={() => handleStartPreRegister()}
@@ -640,13 +1097,36 @@ function AppContent() {
             onOpenAuth={(portalContext) => openAuthModal(portalContext ?? null)}
             onOpenCalendar={() => setIsCalendarModalOpen(true)}
             onOpenManual={() => setIsManualModalOpen(true)}
-            enrolledActivityIds={myEnrolledIds}
+            enrolledActivityIds={remoteModeActive ? remoteStudentEnrolledIds : myEnrolledIds}
+            activeRequestActivityIds={remoteModeActive ? remoteStudentActiveReqCourseIds : []}
+            onGoToRequests={
+              remoteModeActive
+                ? () => {
+                    setPortalInitialSubTab('solicitudes');
+                    handleNavigation('portales', 'solicitudes');
+                  }
+                : undefined
+            }
+            remoteActiveLanguages={remoteModeActive ? remoteActiveLanguages : undefined}
+            isRemoteMode={remoteModeActive}
+            remoteOfferLoading={remoteModeActive ? remoteOfferLoading : false}
+            remoteOfferError={remoteModeActive ? remoteOfferError : null}
+            onRetryRemoteOffer={remoteModeActive ? () => setRemoteOfferReloadTick((t) => t + 1) : undefined}
+            announcementsLoading={remoteModeActive ? remoteAnnouncementsLoading : false}
+            announcementsError={remoteModeActive ? remoteAnnouncementsError : null}
+            onRetryAnnouncements={remoteModeActive ? () => setRemoteAnnouncementsReloadTick((t) => t + 1) : undefined}
           />
         )}
 
         {activeTab === 'convocatorias' && (
           <div style={{ padding: '2rem 0' }}>
-            <AnnouncementsSection announcements={announcements} />
+            <AnnouncementsSection
+              announcements={remoteModeActive ? remotePublicAnnouncements : announcements}
+              loading={remoteModeActive ? remoteAnnouncementsLoading : false}
+              error={remoteModeActive ? remoteAnnouncementsError : null}
+              onRetry={remoteModeActive ? () => setRemoteAnnouncementsReloadTick((t) => t + 1) : undefined}
+              isRemoteMode={remoteModeActive}
+            />
           </div>
         )}
 
@@ -656,12 +1136,17 @@ function AppContent() {
               <div style={{ marginBottom: '2rem' }}>
                 <h1 style={{ fontSize: '2rem', fontWeight: 800 }}>Horario Oficial de Lenguas Extranjeras (CELEX)</h1>
                 <p style={{ color: 'var(--text-secondary)' }}>
-                  Consulta los salones en el Edificio CELEX, laboratorios de cómputo y horarios para el semestre 2026-2 en la UPIICSA.
+                  Consulta los salones en el Edificio CELEX, laboratorios de cómputo y horarios oficiales publicados en la UPIICSA.
                 </p>
               </div>
               <WeeklyScheduleView
-                activities={activities}
+                activities={remoteModeActive ? remotePublicActivities : activities}
                 onSelectActivity={(act) => setSelectedActivity(act)}
+                remoteActiveLanguages={remoteModeActive ? remoteActiveLanguages : undefined}
+                isRemoteMode={remoteModeActive}
+                remoteLoading={remoteModeActive ? remoteOfferLoading : false}
+                remoteError={remoteModeActive ? remoteOfferError : null}
+                onRetryRemote={remoteModeActive ? () => setRemoteOfferReloadTick((t) => t + 1) : undefined}
               />
             </div>
           </div>
@@ -701,11 +1186,13 @@ function AppContent() {
           <CalendarPage
             onBack={() => handleNavigation('inicio')}
             onOpenPreRegister={() => handleStartPreRegister()}
+            isRemoteMode={remoteModeActive}
           />
         )}
 
         {activeTab === 'admin' && session.isAuthenticated && (session.user?.rol === 'ADMINISTRATIVO' || session.user?.rol === 'ADMIN') && (
           <AdminDashboard
+            session={session}
             activities={activities}
             teachers={teachers}
             students={students}
@@ -737,6 +1224,8 @@ function AppContent() {
             onSubTabChange={handleSubTabChange}
           />
         )}
+          </>
+        )}
       </main>
 
       {/* Pie de Página Institucional */}
@@ -752,7 +1241,7 @@ function AppContent() {
         isOpen={inactivityModalOpen}
         remainingSeconds={inactivityRemainingSeconds}
         onExtend={() => {
-          authService.extendSession();
+          authSessionCoordinator.extendSession();
           setInactivityModalOpen(false);
         }}
         onLogout={() => handleLogout('MANUAL')}
@@ -785,7 +1274,7 @@ function AppContent() {
           setAuthModalContext(null);
         }}
         onSuccess={() => {
-          const sess = authService.getSession();
+          const sess = authSessionCoordinator.getSession();
           if (sess.isAuthenticated && sess.user?.rol) {
             const dest = getDefaultPortalDestinationForRole(sess.user.rol);
             handleNavigation(dest.tab, dest.subTab);
@@ -793,35 +1282,83 @@ function AppContent() {
         }}
       />
 
-      {/* MODAL DE PRE-REGISTRO EN LÍNEA (4 PASOS CON VALIDACIÓN BANCARIA) */}
-      <PreRegistrationModal
-        isOpen={isPreRegisterModalOpen}
-        onClose={() => {
-          setIsPreRegisterModalOpen(false);
-          setPreRegisterCourse(null);
-        }}
-        preSelectedCourse={preRegisterCourse}
-        courses={preRegistrationCourses}
-        session={session}
-        onSuccess={() => {
-          refreshData();
-          if (session.isAuthenticated) {
+      {/* MODAL DE PRE-REGISTRO EN LÍNEA (DEMO_ISOLATED vs SUPABASE_AUTH P1.4B) */}
+      {remoteModeActive ? (
+        <RemotePreRegistrationModal
+          isOpen={isPreRegisterModalOpen}
+          onClose={() => {
+            setIsPreRegisterModalOpen(false);
+            setPreRegisterCourse(null);
+          }}
+          session={session}
+          courses={remotePublicActivities}
+          activeLanguages={remoteActiveLanguages}
+          preSelectedCourse={preRegisterCourse}
+          enrolledCourseIds={remoteStudentEnrolledIds}
+          activeRequestCourseIds={remoteStudentActiveReqCourseIds}
+          onSuccess={(result) => {
+            setRemotePreregBanner({
+              tone: 'success',
+              text: `Prerregistro registrado correctamente con folio ${result.folio} (${result.cursoNombre}). Estado inicial: En revisión.`,
+              showGoToRequests: true,
+            });
+            refreshData();
+          }}
+          onGoToRequests={() => {
+            setPortalInitialSubTab('solicitudes');
             handleNavigation('portales', 'solicitudes');
-          }
-        }}
-      />
+          }}
+        />
+      ) : (
+        <PreRegistrationModal
+          isOpen={isPreRegisterModalOpen}
+          onClose={() => {
+            setIsPreRegisterModalOpen(false);
+            setPreRegisterCourse(null);
+          }}
+          preSelectedCourse={preRegisterCourse}
+          courses={preRegistrationCourses}
+          session={session}
+          onSuccess={() => {
+            refreshData();
+            if (session.isAuthenticated) {
+              handleNavigation('portales', 'solicitudes');
+            }
+          }}
+        />
+      )}
 
       {/* MODAL DE DETALLES DEL CURSO DE IDIOMA */}
       <ActivityDetailModal
         activity={selectedActivity}
         session={session}
-        isEnrolled={selectedActivity ? myEnrolledIds.includes(selectedActivity.id) : false}
+        isEnrolled={
+          selectedActivity
+            ? (remoteModeActive ? remoteStudentEnrolledIds : myEnrolledIds).includes(selectedActivity.id)
+            : false
+        }
+        hasActiveRequest={
+          selectedActivity && remoteModeActive
+            ? remoteStudentActiveReqCourseIds.includes(selectedActivity.id)
+            : false
+        }
+        onViewActiveRequest={
+          remoteModeActive
+            ? () => {
+                setSelectedActivity(null);
+                setPortalInitialSubTab('solicitudes');
+                handleNavigation('portales', 'solicitudes');
+              }
+            : undefined
+        }
         onClose={() => setSelectedActivity(null)}
         onStartPreRegister={(course) => handleStartPreRegister(course)}
         onOpenAuth={() => {
           setSelectedActivity(null);
           openAuthModal('alumno');
         }}
+        languagesCatalog={remoteModeActive ? remoteActiveLanguages : undefined}
+        isRemoteMode={remoteModeActive}
       />
 
       {/* MODAL DE FICHA OFICIAL CON CÓDIGO QR */}

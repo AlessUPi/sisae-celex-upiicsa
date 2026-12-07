@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, ShieldAlert, LogOut, CheckCircle2 } from 'lucide-react';
 import { authService } from '../../layer2_business/authService';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
@@ -17,6 +18,8 @@ export const SessionInactivityModal: React.FC<SessionInactivityModalProps> = ({
   onExtend,
   onLogout
 }) => {
+  useBodyScrollLock(isOpen);
+
   if (!isOpen) return null;
 
   const minutes = Math.floor(remainingSeconds / 60);
@@ -25,42 +28,36 @@ export const SessionInactivityModal: React.FC<SessionInactivityModalProps> = ({
   const configuredTimeoutMinutes = authService.getInactivityConfig().timeoutMinutes;
 
   return (
-    <div 
-      className="modal-overlay" 
+    <div
+      className="modal-overlay modal-overlay-locked"
       style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.65)',
-        backdropFilter: 'blur(4px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        padding: '1rem'
+        zIndex: 9999
       }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="inactivity-modal-title"
     >
-      <div 
+      <div
+        className="modal-content responsive-modal-dialog"
         style={{
-          backgroundColor: 'var(--bg-card)',
-          borderRadius: '12px',
-          width: '100%',
           maxWidth: '480px',
+          borderRadius: '12px',
           boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 10px 10px -5px rgba(0, 0, 0, 0.3)',
-          border: '1px solid var(--border-color)',
-          overflow: 'hidden',
           animation: 'modalSlideIn 0.2s ease-out'
         }}
       >
         {/* Encabezado Institucional Guinda con Escudos Oficiales */}
-        <div style={{
-          backgroundColor: 'var(--ipn-guinda)',
-          padding: '1.25rem 1.5rem',
-          color: '#ffffff',
-          position: 'relative'
-        }}>
+        <div
+          className="modal-header auth-modal-header"
+          style={{
+            backgroundColor: 'var(--ipn-guinda)',
+            padding: '1.15rem 1.35rem',
+            color: '#ffffff',
+            position: 'relative',
+            display: 'block',
+            borderBottom: '1px solid var(--ipn-guinda-dark)'
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
             <div style={{
               display: 'flex',
@@ -110,7 +107,7 @@ export const SessionInactivityModal: React.FC<SessionInactivityModalProps> = ({
         </div>
 
         {/* Cuerpo del Modal */}
-        <div style={{ padding: '1.5rem' }}>
+        <div className="modal-body" style={{ padding: '1.5rem' }}>
           <p style={{ 
             fontSize: '0.92rem', 
             color: 'var(--text-main)', 

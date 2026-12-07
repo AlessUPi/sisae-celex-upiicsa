@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   LogIn,
@@ -11,17 +11,28 @@ import {
   ClipboardList,
   ChevronRight
 } from 'lucide-react';
-import { authService } from '../../layer2_business/authService';
+import { authSessionCoordinator } from '../../layer2_business/auth/authSessionCoordinator';
+import { isSupabaseAuthMode } from '../../layer2_business/authModeConfig';
 import {
   careerCatalogService,
   EXTERNAL_ASPIRANT_CAREER_LABEL,
 } from '../../layer2_business/careerCatalogService';
+import { remoteCatalogService } from '../../layer2_business/remoteCatalogService';
+import {
+  getAvailableSemestersForCareer,
+  GRADUATE_SEMESTER_OPTION_VALUE,
+  SCHOOL_TURNOS_IPN,
+  TURNO_NO_APLICA,
+  validateStudentAcademicRegistration,
+  type StudentSemesterSelectionValue,
+} from '../../layer2_business/studentAcademicProfileRules';
 import {
   AUTH_PORTAL_CONTEXTS,
   getAuthPortalConfig,
   type AuthPortalContext
 } from '../../layer2_business/portalAuthContext';
-import type { CareerUPIICSA, TurnoType, TipoAspirante } from '../../types';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import type { AcademicCareer, CareerUPIICSA, TurnoType, TipoAspirante } from '../../types';
 import logoIpn from '../../assets/logo_ipn.png';
 import logoUpiicsa from '../../assets/logo_upiicsa.jpg';
 
@@ -48,6 +59,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [selectedPortal, setSelectedPortal] = useState<AuthPortalContext | null>(initialPortalContext);
   const [tab, setTab] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [awaitingEmailConfirmation, setAwaitingEmailConfirmation] = useState(false);
+  const modalBodyRef = useRef<HTMLDivElement | null>(null);
+  const isRemoteAuth = isSupabaseAuthMode();
+
+  useBodyScrollLock(isOpen);
 
   // Form State Login
   const [loginId, setLoginId] = useState('');
@@ -55,16 +73,53 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showRecoveryNotice, setShowRecoveryNotice] = useState(false);
 
   const [careerCatalogVersion, setCareerCatalogVersion] = useState(0);
-  const activeInternalCareers = React.useMemo(() => {
+  const [remoteActiveCareers, setRemoteActiveCareers] = useState<AcademicCareer[]>([]);
+  const [remoteCareersLoading, setRemoteCareersLoading] = useState(false);
+  const [remoteCareersError, setRemoteCareersError] = useState<string | null>(null);
+
+  const loadRemoteActiveCareers = React.useCallback(async () => {
+    if (!isRemoteAuth) return;
+    setRemoteCareersLoading(true);
+    setRemoteCareersError(null);
+    const res = await remoteCatalogService.listPublicActiveCareers();
+    if (!res.ok) {
+      setRemoteActiveCareers([]);
+      setRemoteCareersError(res.error);
+      setRemoteCareersLoading(false);
+      return;
+    }
+    setRemoteActiveCareers(res.data);
+    setRemoteCareersLoading(false);
+  }, [isRemoteAuth]);
+
+  const activeInternalCareerObjects = React.useMemo(() => {
+    if (isRemoteAuth) {
+      return remoteActiveCareers;
+    }
     void careerCatalogVersion;
-    return careerCatalogService.getActiveInternalCareers().map((c) => c.nombre);
-  }, [careerCatalogVersion]);
+    return careerCatalogService.getActiveInternalCareers();
+  }, [isRemoteAuth, remoteActiveCareers, careerCatalogVersion]);
+  const activeInternalCareers = React.useMemo(
+    () => activeInternalCareerObjects.map((c) => c.nombre),
+    [activeInternalCareerObjects]
+  );
 
   useEffect(() => {
+    if (isRemoteAuth) {
+      return remoteCatalogService.subscribeCatalogChanges(() => {
+        void loadRemoteActiveCareers();
+      });
+    }
     return careerCatalogService.subscribe(() => {
       setCareerCatalogVersion((v) => v + 1);
     });
-  }, []);
+  }, [isRemoteAuth, loadRemoteActiveCareers]);
+
+  useEffect(() => {
+    if (isOpen && isRemoteAuth) {
+      void loadRemoteActiveCareers();
+    }
+  }, [isOpen, isRemoteAuth, loadRemoteActiveCareers]);
 
   // Form State Register (exclusivo del contexto alumno)
   const [regTipo, setRegTipo] = useState<TipoAspirante>('INTERNO_IPN');
@@ -73,20 +128,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regNombre, setRegNombre] = useState('');
   const [regCorreo, setRegCorreo] = useState('');
   const [regTelefono, setRegTelefono] = useState('');
-  const [regCarrera, setRegCarrera] = useState<CareerUPIICSA>(
-    () => careerCatalogService.getActiveInternalCareers()[0]?.nombre || 'Licenciatura en Ciencias de la Informática'
+  const [regCarrera, setRegCarrera] = useState<CareerUPIICSA>(() =>
+    isRemoteAuth
+      ? ''
+      : careerCatalogService.getActiveInternalCareers()[0]?.nombre || 'Licenciatura en Ciencias de la Informática'
   );
 
   // Asegurar que la carrera seleccionada en Alumno IPN pertenezca siempre a las carreras activas
   useEffect(() => {
-    if (regTipo === 'INTERNO_IPN' && activeInternalCareers.length > 0 && !activeInternalCareers.includes(regCarrera)) {
+    if (regTipo !== 'INTERNO_IPN') return;
+    if (activeInternalCareers.length > 0 && !activeInternalCareers.includes(regCarrera)) {
       setRegCarrera(activeInternalCareers[0]);
+    } else if (isRemoteAuth && activeInternalCareers.length === 0 && regCarrera !== '') {
+      setRegCarrera('');
     }
-  }, [regTipo, activeInternalCareers, regCarrera]);
-  const [regSemestre] = useState(1);
-  const [regTurno] = useState<TurnoType>('Matutino');
+  }, [regTipo, activeInternalCareers, regCarrera, isRemoteAuth]);
+  const selectedCareerObj = React.useMemo(
+    () => activeInternalCareerObjects.find((c) => c.nombre === regCarrera) ?? null,
+    [activeInternalCareerObjects, regCarrera]
+  );
+  const availableSemesters = React.useMemo(
+    () => getAvailableSemestersForCareer(selectedCareerObj),
+    [selectedCareerObj]
+  );
+  // Sin valores preseleccionados silenciosos (INC-P1.3B-005)
+  const [regSemestreOption, setRegSemestreOption] = useState<StudentSemesterSelectionValue>('');
+  const [regTurno, setRegTurno] = useState<TurnoType | ''>('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
+
+  // Si cambia la carrera y el semestre elegido excede el rango disponible, limpiar selección
+  useEffect(() => {
+    if (
+      regSemestreOption !== '' &&
+      regSemestreOption !== GRADUATE_SEMESTER_OPTION_VALUE
+    ) {
+      const parsed = Number.parseInt(regSemestreOption, 10);
+      if (!availableSemesters.includes(parsed)) {
+        setRegSemestreOption('');
+      }
+    }
+  }, [availableSemesters, regSemestreOption]);
 
   // Sincronizar contexto de portal cada vez que se abre o cambia la entrada
   useEffect(() => {
@@ -94,12 +176,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setSelectedPortal(initialPortalContext ?? null);
       setTab('LOGIN');
       setErrorMessage(null);
+      setInfoMessage(null);
+      setIsSubmitting(false);
+      setAwaitingEmailConfirmation(false);
       setShowRecoveryNotice(false);
       setLoginPassword('');
       setRegPassword('');
       setRegConfirmPassword('');
+      setRegSemestreOption('');
+      setRegTurno('');
     }
   }, [isOpen, initialPortalContext]);
+
+  // Restablecer desplazamiento interno al cambiar de portal o pestaña
+  useEffect(() => {
+    if (isOpen && modalBodyRef.current) {
+      modalBodyRef.current.scrollTop = 0;
+    }
+  }, [isOpen, selectedPortal, tab]);
+
+  // Permitir cierre accesible con tecla Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLoginPassword('');
+        setRegPassword('');
+        setRegConfirmPassword('');
+        setErrorMessage(null);
+        setShowRecoveryNotice(false);
+        setTab('LOGIN');
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -116,6 +228,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleSafeClose = () => {
     clearPasswords();
     setErrorMessage(null);
+    setInfoMessage(null);
+    setIsSubmitting(false);
+    setAwaitingEmailConfirmation(false);
     setShowRecoveryNotice(false);
     setTab('LOGIN');
     onClose();
@@ -125,6 +240,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     clearPasswords();
     setLoginId('');
     setErrorMessage(null);
+    setInfoMessage(null);
+    setAwaitingEmailConfirmation(false);
     setShowRecoveryNotice(false);
     setTab('LOGIN');
     setSelectedPortal(portal);
@@ -133,14 +250,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleReturnToSelector = () => {
     clearPasswords();
     setErrorMessage(null);
+    setInfoMessage(null);
+    setAwaitingEmailConfirmation(false);
     setShowRecoveryNotice(false);
     setTab('LOGIN');
     setSelectedPortal(null);
   };
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage(null);
+    setInfoMessage(null);
     setShowRecoveryNotice(false);
 
     if (!selectedPortal) {
@@ -153,26 +274,98 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    const result = authService.login(loginId, loginPassword, {
-      portalContext: selectedPortal
-    });
-    if (result.success) {
-      clearPasswords();
-      setLoginId('');
-      onSuccess();
-      onClose();
-    } else {
-      setLoginPassword('');
-      setErrorMessage(result.message);
+    setIsSubmitting(true);
+    try {
+      const result = await authSessionCoordinator.login(loginId, loginPassword, {
+        portalContext: selectedPortal
+      });
+      if (result.success) {
+        clearPasswords();
+        setLoginId('');
+        onSuccess();
+        onClose();
+      } else {
+        setLoginPassword('');
+        setErrorMessage(result.message);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const buildRegisterPayload = () => {
+    if (regTipo === 'EXTERNO') {
+      return {
+        tipoAspirante: regTipo,
+        boleta: '',
+        rfc: regRfc.trim().toUpperCase(),
+        nombreCompleto: regNombre,
+        correo: regCorreo,
+        telefono: regTelefono,
+        carrera: EXTERNAL_ASPIRANT_CAREER_LABEL as CareerUPIICSA,
+        semestre: null,
+        turno: TURNO_NO_APLICA,
+        esEgresado: false,
+        password: regPassword,
+        confirmPassword: regConfirmPassword,
+      };
+    }
+
+    const isGraduate = regSemestreOption === GRADUATE_SEMESTER_OPTION_VALUE;
+    const parsedSemester =
+      !isGraduate && regSemestreOption !== '' ? Number.parseInt(regSemestreOption, 10) : null;
+
+    return {
+      tipoAspirante: regTipo,
+      boleta: regBoleta,
+      rfc: regRfc.trim().toUpperCase(),
+      nombreCompleto: regNombre,
+      correo: regCorreo,
+      telefono: regTelefono,
+      carrera: regCarrera,
+      semestre: isGraduate ? null : Number.isInteger(parsedSemester) ? parsedSemester : null,
+      turno: isGraduate ? TURNO_NO_APLICA : regTurno,
+      esEgresado: isGraduate,
+      password: regPassword,
+      confirmPassword: regConfirmPassword,
+    };
+  };
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage(null);
+    setInfoMessage(null);
 
     if (!canShowPublicRegister) {
       setErrorMessage('El registro público está disponible únicamente desde el Portal del alumno.');
+      return;
+    }
+
+    if (regTipo === 'INTERNO_IPN' && isRemoteAuth) {
+      if (remoteCareersLoading) {
+        setErrorMessage('Espera a que finalice la carga del catálogo de carreras activas desde Supabase.');
+        return;
+      }
+      if (remoteCareersError || activeInternalCareers.length === 0 || !activeInternalCareers.includes(regCarrera)) {
+        setErrorMessage(
+          remoteCareersError ||
+            'No hay carreras activas disponibles en Supabase para completar el registro de Alumno IPN.'
+        );
+        return;
+      }
+    }
+
+    const payload = buildRegisterPayload();
+    const academicCheck = validateStudentAcademicRegistration({
+      tipoAspirante: payload.tipoAspirante,
+      semestre: payload.semestre,
+      esEgresado: payload.esEgresado,
+      turno: payload.turno,
+      maxSemesters: availableSemesters[availableSemesters.length - 1],
+    });
+    if (!academicCheck.ok) {
+      setErrorMessage(academicCheck.error);
       return;
     }
 
@@ -181,39 +374,69 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    const result = authService.registerStudent({
-      tipoAspirante: regTipo,
-      boleta: regBoleta,
-      rfc: regRfc.trim().toUpperCase(),
-      nombreCompleto: regNombre,
-      correo: regCorreo,
-      telefono: regTelefono,
-      carrera: regCarrera,
-      semestre: regSemestre,
-      turno: regTurno,
-      password: regPassword,
-      confirmPassword: regConfirmPassword
-    });
+    setIsSubmitting(true);
+    try {
+      const result = await authSessionCoordinator.registerStudent(payload);
 
-    if (result.success) {
-      clearPasswords();
-      onSuccess();
-      onClose();
-    } else {
-      setErrorMessage(result.message);
+      if (result.success) {
+        clearPasswords();
+        setAwaitingEmailConfirmation(false);
+        onSuccess();
+        onClose();
+      } else if (result.pendingEmailVerification) {
+        setAwaitingEmailConfirmation(true);
+        setInfoMessage(result.message);
+      } else {
+        setErrorMessage(result.message);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCompleteConfirmedStudentProfile = async () => {
+    if (isSubmitting) return;
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setIsSubmitting(true);
+    try {
+      const result = await authSessionCoordinator.completeStudentRegistrationAfterEmailConfirm(
+        buildRegisterPayload()
+      );
+      if (result.success) {
+        clearPasswords();
+        setAwaitingEmailConfirmation(false);
+        onSuccess();
+        onClose();
+      } else if (result.pendingEmailVerification) {
+        setInfoMessage(result.message);
+      } else {
+        setErrorMessage(result.message);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="modal-overlay" onClick={handleSafeClose}>
+    <div
+      className="modal-overlay modal-overlay-locked"
+      data-testid="auth-modal-overlay"
+      onClick={handleSafeClose}
+    >
       <div
-        className="modal-content"
+        className="modal-content responsive-modal-dialog auth-modal-dialog"
+        data-testid="auth-modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
         style={{ maxWidth: selectedPortal ? '540px' : '620px' }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Encabezado contextual con Logos Institucionales */}
+        {/* Encabezado contextual con Logos Institucionales (siempre visible y accesible) */}
         <div
           className="modal-header auth-modal-header"
+          data-testid="auth-modal-header"
           style={{
             backgroundColor: 'var(--ipn-guinda)',
             color: '#ffffff',
@@ -226,20 +449,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                backgroundColor: '#ffffff',
-                padding: '3px 6px',
-                borderRadius: '6px',
-                flexShrink: 0
-              }}
-            >
-              <img src={logoIpn} alt="IPN" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
+            <div className="auth-modal-logos">
+              <img src={logoIpn} alt="IPN" />
               <div style={{ width: '1px', height: '16px', backgroundColor: '#e2e8f0' }} />
-              <img src={logoUpiicsa} alt="UPIICSA" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
+              <img src={logoUpiicsa} alt="UPIICSA" />
             </div>
             <div style={{ minWidth: 0 }}>
               <span
@@ -255,13 +468,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 SISAE · MÓDULO CELEX
               </span>
               <h3
+                id="auth-modal-title"
                 className="auth-modal-title"
                 style={{
-                  fontSize: 'clamp(1.05rem, 2.5vw, 1.25rem)',
+                  fontSize: 'clamp(1rem, 2.5vw, 1.25rem)',
                   fontWeight: 800,
                   marginTop: '2px',
                   lineHeight: 1.2,
-                  color: '#FFFFFF'
+                  color: '#FFFFFF',
+                  overflowWrap: 'anywhere'
                 }}
               >
                 {portalConfig ? portalConfig.title : 'Seleccionar portal de acceso'}
@@ -277,11 +492,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             onClick={handleSafeClose}
             className="btn btn-secondary btn-sm"
+            data-testid="auth-modal-close"
             aria-label="Cerrar modal de autenticación"
             style={{
               borderRadius: '50%',
               width: '40px',
               height: '40px',
+              minWidth: '40px',
+              minHeight: '40px',
               color: '#ffffff',
               backgroundColor: 'rgba(255,255,255,0.2)',
               border: 'none',
@@ -297,14 +515,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Pestañas: ÚNICAMENTE visibles en el contexto del Portal del alumno */}
         {portalConfig && canShowPublicRegister && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              borderBottom: '1px solid var(--border-color)',
-              backgroundColor: 'var(--bg-alt)'
-            }}
-          >
+          <div className="auth-modal-tabs">
             <button
               type="button"
               onClick={() => {
@@ -312,7 +523,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setErrorMessage(null);
               }}
               style={{
-                padding: '0.85rem',
+                padding: '0.85rem 0.6rem',
                 fontWeight: 700,
                 fontSize: '0.9rem',
                 border: 'none',
@@ -337,7 +548,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setErrorMessage(null);
               }}
               style={{
-                padding: '0.85rem',
+                padding: '0.85rem 0.6rem',
                 fontWeight: 700,
                 fontSize: '0.9rem',
                 border: 'none',
@@ -357,29 +568,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
-        {/* Mensaje de Error */}
-        {errorMessage && (
-          <div
-            role="alert"
-            style={{
-              margin: '1rem 1.5rem 0',
-              padding: '0.75rem 1rem',
-              backgroundColor: 'var(--color-danger-bg)',
-              border: '1px solid var(--color-danger)',
-              borderRadius: 'var(--radius-md)',
-              color: 'var(--color-danger)',
-              fontSize: '0.875rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            <AlertCircle size={18} style={{ flexShrink: 0 }} />
-            <span>{errorMessage}</span>
-          </div>
-        )}
+        <div ref={modalBodyRef} className="modal-body" data-testid="auth-modal-body" style={{ padding: '1.5rem' }}>
+          {/* Mensaje de Error dentro del área desplazable para no comprimir el viewport móvil */}
+          {errorMessage && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: '1rem',
+                padding: '0.75rem 1rem',
+                backgroundColor: 'var(--color-danger-bg)',
+                border: '1px solid var(--color-danger)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--color-danger)',
+                fontSize: '0.875rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}
+            >
+              <AlertCircle size={18} style={{ flexShrink: 0 }} />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
-        <div className="modal-body" style={{ padding: '1.5rem' }}>
           {/* PASO 0: SELECTOR DE LOS 4 PORTALES (Botón general Iniciar sesión) */}
           {!portalConfig && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -387,13 +598,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 Selecciona el portal correspondiente a tu perfil institucional para continuar con el inicio de sesión.
               </p>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                  gap: '0.85rem'
-                }}
-              >
+              <div className="auth-portal-grid" data-testid="auth-portal-grid">
                 {AUTH_PORTAL_CONTEXTS.map((portalId) => {
                   const cfg = getAuthPortalConfig(portalId);
                   const Icon = PORTAL_ICONS[portalId];
@@ -401,20 +606,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <button
                       key={portalId}
                       type="button"
+                      className="auth-portal-card"
+                      data-testid={`auth-portal-option-${portalId}`}
                       onClick={() => handleSelectPortal(portalId)}
-                      style={{
-                        textAlign: 'left',
-                        padding: '1rem',
-                        borderRadius: '10px',
-                        border: '1px solid var(--border-color)',
-                        backgroundColor: 'var(--bg-alt)',
-                        color: 'var(--text-main)',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.55rem',
-                        transition: 'border-color var(--transition-fast), transform var(--transition-fast)'
-                      }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                         <span
@@ -475,13 +669,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   htmlFor="auth-login-identifier"
                   style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}
                 >
-                  {portalConfig.identifierLabel}
+                  {isRemoteAuth ? 'Correo electrónico registrado *' : portalConfig.identifierLabel}
                 </label>
                 <input
                   id="auth-login-identifier"
-                  type={portalConfig.identifierInputType}
+                  type={isRemoteAuth ? 'email' : portalConfig.identifierInputType}
                   className="input-field"
-                  placeholder={portalConfig.identifierPlaceholder}
+                  placeholder={isRemoteAuth ? 'usuario@ipn.mx' : portalConfig.identifierPlaceholder}
                   autoComplete="username"
                   value={loginId}
                   onChange={(e) => setLoginId(e.target.value)}
@@ -535,13 +729,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     lineHeight: 1.45
                   }}
                 >
-                  En este entorno demostrativo local no existe envío automático de correos de recuperación. Solicita el restablecimiento controlado al administrador del sistema en <strong>Gestión de usuarios</strong> o mediante el procedimiento local del responsable.
+                  {isRemoteAuth
+                    ? 'Si olvidaste tu contraseña o tu cuenta aún no está vinculada, solicita soporte al administrador CELEX o completa la verificación enviada a tu correo registrado.'
+                    : 'En este entorno demostrativo local no existe envío automático de correos de recuperación. Solicita el restablecimiento controlado al administrador del sistema en Gestión de usuarios o mediante el procedimiento local del responsable.'}
                 </div>
               )}
 
-              <button type="submit" className="btn btn-primary btn-block btn-lg" style={{ marginTop: '0.35rem', fontWeight: 700 }}>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="btn btn-primary btn-block btn-lg"
+                style={{ marginTop: '0.35rem', fontWeight: 700 }}
+              >
                 <LogIn size={18} />
-                <span>{portalConfig.submitLabel}</span>
+                <span>{isSubmitting ? 'Verificando acceso...' : portalConfig.submitLabel}</span>
               </button>
 
               <div
@@ -569,7 +770,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="button"
                   onClick={() => {
                     setRegTipo('INTERNO_IPN');
-                    setRegCarrera(activeInternalCareers[0] || 'Licenciatura en Ciencias de la Informática');
+                    setRegCarrera(
+                      activeInternalCareers[0] ||
+                        (isRemoteAuth ? '' : 'Licenciatura en Ciencias de la Informática')
+                    );
+                    setRegSemestreOption('');
+                    setRegTurno('');
                   }}
                   className={`btn btn-sm ${regTipo === 'INTERNO_IPN' ? 'btn-primary' : 'btn-secondary'}`}
                 >
@@ -580,6 +786,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onClick={() => {
                     setRegTipo('EXTERNO');
                     setRegCarrera(EXTERNAL_ASPIRANT_CAREER_LABEL);
+                    setRegSemestreOption('');
+                    setRegTurno('');
                   }}
                   className={`btn btn-sm ${regTipo === 'EXTERNO' ? 'btn-primary' : 'btn-secondary'}`}
                 >
@@ -633,7 +841,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="auth-form-grid-2">
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>
                     Correo Electrónico *
@@ -664,26 +872,157 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               {regTipo === 'INTERNO_IPN' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-                    Carrera en UPIICSA *
-                  </label>
-                  <select
-                    className="input-field"
-                    value={regCarrera}
-                    onChange={(e) => setRegCarrera(e.target.value as CareerUPIICSA)}
-                    required
-                  >
-                    {activeInternalCareers.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <>
+                  <div>
+                    <label
+                      htmlFor="reg-ipn-carrera"
+                      style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}
+                    >
+                      Carrera en UPIICSA *
+                    </label>
+                    {isRemoteAuth && remoteCareersLoading ? (
+                      <div
+                        role="status"
+                        data-testid="reg-ipn-careers-loading"
+                        className="input-field"
+                        style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}
+                      >
+                        Cargando carreras activas desde Supabase...
+                      </div>
+                    ) : isRemoteAuth && remoteCareersError ? (
+                      <div
+                        role="alert"
+                        data-testid="reg-ipn-careers-error"
+                        style={{
+                          padding: '0.6rem 0.75rem',
+                          borderRadius: 'var(--radius-md)',
+                          border: '1px solid var(--color-danger)',
+                          backgroundColor: 'var(--bg-alt)',
+                          fontSize: '0.8rem',
+                          color: 'var(--text-main)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.5rem',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span>{remoteCareersError}</span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => void loadRemoteActiveCareers()}
+                        >
+                          Reintentar
+                        </button>
+                      </div>
+                    ) : isRemoteAuth && activeInternalCareers.length === 0 ? (
+                      <div
+                        role="status"
+                        data-testid="reg-ipn-careers-empty"
+                        style={{
+                          padding: '0.6rem 0.75rem',
+                          borderRadius: 'var(--radius-md)',
+                          border: '1px solid var(--border-color)',
+                          backgroundColor: 'var(--bg-alt)',
+                          fontSize: '0.8rem',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        No hay carreras activas registradas actualmente en el catálogo institucional.
+                      </div>
+                    ) : (
+                      <select
+                        id="reg-ipn-carrera"
+                        className="input-field"
+                        value={regCarrera}
+                        onChange={(e) => setRegCarrera(e.target.value as CareerUPIICSA)}
+                        required
+                      >
+                        {activeInternalCareers.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  <div className="auth-form-grid-2">
+                    <div>
+                      <label
+                        htmlFor="reg-ipn-semestre"
+                        style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}
+                      >
+                        Semestre / Situación *
+                      </label>
+                      <select
+                        id="reg-ipn-semestre"
+                        data-testid="reg-ipn-semestre"
+                        className="input-field"
+                        value={regSemestreOption}
+                        onChange={(e) => {
+                          const nextVal = e.target.value as StudentSemesterSelectionValue;
+                          setRegSemestreOption(nextVal);
+                          if (nextVal === GRADUATE_SEMESTER_OPTION_VALUE) {
+                            setRegTurno(TURNO_NO_APLICA);
+                          } else if (regTurno === TURNO_NO_APLICA) {
+                            setRegTurno('');
+                          }
+                        }}
+                        required
+                      >
+                        <option value="">Selecciona tu semestre…</option>
+                        {availableSemesters.map((sem) => (
+                          <option key={sem} value={String(sem)}>
+                            {sem}° semestre
+                          </option>
+                        ))}
+                        <option value={GRADUATE_SEMESTER_OPTION_VALUE}>Egresado</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="reg-ipn-turno"
+                        style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}
+                      >
+                        Turno escolar *
+                      </label>
+                      {regSemestreOption === GRADUATE_SEMESTER_OPTION_VALUE ? (
+                        <input
+                          id="reg-ipn-turno"
+                          data-testid="reg-ipn-turno"
+                          type="text"
+                          className="input-field"
+                          value={TURNO_NO_APLICA}
+                          readOnly
+                          disabled
+                          style={{ backgroundColor: 'var(--bg-alt)', opacity: 0.9, cursor: 'not-allowed' }}
+                        />
+                      ) : (
+                        <select
+                          id="reg-ipn-turno"
+                          data-testid="reg-ipn-turno"
+                          className="input-field"
+                          value={regTurno}
+                          onChange={(e) => setRegTurno(e.target.value as TurnoType | '')}
+                          required
+                        >
+                          <option value="">Selecciona tu turno…</option>
+                          {SCHOOL_TURNOS_IPN.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  </div>
+                </>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="auth-form-grid-2">
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>
                     Crear Contraseña *
@@ -720,10 +1059,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 El autorregistro asigna únicamente el perfil de Alumno ({regTipo === 'INTERNO_IPN' ? 'Comunidad IPN' : 'Público Externo'}). Usa una contraseña individual de al menos 8 caracteres.
               </div>
 
-              <button type="submit" className="btn btn-primary btn-block btn-lg" style={{ marginTop: '0.5rem' }}>
+              {infoMessage && (
+                <div
+                  role="status"
+                  style={{
+                    padding: '0.85rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'var(--bg-alt)',
+                    border: '1px solid var(--nav-active-color)',
+                    fontSize: '0.82rem',
+                    color: 'var(--text-primary)',
+                    lineHeight: 1.45
+                  }}
+                >
+                  {infoMessage}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="btn btn-primary btn-block btn-lg"
+                style={{ marginTop: '0.5rem' }}
+              >
                 <UserPlus size={18} />
-                <span>Registrarme en SISAE CELEX</span>
+                <span>{isSubmitting ? 'Procesando registro...' : 'Registrarme en SISAE CELEX'}</span>
               </button>
+
+              {isRemoteAuth && awaitingEmailConfirmation && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={handleCompleteConfirmedStudentProfile}
+                  className="btn btn-secondary btn-block"
+                  style={{ fontWeight: 700 }}
+                >
+                  <span>Ya confirmé mi correo, completar expediente</span>
+                </button>
+              )}
             </form>
           )}
         </div>

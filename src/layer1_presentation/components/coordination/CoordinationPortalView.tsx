@@ -5,10 +5,17 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { isDemoIsolatedMode } from '../../../layer2_business/authModeConfig';
+import { isDemoIsolatedMode, isSupabaseAuthMode } from '../../../layer2_business/authModeConfig';
 import { coordinationService } from '../../../layer2_business/coordinationService';
 import type { AuthSession } from '../../../types';
 import { EmptyState, InlineNotice } from '../teacher/teacherUi';
+import { RemoteAdminPendingViews } from './RemoteAdminPendingViews';
+import { RemoteCareersCatalogView } from './RemoteCareersCatalogView';
+import { RemoteCoordinationAcademicViews } from './RemoteCoordinationAcademicViews';
+import { RemoteAcademicSupervisionViews } from './RemoteAcademicSupervisionViews';
+import { RemoteSupervisionAndAuditViews } from './RemoteSupervisionAndAuditViews';
+import { RemoteLanguagesCatalogView } from './RemoteLanguagesCatalogView';
+import { RemoteUserManagementView } from './RemoteUserManagementView';
 import { CoordinationAssignmentsView } from './CoordinationAssignmentsView';
 import { CoordinationGroupsView } from './CoordinationGroupsView';
 import { CoordinationLanguagesView } from './CoordinationLanguagesView';
@@ -69,25 +76,106 @@ export const CoordinationPortalView: React.FC<CoordinationPortalViewProps> = ({
     noticeControllerRef.current.onModuleChange(activeTab);
   }, [activeTab]);
 
-  const isAuthorizedCoordinator =
-    isDemoIsolatedMode() &&
+  const hasAuthorizedRole =
     session.isAuthenticated &&
     session.user !== null &&
     (session.user.rol === 'COORDINADOR' || session.user.rol === 'ADMIN');
+
+  const isAuthorizedDemoCoordinator = isDemoIsolatedMode() && hasAuthorizedRole;
+  const isAuthorizedRemoteCoordinator =
+    isSupabaseAuthMode() && session.authMode === 'SUPABASE_AUTH' && hasAuthorizedRole;
 
   const onRefreshRef = useRef(onRefreshData);
   onRefreshRef.current = onRefreshData;
 
   useEffect(() => {
-    if (!isAuthorizedCoordinator) return;
+    if (!isAuthorizedDemoCoordinator) return;
     const res = coordinationService.ensureFixtures();
     if (res.ok && res.data.inserted.length > 0) {
       setVersion((v) => v + 1);
       onRefreshRef.current();
     }
-  }, [isAuthorizedCoordinator, session.user?.id]);
+  }, [isAuthorizedDemoCoordinator, session.user?.id]);
 
-  if (!isAuthorizedCoordinator) {
+  if (isAuthorizedRemoteCoordinator) {
+    const isRemoteAdminUsersTab =
+      activeTab === 'usuarios' && session.user?.rol === 'ADMIN';
+    const isRemoteAdminCareersTab =
+      activeTab === 'catalogos' && session.user?.rol === 'ADMIN';
+    const isRemoteLanguagesTab = activeTab === 'idiomas';
+    const isRemoteAcademicTab =
+      activeTab === 'grupos' ||
+      activeTab === 'docentes' ||
+      activeTab === 'asignaciones' ||
+      activeTab === 'horarios' ||
+      activeTab === 'empalmes';
+    const isRemoteSupervisionStudentsTab = activeTab === 'alumnos';
+    const isRemoteSupervisionAcademicTab =
+      activeTab === 'asistencias' || activeTab === 'evaluaciones';
+    const isRemoteAdminAuditTab = activeTab === 'reportes' && session.user?.rol === 'ADMIN';
+    return (
+      <div
+        className="coordination-portal"
+        style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem', minWidth: 0 }}
+      >
+        {notice && (
+          <InlineNotice
+            type={notice.type}
+            text={notice.text}
+            onDismiss={() => noticeControllerRef.current.dismiss()}
+          />
+        )}
+        {isRemoteAdminUsersTab ? (
+          <RemoteUserManagementView
+            session={session}
+            onSuccess={(msg) => noticeControllerRef.current.show('success', msg)}
+            onError={(msg) => noticeControllerRef.current.show('error', msg)}
+          />
+        ) : isRemoteAdminCareersTab ? (
+          <RemoteCareersCatalogView
+            session={session}
+            onSuccess={(msg) => noticeControllerRef.current.show('success', msg)}
+            onError={(msg) => noticeControllerRef.current.show('error', msg)}
+          />
+        ) : isRemoteLanguagesTab ? (
+          <RemoteLanguagesCatalogView
+            session={session}
+            onSuccess={(msg) => noticeControllerRef.current.show('success', msg)}
+            onError={(msg) => noticeControllerRef.current.show('error', msg)}
+          />
+        ) : isRemoteAcademicTab ? (
+          <RemoteCoordinationAcademicViews
+            session={session}
+            mode={activeTab}
+            onNavigate={(tab) => {
+              noticeControllerRef.current.dismiss();
+              onNavigate(tab);
+            }}
+            onSuccess={(msg) => noticeControllerRef.current.show('success', msg)}
+            onError={(msg) => noticeControllerRef.current.show('error', msg)}
+          />
+        ) : isRemoteSupervisionStudentsTab ? (
+          <RemoteSupervisionAndAuditViews session={session} mode="alumnos" />
+        ) : isRemoteSupervisionAcademicTab ? (
+          <RemoteAcademicSupervisionViews session={session} mode={activeTab} />
+        ) : isRemoteAdminAuditTab ? (
+          <RemoteSupervisionAndAuditViews session={session} mode="reportes" />
+        ) : (
+          <RemoteAdminPendingViews
+            session={session}
+            activeTab={activeTab}
+            onNavigate={(tab) => {
+              noticeControllerRef.current.dismiss();
+              onNavigate(tab);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (!isAuthorizedDemoCoordinator) {
+    const isRemoteMode = isSupabaseAuthMode();
     return (
       <div
         style={{
@@ -104,7 +192,7 @@ export const CoordinationPortalView: React.FC<CoordinationPortalViewProps> = ({
       >
         <ShieldCheck size={32} color="var(--portal-icon-color)" />
         <h3 style={{ margin: 0, color: 'var(--header-title-color)' }}>
-          Acceso restringido al personal de coordinación
+          Acceso restringido al personal de coordinación y administración
         </h3>
         <p
           style={{
@@ -114,7 +202,9 @@ export const CoordinationPortalView: React.FC<CoordinationPortalViewProps> = ({
             maxWidth: '520px',
           }}
         >
-          Inicia sesión con una cuenta de Coordinación CELEX en modo demostrativo para gestionar docentes, grupos, horarios, empalmes, supervisión académica y reportes.
+          {isRemoteMode
+            ? 'Inicia sesión con una cuenta institucional verificada mediante Supabase Auth con rol de Coordinación o Administración CELEX para acceder a este panel.'
+            : 'Inicia sesión con una cuenta de Coordinación CELEX en modo demostrativo para gestionar docentes, grupos, horarios, empalmes, supervisión académica y reportes.'}
         </p>
       </div>
     );

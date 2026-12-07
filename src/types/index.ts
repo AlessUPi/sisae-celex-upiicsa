@@ -74,7 +74,7 @@ export type CourseSubLevel =
 
 export type CourseModality = 'Regular' | 'Intensivo' | 'Sabatino';
 
-export type TurnoType = 'Matutino' | 'Vespertino' | 'Sabatino' | 'Mixto';
+export type TurnoType = 'Matutino' | 'Vespertino' | 'Sabatino' | 'Mixto' | 'No aplica';
 
 export type PreRegistrationStatus =
   | 'REGISTRADA'
@@ -97,7 +97,12 @@ export interface CorrectionHistoryEntry {
 
 export type EnrollmentStatus = 'INSCRITO' | 'EN_CURSO' | 'ACREDITADO' | 'CANCELADO';
 
-export type StudentAdministrativeStatus = 'ACTIVO' | 'BAJA_TEMPORAL' | 'BAJA_DEFINITIVA';
+export type StudentAdministrativeStatus =
+  | 'ACTIVO'
+  | 'BAJA_TEMPORAL'
+  | 'BAJA_DEFINITIVA'
+  | 'EGRESADO'
+  | 'SUSPENDIDO';
 
 export type StudentAccessAccountStatus = 'SIN_CUENTA_AUTH' | 'CUENTA_DEMO_LOCAL';
 
@@ -530,6 +535,10 @@ export interface AuthSession {
     teacherId?: string;
     especialidad?: string;
     certificaciones?: string;
+    cargo?: string;
+    area?: string;
+    extension?: string;
+    horarioAtencion?: string;
     avatarUrl?: string;
   } | null;
   token?: string;                // Token de sesión vigente (gestionado por Supabase en SUPABASE_AUTH)

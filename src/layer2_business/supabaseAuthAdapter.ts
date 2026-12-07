@@ -58,11 +58,20 @@ export interface AuthStateNotification {
   accountChanged: boolean;
 }
 
-interface AuthorizedRoleRow {
-  role: unknown;
-  student_id: unknown;
-  teacher_id: unknown;
-  is_active: unknown;
+import {
+  evaluateAuthenticatedContextRow,
+  type AuthenticatedContextRpcRow,
+} from './auth/supabaseIdentityResolver';
+
+export interface CompleteStudentRegistrationPayload {
+  tipoAspirante: TipoAspirante;
+  boleta?: string;
+  rfc: string;
+  nombreCompleto: string;
+  telefono: string;
+  carrera: CareerUPIICSA;
+  semestre?: number;
+  turno?: TurnoType;
 }
 
 interface StudentProfileRow {
@@ -259,124 +268,86 @@ export class SupabaseAuthAdapter {
     return this.initializing;
   }
 
-  private async fetchAuthorizedRoleRow(authUserId: string): Promise<{
-    ok: boolean;
-    connectionError?: boolean;
-    row?: {
-      role: UserRole;
-      studentId: string | null;
-      teacherId: string | null;
-      isActive: boolean;
-    };
-  }> {
-    const client = this.getClient();
-    if (!client) {
-      return { ok: false, connectionError: true };
-    }
-    try {
-      const { data, error } = await client
-        .from('celex_user_roles')
-        .select('role, student_id, teacher_id, is_active')
-        .eq('auth_user_id', authUserId)
-        .maybeSingle();
-
-      if (error) {
-        const msg = String(error.message || '').toLowerCase();
-        const isConn = msg.includes('fetch') || msg.includes('network') || msg.includes('timeout');
-        return { ok: false, connectionError: isConn };
-      }
-
-      if (!data) {
-        return { ok: true, row: undefined };
-      }
-
-      const raw = data as AuthorizedRoleRow;
-      if (!isValidUserRole(raw.role)) {
-        return { ok: false };
-      }
-
-      const studentId = typeof raw.student_id === 'string' && raw.student_id.trim() !== '' ? raw.student_id.trim() : null;
-      const teacherId = typeof raw.teacher_id === 'string' && raw.teacher_id.trim() !== '' ? raw.teacher_id.trim() : null;
-      const coherence = validateRoleExpedienteCoherence(raw.role, studentId, teacherId);
-      if (!coherence.valid) {
-        return { ok: false };
-      }
-
-      return {
-        ok: true,
-        row: {
-          role: raw.role,
-          studentId,
-          teacherId,
-          isActive: raw.is_active === true
-        }
-      };
-    } catch {
-      return { ok: false, connectionError: true };
-    }
-  }
-
   /**
-   * Construye AuthSession desde fuentes autorizadas (celex_user_roles + RPC get_own_student_profile).
-   * NUNCA utiliza user_metadata para roles ni identidad académica (H-17.4.2-19, H-17.4.2-24).
+   * Construye AuthSession desde `public.get_my_authenticated_context()` (Migración 04)
+   * y, para alumnos, complementa con `public.get_own_student_profile()` (sin password_hash).
+   * NUNCA utiliza user_metadata para roles ni almacena JWT en el estado público (H-17.4.2-19, B4-A07).
    */
   private async buildAuthorizedSession(
     authUserId: string,
-    authEmail: string,
-    accessToken: string
+    authEmail: string
   ): Promise<SessionRecoveryResult> {
-    const roleResult = await this.fetchAuthorizedRoleRow(authUserId);
-    if (roleResult.connectionError) {
+    const client = this.getClient();
+    if (!client) {
       return {
         status: 'CONNECTION_ERROR',
         session: null,
-        error: 'Error temporal de conexión al verificar la autorización de la cuenta.'
+        error: 'Cliente Supabase no disponible bajo la configuración actual.'
       };
     }
 
-    if (!roleResult.ok || !roleResult.row) {
-      return {
-        status: 'PENDING_LINK',
-        session: null,
-        error: 'La cuenta autenticada aún no cuenta con un expediente y rol vinculados.'
-      };
-    }
-
-    if (!roleResult.row.isActive) {
-      return {
-        status: 'DISABLED',
-        session: null,
-        error: 'Esta cuenta se encuentra desactivada en el sistema.'
-      };
-    }
-
-    const { role, studentId, teacherId } = roleResult.row;
-
-    if (role === 'ALUMNO') {
-      if (!studentId) {
-        return {
-          status: 'PENDING_LINK',
-          session: null,
-          error: 'Expediente de alumno pendiente de vinculación.'
-        };
-      }
-
-      const client = this.getClient();
-      if (!client) {
+    try {
+      const { data: ctxData, error: ctxError } = await client.rpc('get_my_authenticated_context');
+      if (ctxError) {
         return {
           status: 'CONNECTION_ERROR',
           session: null,
-          error: 'Cliente Supabase no disponible bajo la configuración actual.'
+          error: 'Error temporal de conexión al verificar la autorización de la cuenta.'
         };
       }
 
-      try {
+      const rawRow: AuthenticatedContextRpcRow | null = Array.isArray(ctxData)
+        ? ((ctxData[0] as AuthenticatedContextRpcRow | undefined) ?? null)
+        : ((ctxData as AuthenticatedContextRpcRow | null) ?? null);
+
+      const evaluated = evaluateAuthenticatedContextRow({
+        expectedAuthUserId: authUserId,
+        authEmail,
+        row: rawRow,
+        validatedAtMs: Date.now(),
+      });
+
+      if (evaluated.decision.status === 'PENDING_PROFILE_LINK') {
+        return {
+          status: 'PENDING_LINK',
+          session: null,
+          error: 'La cuenta autenticada aún no cuenta con un expediente y rol vinculados.'
+        };
+      }
+
+      if (evaluated.decision.status === 'DISABLED') {
+        return {
+          status: 'DISABLED',
+          session: null,
+          error: 'Esta cuenta se encuentra desactivada o bloqueada en el sistema.'
+        };
+      }
+
+      if (evaluated.decision.status !== 'AUTHORIZED' || !evaluated.profileContext) {
+        return {
+          status: 'PENDING_LINK',
+          session: null,
+          error: 'La cuenta autenticada no cuenta con un rol autorizado válido.'
+        };
+      }
+
+      const ctx = evaluated.profileContext;
+
+      if (ctx.role === 'ALUMNO') {
+        if (!ctx.studentId) {
+          return {
+            status: 'PENDING_LINK',
+            session: null,
+            error: 'Expediente de alumno pendiente de vinculación.'
+          };
+        }
+
         const { data: profileData, error: profileError } = await client.rpc('get_own_student_profile');
         const profileRow: StudentProfileRow | undefined = Array.isArray(profileData)
           ? (profileData[0] as StudentProfileRow | undefined)
           : (profileData as StudentProfileRow | undefined);
 
-        if (profileError || !profileRow || profileRow.id !== studentId) {
+        if (profileError || !profileRow || profileRow.id !== ctx.studentId) {
           return {
             status: 'CONNECTION_ERROR',
             session: null,
@@ -384,7 +355,7 @@ export class SupabaseAuthAdapter {
           };
         }
 
-        const academicIdentifier = (profileRow.boleta || profileRow.rfc || '').trim();
+        const academicIdentifier = (profileRow.boleta || profileRow.rfc || ctx.boleta || ctx.rfc || '').trim();
         if (!academicIdentifier) {
           return {
             status: 'PENDING_LINK',
@@ -399,54 +370,140 @@ export class SupabaseAuthAdapter {
             id: profileRow.id,
             identificador: academicIdentifier,
             boleta: profileRow.boleta,
-            rfc: profileRow.rfc || undefined,
+            rfc: profileRow.rfc || ctx.rfc || undefined,
             curp: profileRow.curp || undefined,
-            nombre: profileRow.nombre_completo,
+            nombre: profileRow.nombre_completo || ctx.nombreCompleto,
             correoAuth: authEmail,
-            correo: profileRow.correo_contacto,
-            telefono: profileRow.telefono || undefined,
+            correo: profileRow.correo_contacto || ctx.correo,
+            telefono: profileRow.telefono || ctx.telefono || undefined,
             rol: 'ALUMNO',
-            tipoAspirante: profileRow.tipo_aspirante,
-            carrera: profileRow.carrera,
+            tipoAspirante: profileRow.tipo_aspirante || ctx.tipoAspirante,
+            carrera: profileRow.carrera || (ctx.carrera as CareerUPIICSA | undefined),
             semestre: profileRow.semestre ?? undefined,
             turno: profileRow.turno
           },
-          token: accessToken,
           authMode: 'SUPABASE_AUTH',
           accountStatus: 'LINKED_ACTIVE',
           isAuthenticated: true
         };
 
         return { status: 'AUTHORIZED', session };
-      } catch {
-        return {
-          status: 'CONNECTION_ERROR',
-          session: null,
-          error: 'Error temporal de conexión al consultar el expediente del alumno.'
-        };
       }
+
+      // Roles DOCENTE, ADMINISTRATIVO, COORDINADOR, ADMIN hidratados desde get_my_authenticated_context()
+      const internalId = ctx.teacherId || authUserId;
+      const session: AuthSession = {
+        user: {
+          authUserId,
+          id: internalId,
+          identificador: ctx.teacherId || ctx.correo || authEmail,
+          nombre: ctx.nombreCompleto || authEmail,
+          correoAuth: authEmail,
+          correo: ctx.correo || authEmail,
+          telefono: ctx.telefono,
+          rfc: ctx.rfc,
+          rol: ctx.role,
+          teacherId: ctx.teacherId || undefined
+        },
+        authMode: 'SUPABASE_AUTH',
+        accountStatus: 'LINKED_ACTIVE',
+        isAuthenticated: true
+      };
+
+      return { status: 'AUTHORIZED', session };
+    } catch {
+      return {
+        status: 'CONNECTION_ERROR',
+        session: null,
+        error: 'Error temporal de conexión al consultar el contexto de autorización.'
+      };
+    }
+  }
+
+  /**
+   * Completa el alta controlada del expediente del alumno autenticado invocando
+   * `public.complete_own_student_registration()` (Migración 05 — solo rol ALUMNO,
+   * validando carrera activa en `carreras_celex` para INTERNO_IPN).
+   */
+  public async completeStudentRegistration(
+    payload: CompleteStudentRegistrationPayload
+  ): Promise<SupabaseAuthAdapterResult> {
+    if (getConfiguredAuthMode() !== 'SUPABASE_AUTH') {
+      return {
+        success: false,
+        message: 'La autenticación remota mediante Supabase Auth no se encuentra activa.',
+        authMode: 'DEMO_ISOLATED'
+      };
     }
 
-    // Roles DOCENTE, ADMINISTRATIVO, COORDINADOR, ADMIN (bases preparadas sin desarrollar portales)
-    const internalId = teacherId || authUserId;
-    const session: AuthSession = {
-      user: {
-        authUserId,
-        id: internalId,
-        identificador: teacherId || authUserId,
-        nombre: authEmail,
-        correoAuth: authEmail,
-        correo: authEmail,
-        rol: role,
-        teacherId: teacherId || undefined
-      },
-      token: accessToken,
-      authMode: 'SUPABASE_AUTH',
-      accountStatus: 'LINKED_ACTIVE',
-      isAuthenticated: true
-    };
+    const client = this.getClient();
+    if (!client) {
+      return {
+        success: false,
+        message: 'Cliente Supabase no disponible bajo la configuración actual.',
+        authMode: 'SUPABASE_AUTH'
+      };
+    }
 
-    return { status: 'AUTHORIZED', session };
+    try {
+      const { data: sessionData, error: sessionErr } = await client.auth.getSession();
+      if (sessionErr || !sessionData.session?.user?.id) {
+        return {
+          success: false,
+          accountStatus: 'PENDING_EMAIL_VERIFICATION',
+          message: 'Debes confirmar tu correo e iniciar sesión antes de crear tu expediente de alumno.',
+          authMode: 'SUPABASE_AUTH'
+        };
+      }
+
+      const { error: rpcError } = await client.rpc('complete_own_student_registration', {
+        p_tipo_aspirante: payload.tipoAspirante,
+        p_boleta: payload.boleta ?? '',
+        p_rfc: payload.rfc,
+        p_nombre_completo: payload.nombreCompleto,
+        p_telefono: payload.telefono,
+        p_carrera: payload.carrera,
+        p_semestre: payload.semestre ?? 1,
+        p_turno: payload.turno ?? 'Matutino'
+      });
+
+      if (rpcError) {
+        return {
+          success: false,
+          message: rpcError.message || 'No fue posible registrar el expediente de alumno en el servidor.',
+          authMode: 'SUPABASE_AUTH'
+        };
+      }
+
+      const recovery = await this.buildAuthorizedSession(
+        sessionData.session.user.id,
+        sessionData.session.user.email || ''
+      );
+
+      if (recovery.status !== 'AUTHORIZED' || !recovery.session) {
+        return {
+          success: false,
+          accountStatus: 'PENDING_PROFILE_LINK',
+          message: recovery.error || 'El expediente se creó, pero no fue posible hidratar la sesión autorizada.',
+          authMode: 'SUPABASE_AUTH'
+        };
+      }
+
+      this.currentAuthUserId = sessionData.session.user.id;
+      return {
+        success: true,
+        accountStatus: 'LINKED_ACTIVE',
+        message: 'Expediente de alumno registrado y vinculado correctamente.',
+        session: recovery.session,
+        authMode: 'SUPABASE_AUTH'
+      };
+    } catch {
+      return {
+        success: false,
+        message: 'Error de conexión al completar el registro del expediente del alumno.',
+        authMode: 'SUPABASE_AUTH'
+      };
+    }
   }
 
   public async signInWithEmail(email: string, password: string): Promise<SupabaseAuthAdapterResult> {
@@ -503,8 +560,7 @@ export class SupabaseAuthAdapter {
 
       const recovery = await this.buildAuthorizedSession(
         data.user.id,
-        data.user.email || cleanEmail,
-        data.session.access_token
+        data.user.email || cleanEmail
       );
 
       if (recovery.status !== 'AUTHORIZED' || !recovery.session) {
@@ -625,8 +681,7 @@ export class SupabaseAuthAdapter {
 
       const recovery = await this.buildAuthorizedSession(
         data.session.user.id,
-        data.session.user.email || '',
-        data.session.access_token
+        data.session.user.email || ''
       );
 
       if (recovery.status === 'AUTHORIZED') {
@@ -678,8 +733,7 @@ export class SupabaseAuthAdapter {
 
         return this.buildAuthorizedSession(
           data.session.user.id,
-          data.session.user.email || '',
-          data.session.access_token
+          data.session.user.email || ''
         );
       } catch {
         return { status: 'CONNECTION_ERROR', session: null, error: 'Error de red durante la renovación de sesión.' };
@@ -726,8 +780,7 @@ export class SupabaseAuthAdapter {
         if (seq !== this.eventSeq) return;
         void this.buildAuthorizedSession(
           rawSession.user.id,
-          rawSession.user.email || '',
-          rawSession.access_token
+          rawSession.user.email || ''
         ).then((recovery) => {
           if (seq !== this.eventSeq) return;
           if (recovery.status === 'AUTHORIZED') {

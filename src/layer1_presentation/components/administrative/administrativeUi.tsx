@@ -34,8 +34,10 @@ const STUDENT_ADMIN_STATUS_MAP: Record<
   { label: string; tone: BadgeTone }
 > = {
   ACTIVO: { label: 'Activo', tone: 'success' },
+  EGRESADO: { label: 'Egresado', tone: 'info' },
   BAJA_TEMPORAL: { label: 'Baja temporal', tone: 'warning' },
   BAJA_DEFINITIVA: { label: 'Baja definitiva', tone: 'danger' },
+  SUSPENDIDO: { label: 'Suspendido', tone: 'danger' },
 };
 
 export const StudentAdminStatusBadge: React.FC<{ estado: StudentAdministrativeStatus }> = ({

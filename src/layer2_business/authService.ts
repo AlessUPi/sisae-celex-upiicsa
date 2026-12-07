@@ -17,6 +17,7 @@ import {
   isValidAuthPortalContext,
   type AuthPortalContext,
 } from './portalAuthContext';
+import { validateStudentAcademicRegistration } from './studentAcademicProfileRules';
 import {
   findManagedAccountByIdentifier,
   isLocalAccountDisabled,
@@ -1202,8 +1203,9 @@ class AuthService {
     correo: string;
     telefono: string;
     carrera: CareerUPIICSA;
-    semestre?: number;
-    turno: TurnoType;
+    semestre?: number | null;
+    turno?: TurnoType | '';
+    esEgresado?: boolean;
     password?: string;
     confirmPassword?: string;
   }): { success: boolean; message: string; student?: Student } {
@@ -1246,6 +1248,16 @@ class AuthService {
       return { success: false, message: 'Ingresa tu nombre completo.' };
     }
 
+    const academicValidation = validateStudentAcademicRegistration({
+      tipoAspirante: data.tipoAspirante,
+      semestre: data.semestre,
+      esEgresado: data.esEgresado === true,
+      turno: data.turno,
+    });
+    if (!academicValidation.ok) {
+      return { success: false, message: academicValidation.error };
+    }
+
     const cleanBoleta = data.tipoAspirante === 'INTERNO_IPN'
       ? (data.boleta || '').trim()
       : `EXT-${data.rfc.trim().toUpperCase().substring(0, 10)}`;
@@ -1281,8 +1293,9 @@ class AuthService {
       tipoAspirante: data.tipoAspirante,
       carrera: data.carrera,
       unidadAcademica: data.tipoAspirante === 'INTERNO_IPN' ? 'UPIICSA' : 'CELEX UPIICSA',
-      semestre: data.semestre || 1,
-      turno: data.turno,
+      semestre: academicValidation.data.semestre ?? undefined,
+      turno: academicValidation.data.turno,
+      estadoAdministrativo: academicValidation.data.initialAdminStatus,
       nivelesAcreditados: [],
       creditosAcumulados: 0,
       fechaRegistro: new Date().toISOString().split('T')[0]

@@ -370,6 +370,18 @@ type MinimalSdkSession = {
   readonly user?: { readonly id?: unknown } | null;
 };
 
+export interface StudentProfileRegistrationInput {
+  readonly tipoAspirante: 'INTERNO_IPN' | 'EXTERNO';
+  readonly boleta?: string;
+  readonly rfc: string;
+  readonly nombreCompleto: string;
+  readonly telefono: string;
+  readonly carrera: string;
+  readonly semestre?: number | null;
+  readonly turno?: string | null;
+  readonly esEgresado?: boolean;
+}
+
 type MinimalSdkAuthClient = {
   auth: {
     signInWithPassword: (creds: { email: string; password: string }) => Promise<{
@@ -388,11 +400,22 @@ type MinimalSdkAuthClient = {
       data?: { user?: MinimalSdkAuthUser | null } | null;
       error?: unknown;
     }>;
+    getSession?: () => Promise<{
+      data?: { session?: MinimalSdkSession | null } | null;
+      error?: unknown;
+    }>;
     signOut: (opts?: { scope?: 'local' | 'global' | 'others' }) => Promise<unknown>;
     onAuthStateChange?: (
       cb: (event: string, session: MinimalSdkSession | null) => void
     ) => { data?: { subscription?: { unsubscribe?: () => void } } };
   };
+  rpc?: (
+    fn: string,
+    args?: Record<string, unknown>
+  ) => Promise<{
+    data?: unknown;
+    error?: { readonly message?: string; readonly code?: string } | null;
+  }>;
 };
 
 export class CentralAuthService {
@@ -2619,6 +2642,723 @@ export class CentralAuthService {
     this.sdkListenerEpochId = epochId;
     this.factory.registerEpochSubscription(epochId, unsub);
     return true;
+  }
+
+  /**
+   * Fase P1.2 — Hidratación controlada de sesión existente en Supabase Auth (`HYDRATING`).
+   * - Verifica vigencia del token, usuario confirmado vía `getUser()` y autorización vía
+   *   `identityResolver` (`get_my_authenticated_context()`), sin almacenar JWT en estado público.
+   * - Ante cualquier anomalía, aplica limpieza restrictiva común (`B4-A02`).
+   */
+  public async hydrateSession(): Promise<AuthActionResult> {
+    const operationId = this.nextOperationId();
+    const emptyOp: AuthOperationContext = {
+      operationId,
+      epochId: this.snapshot.activeEpochId,
+      sessionInstanceId: this.snapshot.sessionInstanceId,
+    };
+
+    if (this.disposed) {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_OPERATION_CANCELLED', 'hydrate_service_disposed')
+      );
+    }
+
+    const configCheck = resolveAuthConfiguration(this.getConfigInput());
+    if (!configCheck.ok) {
+      const err = createSanitizedAuthError('AUTH_CONFIG_INVALID', `hydrate_${configCheck.error.code}`);
+      this.applyTransition({
+        nextState: 'CONFIG_ERROR',
+        activeOperationId: null,
+        lastError: err,
+        isCriticalSecurityEvent: true,
+      });
+      return this.makeFailureResult(emptyOp, err);
+    }
+
+    if (configCheck.config.mode !== 'SUPABASE_AUTH') {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_MODE_INCOMPATIBLE', 'hydrate_blocked_in_demo_mode')
+      );
+    }
+
+    if (this.pendingRetirementPromise !== null) {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_RETIREMENT_IN_PROGRESS', 'hydrate_blocked_pending_retirement')
+      );
+    }
+
+    if (
+      this.activeOperationId !== null ||
+      this.snapshot.state === 'SIGNING_IN' ||
+      this.snapshot.state === 'SIGNING_OUT' ||
+      this.snapshot.state === 'HYDRATING'
+    ) {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_CONCURRENT_OPERATION_REJECTED', 'hydrate_already_in_flight')
+      );
+    }
+
+    if (
+      this.snapshot.state !== 'UNAUTHENTICATED' &&
+      this.snapshot.state !== 'SESSION_EXPIRED' &&
+      this.snapshot.state !== 'CONNECTION_ERROR'
+    ) {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_OPERATION_NOT_ALLOWED_IN_STATE', `hydrate_blocked_in_${this.snapshot.state}`)
+      );
+    }
+
+    const handleOutcome = this.obtainOperationalEpochHandle();
+    if (!handleOutcome.ok) {
+      if (handleOutcome.nextState && !RESTRICTIVE_NON_REVERTIBLE_BY_STALE.has(this.snapshot.state)) {
+        this.applyTransition({
+          nextState: handleOutcome.nextState,
+          activeOperationId: null,
+          lastError: handleOutcome.error,
+        });
+      }
+      return this.makeFailureResult(emptyOp, handleOutcome.error);
+    }
+
+    const handle = handleOutcome.handle;
+    const epochId = handle.epochId;
+    const sessionInstanceId = this.nextSessionInstanceId(epochId);
+    const opCtx: AuthOperationContext = { operationId, epochId, sessionInstanceId };
+    const criticalAtStart = this.criticalEventVersion;
+
+    this.activeOperationId = operationId;
+    this.activeOperationEpochId = epochId;
+    this.activeOperationSessionInstanceId = sessionInstanceId;
+    this.activeOperationHadSessionIssued = false;
+
+    const enteredHydrating = this.applyTransition({
+      nextState: 'HYDRATING',
+      activeOperationId: operationId,
+      activeEpochId: epochId,
+      sessionInstanceId: null,
+      sessionExpiresAtMs: null,
+      lastError: null,
+    });
+
+    if (!enteredHydrating) {
+      this.clearActiveOperationTracking(operationId);
+      return this.makeFailureResult(
+        opCtx,
+        createSanitizedAuthError('AUTH_INVALID_STATE_TRANSITION', 'hydrate_transition_rejected')
+      );
+    }
+
+    const sdkClient = handle.client as unknown as MinimalSdkAuthClient;
+
+    try {
+      if (typeof sdkClient.auth?.getSession !== 'function') {
+        this.clearActiveOperationTracking(operationId);
+        this.applyTransition({ nextState: 'UNAUTHENTICATED', activeOperationId: null });
+        const snap = this.getSnapshot();
+        return { ok: true, state: snap.state, operation: opCtx, snapshot: snap };
+      }
+
+      const sessionRes = await runWithTimeout(
+        Promise.resolve().then(() => sdkClient.auth.getSession!()),
+        this.operationTimeoutMs
+      );
+
+      if (!this.isOperationStillCurrent(operationId, epochId, criticalAtStart)) {
+        this.clearActiveOperationTracking(operationId);
+        return this.makeFailureResult(
+          opCtx,
+          createSanitizedAuthError('AUTH_STALE_RESPONSE', 'hydrate_stale_after_getSession')
+        );
+      }
+
+      if (sessionRes.kind === 'TIMEOUT' || sessionRes.kind === 'REJECTED') {
+        this.clearActiveOperationTracking(operationId);
+        this.sealAndStartEpochRetirement(epochId, 'hydrate_getSession_failed');
+        const err = createSanitizedAuthError(
+          sessionRes.kind === 'TIMEOUT' ? 'AUTH_TIMEOUT' : 'AUTH_CONNECTION_ERROR',
+          `hydrate_getSession_${sessionRes.kind.toLowerCase()}`
+        );
+        this.applyTransition({ nextState: 'CONNECTION_ERROR', activeOperationId: null, lastError: err });
+        return this.makeFailureResult(opCtx, err);
+      }
+
+      const rawSession = sessionRes.value?.data?.session ?? null;
+      if (!rawSession || !rawSession.access_token || typeof rawSession.access_token !== 'string') {
+        this.clearActiveOperationTracking(operationId);
+        this.applyTransition({ nextState: 'UNAUTHENTICATED', activeOperationId: null, lastError: null });
+        const snap = this.getSnapshot();
+        return { ok: true, state: snap.state, operation: opCtx, snapshot: snap };
+      }
+
+      this.activeOperationHadSessionIssued = true;
+      const rawAccessToken = rawSession.access_token.trim();
+      const sessionExpiresAtMs = parseProviderExpiresAtMs(rawSession);
+      if (sessionExpiresAtMs === null || !evaluateTokenEffectiveValidity(sessionExpiresAtMs, this.now()).valid) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: 'SESSION_EXPIRED',
+          baseError: createSanitizedAuthError('AUTH_SESSION_EXPIRED', 'hydrate_session_expired'),
+        });
+      }
+
+      const userRes = await runWithTimeout(
+        Promise.resolve().then(() => sdkClient.auth.getUser()),
+        this.operationTimeoutMs
+      );
+
+      if (!this.isOperationStillCurrent(operationId, epochId, criticalAtStart)) {
+        this.clearActiveOperationTracking(operationId);
+        return this.makeFailureResult(
+          opCtx,
+          createSanitizedAuthError('AUTH_STALE_RESPONSE', 'hydrate_stale_after_getUser')
+        );
+      }
+
+      if (userRes.kind !== 'RESOLVED' || userRes.value?.error || !userRes.value?.data?.user) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: userRes.kind === 'RESOLVED' ? 'SESSION_EXPIRED' : 'CONNECTION_ERROR',
+          baseError: createSanitizedAuthError(
+            userRes.kind === 'TIMEOUT' ? 'AUTH_TIMEOUT' : 'AUTH_SESSION_EXPIRED',
+            'hydrate_getUser_failed'
+          ),
+        });
+      }
+
+      const sdkUser = userRes.value.data.user;
+      const authUserId = typeof sdkUser.id === 'string' ? sdkUser.id.trim() : '';
+      const authEmail = typeof sdkUser.email === 'string' ? sdkUser.email.trim().toLowerCase() : '';
+      const emailVerified = Boolean(sdkUser.email_confirmed_at || sdkUser.confirmed_at);
+
+      if (!authUserId || !authEmail || !emailVerified) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: !emailVerified ? 'PENDING_EMAIL_VERIFICATION' : 'UNAUTHENTICATED',
+          baseError: createSanitizedAuthError(
+            !emailVerified ? 'AUTH_EMAIL_VERIFICATION_PENDING' : 'AUTH_PROVIDER_AMBIGUOUS_RESPONSE',
+            'hydrate_user_unverified_or_incomplete'
+          ),
+        });
+      }
+
+      const providerIdentity: ProviderIdentity = { authUserId, authEmail, emailVerified };
+      const decisionRes = await runWithTimeout(
+        Promise.resolve().then(() =>
+          this.identityResolver.resolveIdentityAndAuthorization({
+            authUserId,
+            authEmail,
+            emailVerified,
+            epochId,
+            sessionInstanceId,
+          })
+        ),
+        this.operationTimeoutMs
+      );
+
+      if (decisionRes.kind !== 'RESOLVED' || !isValidAuthorizationDecision(decisionRes.value)) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: 'CONNECTION_ERROR',
+          baseError: createSanitizedAuthError(
+            decisionRes.kind === 'TIMEOUT' ? 'AUTH_TIMEOUT' : 'AUTH_CONNECTION_ERROR',
+            'hydrate_resolver_failed'
+          ),
+        });
+      }
+
+      const decision = decisionRes.value;
+      if (decision.status !== 'AUTHORIZED') {
+        const targetState: AuthLifecycleState =
+          decision.status === 'DISABLED'
+            ? 'DISABLED'
+            : decision.status === 'PENDING_PROFILE_LINK'
+              ? 'PENDING_PROFILE_LINK'
+              : decision.status === 'CONNECTION_ERROR'
+                ? 'CONNECTION_ERROR'
+                : 'UNAUTHENTICATED';
+        const code =
+          decision.status === 'DISABLED'
+            ? 'AUTH_ACCOUNT_DISABLED'
+            : decision.status === 'PENDING_PROFILE_LINK'
+              ? 'AUTH_PROFILE_NOT_LINKED'
+              : decision.status === 'CONNECTION_ERROR'
+                ? 'AUTH_CONNECTION_ERROR'
+                : 'AUTH_ROLE_NOT_AUTHORIZED';
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState,
+          baseError: createSanitizedAuthError(code, decision.reasonCode),
+        });
+      }
+
+      const sessionFingerprint = computeNonReversibleSessionFingerprint(
+        epochId,
+        authUserId,
+        rawAccessToken
+      );
+
+      this.clearActiveOperationTracking(operationId);
+      const promoted = this.applyTransition({
+        nextState: 'AUTHENTICATED',
+        tokenRefreshStatus: 'IDLE',
+        roleValidationStatus: 'FRESH',
+        providerIdentity,
+        academicIdentity: decision.academicLink,
+        authorizedRole: decision.role,
+        activeOperationId: null,
+        activeEpochId: epochId,
+        sessionInstanceId,
+        sessionExpiresAtMs,
+        localCleanupStatus: 'NOT_ATTEMPTED',
+        localCleanupUnconfirmed: false,
+        retirementPending: false,
+        lastError: null,
+      });
+
+      if (!promoted) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: 'UNAUTHENTICATED',
+          baseError: createSanitizedAuthError('AUTH_INVALID_STATE_TRANSITION', 'hydrate_promotion_rejected'),
+        });
+      }
+
+      this.activeSessionFingerprint = sessionFingerprint;
+      this.attachSdkAuthListener();
+      const snap = this.getSnapshot();
+      return { ok: true, state: snap.state, operation: opCtx, snapshot: snap };
+    } catch {
+      this.clearActiveOperationTracking(operationId);
+      if (this.factory.isEpochOperational(epochId)) {
+        this.sealAndStartEpochRetirement(epochId, 'hydrate_unexpected_exception');
+      }
+      const err = createSanitizedAuthError('AUTH_PROVIDER_UNKNOWN_ERROR', 'hydrate_unexpected_exception');
+      this.applyTransition({ nextState: 'CONNECTION_ERROR', activeOperationId: null, lastError: err });
+      return this.makeFailureResult(opCtx, err);
+    }
+  }
+
+  /**
+   * Fase P1.2 — Cierre de sesión verificado y retiro completo de época.
+   * Ejecuta `signOut({ scope: 'local' })` confirmado (B4-A05) + `retireEpoch()`.
+   */
+  public async signOut(): Promise<AuthActionResult> {
+    const operationId = this.nextOperationId();
+    const emptyOp: AuthOperationContext = {
+      operationId,
+      epochId: this.snapshot.activeEpochId,
+      sessionInstanceId: this.snapshot.sessionInstanceId,
+    };
+
+    if (this.disposed) {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_OPERATION_CANCELLED', 'signOut_service_disposed')
+      );
+    }
+
+    const handle = this.factory.getActiveEpochHandle();
+    const prevState = this.snapshot.state;
+    const prevSessionId = this.snapshot.sessionInstanceId;
+
+    if (prevSessionId) {
+      this.invalidatedSessionInstanceIds.add(prevSessionId);
+    }
+    this.activeSessionFingerprint = null;
+
+    if (prevState === 'AUTHENTICATED' || prevState === 'PASSWORD_RECOVERY_REQUIRED') {
+      this.applyTransition({
+        nextState: 'SIGNING_OUT',
+        activeOperationId: operationId,
+      });
+    }
+
+    let localCleanupStatus: LocalCleanupStatus = 'NOT_ATTEMPTED';
+    let retirementConfirmed = true;
+
+    if (handle) {
+      const sdkClient = handle.client as unknown as MinimalSdkAuthClient;
+      localCleanupStatus = await this.executeConfirmedLocalSignOut(sdkClient, handle.epochId);
+      const retirement = await this.sealAndRetireEpochAwaited(handle.epochId);
+      retirementConfirmed = retirement.finalState === 'RETIRED' && retirement.storageSealed;
+    }
+
+    const localCleanupUnconfirmed =
+      handle !== null && (localCleanupStatus !== 'CONFIRMED' || !retirementConfirmed);
+
+    if (localCleanupUnconfirmed) {
+      const err = createSanitizedAuthError(
+        'AUTH_RETIREMENT_INCOMPLETE',
+        `signOut_cleanup_${localCleanupStatus.toLowerCase()}`
+      );
+      this.applyTransition({
+        nextState: 'CONNECTION_ERROR',
+        activeOperationId: null,
+        activeEpochId: null,
+        sessionInstanceId: null,
+        sessionExpiresAtMs: null,
+        localCleanupStatus,
+        localCleanupUnconfirmed: true,
+        retirementPending: false,
+        lastError: err,
+        isCriticalSecurityEvent: true,
+      });
+      return this.makeFailureResult(emptyOp, err);
+    }
+
+    this.applyTransition({
+      nextState: 'UNAUTHENTICATED',
+      providerIdentity: null,
+      academicIdentity: null,
+      authorizedRole: null,
+      activeOperationId: null,
+      activeEpochId: null,
+      sessionInstanceId: null,
+      sessionExpiresAtMs: null,
+      localCleanupStatus,
+      localCleanupUnconfirmed: false,
+      retirementPending: false,
+      lastError: null,
+    });
+
+    const snap = this.getSnapshot();
+    return { ok: true, state: snap.state, operation: emptyOp, snapshot: snap };
+  }
+
+  /**
+   * Fase P1.2 — Completa el alta controlada del expediente de alumno después de
+   * confirmar el correo electrónico (`complete_own_student_registration` — Migración 05).
+   * - Exige correo confirmado (`email_confirmed_at` / `confirmed_at`).
+   * - Jamás asigna roles privilegiados ni reclama expedientes existentes.
+   * - Si falla cualquier paso, ejecuta limpieza restrictiva común (`B4-A02`).
+   */
+  public async completeStudentRegistration(
+    credentials: SignInCredentialsInput,
+    profile: StudentProfileRegistrationInput
+  ): Promise<AuthActionResult> {
+    const operationId = this.nextOperationId();
+    const emptyOp: AuthOperationContext = {
+      operationId,
+      epochId: this.snapshot.activeEpochId,
+      sessionInstanceId: this.snapshot.sessionInstanceId,
+    };
+
+    if (this.disposed) {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_OPERATION_CANCELLED', 'completeReg_disposed')
+      );
+    }
+
+    const configCheck = resolveAuthConfiguration(this.getConfigInput());
+    if (!configCheck.ok || configCheck.config.mode !== 'SUPABASE_AUTH') {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError(
+          !configCheck.ok ? 'AUTH_CONFIG_INVALID' : 'AUTH_MODE_INCOMPATIBLE',
+          'completeReg_invalid_mode_or_config'
+        )
+      );
+    }
+
+    if (this.pendingRetirementPromise !== null) {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_RETIREMENT_IN_PROGRESS', 'completeReg_pending_retirement')
+      );
+    }
+
+    const email = typeof credentials.email === 'string' ? credentials.email.trim().toLowerCase() : '';
+    const password = typeof credentials.password === 'string' ? credentials.password : '';
+    if (!isValidEmailInput(email)) {
+      return this.makeFailureResult(
+        emptyOp,
+        createSanitizedAuthError('AUTH_INVALID_INPUT', 'completeReg_invalid_email')
+      );
+    }
+    const pwdErr = validatePasswordForRealMode(password, { isSignUp: false });
+    if (pwdErr) {
+      return this.makeFailureResult(emptyOp, pwdErr);
+    }
+
+    const handleOutcome = this.obtainOperationalEpochHandle();
+    if (!handleOutcome.ok) {
+      return this.makeFailureResult(emptyOp, handleOutcome.error);
+    }
+
+    const handle = handleOutcome.handle;
+    const epochId = handle.epochId;
+    const sessionInstanceId = this.nextSessionInstanceId(epochId);
+    const opCtx: AuthOperationContext = { operationId, epochId, sessionInstanceId };
+    const criticalAtStart = this.criticalEventVersion;
+    const sdkClient = handle.client as unknown as MinimalSdkAuthClient;
+
+    this.activeOperationId = operationId;
+    this.activeOperationEpochId = epochId;
+    this.activeOperationSessionInstanceId = sessionInstanceId;
+    this.activeOperationHadSessionIssued = false;
+
+    const enteredSigningIn = this.applyTransition({
+      nextState: 'SIGNING_IN',
+      activeOperationId: operationId,
+      activeEpochId: epochId,
+      sessionInstanceId: null,
+      sessionExpiresAtMs: null,
+      lastError: null,
+    });
+    if (!enteredSigningIn) {
+      this.clearActiveOperationTracking(operationId);
+      return this.makeFailureResult(
+        opCtx,
+        createSanitizedAuthError('AUTH_INVALID_STATE_TRANSITION', 'completeReg_transition_rejected')
+      );
+    }
+
+    try {
+      const signInOut = await runWithTimeout(
+        Promise.resolve().then(() => sdkClient.auth.signInWithPassword({ email, password })),
+        this.operationTimeoutMs
+      );
+
+      if (signInOut.kind !== 'RESOLVED' || !isStructurallyValidProviderEnvelope(signInOut.value)) {
+        this.clearActiveOperationTracking(operationId);
+        this.sealAndStartEpochRetirement(epochId, 'completeReg_signIn_failed');
+        const err = createSanitizedAuthError(
+          signInOut.kind === 'TIMEOUT' ? 'AUTH_TIMEOUT' : 'AUTH_CONNECTION_ERROR',
+          'completeReg_signIn_transport_error'
+        );
+        this.applyTransition({ nextState: 'CONNECTION_ERROR', activeOperationId: null, lastError: err });
+        return this.makeFailureResult(opCtx, err);
+      }
+
+      if (signInOut.value.error) {
+        this.clearActiveOperationTracking(operationId);
+        const mapped = mapProviderErrorToSanitizedAuthError(signInOut.value.error, 'signIn');
+        const targetState: AuthLifecycleState =
+          mapped.code === 'AUTH_EMAIL_VERIFICATION_PENDING' ? 'PENDING_EMAIL_VERIFICATION' : 'UNAUTHENTICATED';
+        this.applyTransition({ nextState: targetState, activeOperationId: null, lastError: mapped });
+        return this.makeFailureResult(opCtx, mapped);
+      }
+
+      const rawSession = signInOut.value.data?.session as MinimalSdkSession | null | undefined;
+      const rawUser = signInOut.value.data?.user as MinimalSdkAuthUser | null | undefined;
+      if (!rawSession || typeof rawSession.access_token !== 'string' || !rawUser || typeof rawUser.id !== 'string') {
+        this.clearActiveOperationTracking(operationId);
+        const err = createSanitizedAuthError('AUTH_EMAIL_VERIFICATION_PENDING', 'completeReg_no_active_session');
+        this.applyTransition({ nextState: 'PENDING_EMAIL_VERIFICATION', activeOperationId: null, lastError: err });
+        return this.makeFailureResult(opCtx, err);
+      }
+
+      this.activeOperationHadSessionIssued = true;
+      const rawAccessToken = rawSession.access_token.trim();
+      const sessionExpiresAtMs = parseProviderExpiresAtMs(rawSession);
+      const emailVerified = Boolean(rawUser.email_confirmed_at || rawUser.confirmed_at);
+
+      if (!emailVerified) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: 'PENDING_EMAIL_VERIFICATION',
+          baseError: createSanitizedAuthError('AUTH_EMAIL_VERIFICATION_PENDING', 'completeReg_email_not_confirmed'),
+        });
+      }
+
+      if (sessionExpiresAtMs === null || !evaluateTokenEffectiveValidity(sessionExpiresAtMs, this.now()).valid) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: 'SESSION_EXPIRED',
+          baseError: createSanitizedAuthError('AUTH_SESSION_EXPIRED', 'completeReg_token_expired'),
+        });
+      }
+
+      if (typeof sdkClient.rpc !== 'function') {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: 'CONNECTION_ERROR',
+          baseError: createSanitizedAuthError('AUTH_CONNECTION_ERROR', 'completeReg_rpc_unavailable'),
+        });
+      }
+
+      const rpcOut = await runWithTimeout(
+        Promise.resolve().then(() =>
+          sdkClient.rpc!('complete_own_student_registration', {
+            p_tipo_aspirante: profile.tipoAspirante,
+            p_boleta: profile.boleta ?? '',
+            p_rfc: profile.rfc,
+            p_nombre_completo: profile.nombreCompleto,
+            p_telefono: profile.telefono,
+            p_carrera: profile.carrera,
+            p_semestre: profile.semestre ?? null,
+            p_turno: profile.turno ?? null,
+            p_es_egresado: profile.esEgresado === true,
+          })
+        ),
+        this.operationTimeoutMs
+      );
+
+      if (rpcOut.kind !== 'RESOLVED' || rpcOut.value?.error) {
+        const rpcCode = rpcOut.kind === 'RESOLVED' ? rpcOut.value?.error?.code : undefined;
+        const mappedCode =
+          rpcOut.kind === 'TIMEOUT'
+            ? 'AUTH_TIMEOUT'
+            : rpcCode === '22023' || rpcCode === '23505' || rpcCode === '42501'
+              ? 'AUTH_REGISTRATION_REJECTED'
+              : 'AUTH_CONNECTION_ERROR';
+        const targetState: AuthLifecycleState =
+          mappedCode === 'AUTH_REGISTRATION_REJECTED' ? 'PENDING_PROFILE_LINK' : 'CONNECTION_ERROR';
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState,
+          baseError: createSanitizedAuthError(mappedCode, `completeReg_rpc_${rpcCode ?? rpcOut.kind.toLowerCase()}`),
+        });
+      }
+
+      // Resolver identidad autorizada desde servidor tras crear el expediente ALUMNO
+      const authUserId = rawUser.id.trim();
+      const authEmail = typeof rawUser.email === 'string' && rawUser.email.trim() ? rawUser.email.trim().toLowerCase() : email;
+      const decisionRes = await runWithTimeout(
+        Promise.resolve().then(() =>
+          this.identityResolver.resolveIdentityAndAuthorization({
+            authUserId,
+            authEmail,
+            emailVerified: true,
+            epochId,
+            sessionInstanceId,
+          })
+        ),
+        this.operationTimeoutMs
+      );
+
+      if (
+        decisionRes.kind !== 'RESOLVED' ||
+        !isValidAuthorizationDecision(decisionRes.value) ||
+        decisionRes.value.status !== 'AUTHORIZED' ||
+        decisionRes.value.role !== 'ALUMNO'
+      ) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: 'PENDING_PROFILE_LINK',
+          baseError: createSanitizedAuthError('AUTH_PROFILE_NOT_LINKED', 'completeReg_post_resolve_failed'),
+        });
+      }
+
+      const sessionFingerprint = computeNonReversibleSessionFingerprint(epochId, authUserId, rawAccessToken);
+      this.clearActiveOperationTracking(operationId);
+      const promoted = this.applyTransition({
+        nextState: 'AUTHENTICATED',
+        tokenRefreshStatus: 'IDLE',
+        roleValidationStatus: 'FRESH',
+        providerIdentity: { authUserId, authEmail, emailVerified: true },
+        academicIdentity: decisionRes.value.academicLink,
+        authorizedRole: decisionRes.value.role,
+        activeOperationId: null,
+        activeEpochId: epochId,
+        sessionInstanceId,
+        sessionExpiresAtMs,
+        localCleanupStatus: 'NOT_ATTEMPTED',
+        localCleanupUnconfirmed: false,
+        retirementPending: false,
+        lastError: null,
+      });
+
+      if (!promoted) {
+        return await this.cleanupUnauthorizedProviderSession({
+          operationId,
+          opCtx,
+          epochId,
+          sessionInstanceId,
+          criticalAtStart,
+          handle,
+          sdkClient,
+          targetState: 'UNAUTHENTICATED',
+          baseError: createSanitizedAuthError('AUTH_INVALID_STATE_TRANSITION', 'completeReg_promotion_rejected'),
+        });
+      }
+
+      this.activeSessionFingerprint = sessionFingerprint;
+      this.attachSdkAuthListener();
+      const snap = this.getSnapshot();
+      return { ok: true, state: snap.state, operation: opCtx, snapshot: snap };
+    } catch {
+      this.clearActiveOperationTracking(operationId);
+      if (this.factory.isEpochOperational(epochId)) {
+        this.sealAndStartEpochRetirement(epochId, 'completeReg_unexpected_exception');
+      }
+      const err = createSanitizedAuthError('AUTH_PROVIDER_UNKNOWN_ERROR', 'completeReg_unexpected_exception');
+      this.applyTransition({ nextState: 'CONNECTION_ERROR', activeOperationId: null, lastError: err });
+      return this.makeFailureResult(opCtx, err);
+    }
   }
 
   /**

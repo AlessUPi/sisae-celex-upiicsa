@@ -4,6 +4,7 @@ import { Calendar, ChevronLeft, Printer, Clock, FileCheck2 } from 'lucide-react'
 interface CalendarPageProps {
   onBack: () => void;
   onOpenPreRegister: () => void;
+  isRemoteMode?: boolean;
 }
 
 interface CalendarEvent {
@@ -75,7 +76,8 @@ const OFFICIAL_CALENDAR_EVENTS: CalendarEvent[] = [
 
 export const CalendarPage: React.FC<CalendarPageProps> = ({
   onBack,
-  onOpenPreRegister
+  onOpenPreRegister,
+  isRemoteMode = false,
 }) => {
   const getBadgeStyle = (estado: CalendarEvent['estado']) => {
     switch (estado) {
@@ -163,7 +165,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
               }}
             >
               <FileCheck2 size={15} />
-              <span>Iniciar prerregistro</span>
+              <span>{isRemoteMode ? 'Iniciar prerregistro en línea' : 'Iniciar prerregistro'}</span>
             </button>
           </div>
         </div>

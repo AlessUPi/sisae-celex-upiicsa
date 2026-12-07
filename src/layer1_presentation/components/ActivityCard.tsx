@@ -7,35 +7,49 @@ import {
   ArrowUpRight,
   FileCheck2
 } from 'lucide-react';
-import type { CelexCourse } from '../../types';
+import type { AcademicLanguage, CelexCourse } from '../../types';
 import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
-import { GENERIC_LANGUAGE_VISUAL_URI } from '../../utils/languageVisuals';
+import { GENERIC_LANGUAGE_VISUAL_URI, resolveLanguageVisual } from '../../utils/languageVisuals';
 
 interface ActivityCardProps {
   activity: CelexCourse;
   onViewDetails: (activity: CelexCourse) => void;
   onEnrollDirectly?: (activity: CelexCourse) => void;
   isEnrolled?: boolean;
+  hasActiveRequest?: boolean;
+  onViewActiveRequest?: () => void;
+  languagesCatalog?: readonly Pick<AcademicLanguage, 'id' | 'nombre' | 'codigo' | 'flagAssetId' | 'activo'>[];
+  isRemoteMode?: boolean;
 }
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({
   activity,
   onViewDetails,
   onEnrollDirectly,
-  isEnrolled = false
+  isEnrolled = false,
+  hasActiveRequest = false,
+  onViewActiveRequest,
+  languagesCatalog,
+  isRemoteMode = false,
 }) => {
   // Nomenclatura institucional de grupos no confusa con MCER (Lámina 3.4)
   const codigoGrupo = activity.codigoGrupo || activity.subnivel || 'BAS-01';
 
   // Disponibilidad de lugares conforme a fórmula institucional (Lámina 3.5):
-  // Lugares disponibles = Capacidad máxima - Inscripciones confirmadas - Reservas activas
+  // En modo SUPABASE_AUTH jamás se simulan reservas locales ni se presenta 0 como dato
+  // confirmado cuando aún no se han consultado las solicitudes (integración en P1.4B).
   const capacidad = activity.cupoMaximo || 25;
   const inscritos = activity.cupoOcupado;
-  const reservas = activity.reservasActivas ?? Math.min(2, Math.max(0, capacidad - inscritos));
+  const hasKnownReservations = !isRemoteMode || typeof activity.reservasActivas === 'number';
+  const reservas = isRemoteMode
+    ? (typeof activity.reservasActivas === 'number' ? activity.reservasActivas : 0)
+    : activity.reservasActivas ?? Math.min(2, Math.max(0, capacidad - inscritos));
   const availableSlots = Math.max(0, capacidad - inscritos - reservas);
 
   const inscritosPct = Math.min(100, (inscritos / capacidad) * 100);
-  const reservasPct = Math.min(100 - inscritosPct, (reservas / capacidad) * 100);
+  const reservasPct = hasKnownReservations
+    ? Math.min(100 - inscritosPct, (reservas / capacidad) * 100)
+    : 0;
   const disponiblesPct = Math.max(0, 100 - inscritosPct - reservasPct);
 
   const isNoSlots = availableSlots === 0;
@@ -45,7 +59,18 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   const availabilityBadgeBg = isNoSlots ? 'var(--color-danger-bg)' : isLastSlots ? 'var(--color-warning-bg)' : 'var(--color-success-bg)';
   const availabilityText = isNoSlots ? 'Cupo agotado' : isLastSlots ? 'Últimos lugares' : 'Disponible';
 
-  const resolvedVisual = academicCatalogReader.resolveCourseVisual(activity.idioma);
+  const matchedRemoteLang = languagesCatalog?.find(
+    (l) => l.nombre.trim().toLowerCase() === activity.idioma.trim().toLowerCase()
+  );
+  const resolvedVisual = matchedRemoteLang
+    ? resolveLanguageVisual({
+        nombre: matchedRemoteLang.nombre,
+        codigo: matchedRemoteLang.codigo,
+        flagAssetId: matchedRemoteLang.flagAssetId,
+      })
+    : isRemoteMode
+    ? resolveLanguageVisual({ nombre: activity.idioma })
+    : academicCatalogReader.resolveCourseVisual(activity.idioma);
   const [imageSrc, setImageSrc] = useState<string>(resolvedVisual.imageUri);
   const [fallbackApplied, setFallbackApplied] = useState<boolean>(false);
 
@@ -147,6 +172,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             </div>
             <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>
               {activity.turno}
+              {activity.semestrePeriodo ? (
+                <span data-testid="card-period-label"> · Periodo {activity.semestrePeriodo}</span>
+              ) : null}
             </div>
           </div>
 
@@ -266,7 +294,11 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
               width: '100%',
               marginBottom: '0.55rem'
             }}
-            title={`Inscritos: ${inscritos} | En Reserva: ${reservas} | Disponibles: ${availableSlots}`}
+            title={
+              hasKnownReservations
+                ? `Inscritos: ${inscritos} | En Reserva: ${reservas} | Disponibles: ${availableSlots}`
+                : `Inscritos: ${inscritos} | Reservas: no disponible hasta P1.4B | Lugares sin inscripción: ${availableSlots}`
+            }
           >
             <div
               style={{
@@ -275,13 +307,15 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 transition: 'width 0.3s ease'
               }}
             />
-            <div
-              style={{
-                width: `${reservasPct}%`,
-                backgroundColor: '#916733',
-                transition: 'width 0.3s ease'
-              }}
-            />
+            {hasKnownReservations && (
+              <div
+                style={{
+                  width: `${reservasPct}%`,
+                  backgroundColor: '#916733',
+                  transition: 'width 0.3s ease'
+                }}
+              />
+            )}
             <div
               style={{
                 width: `${disponiblesPct}%`,
@@ -305,10 +339,21 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
               <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#59152F', display: 'inline-block' }} />
               <span>{inscritos} inscritos</span>
             </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#916733', display: 'inline-block' }} />
-              <span>{reservas} reserva</span>
-            </span>
+            {hasKnownReservations ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#916733', display: 'inline-block' }} />
+                <span>{reservas} reserva</span>
+              </span>
+            ) : (
+              <span
+                data-testid="remote-reservations-unavailable"
+                title="El conteo de solicitudes en reserva estará disponible al integrar P1.4B"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--text-muted)' }}
+              >
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: 'var(--border-color)', display: 'inline-block' }} />
+                <span>Reservas: no disponible (P1.4B)</span>
+              </span>
+            )}
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#18794E', display: 'inline-block' }} />
               <span>{availableSlots} libres</span>
@@ -333,6 +378,24 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           {isEnrolled ? (
             <button className="btn btn-sm" disabled style={{ backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', border: '1px solid var(--color-success)' }}>
               Inscrito
+            </button>
+          ) : hasActiveRequest ? (
+            <button
+              type="button"
+              data-testid={`card-active-request-${activity.id}`}
+              onClick={() => (onViewActiveRequest ? onViewActiveRequest() : onViewDetails(activity))}
+              className="btn btn-sm btn-secondary"
+              style={{
+                flex: 1.2,
+                backgroundColor: 'var(--color-warning-bg)',
+                color: 'var(--header-title-color)',
+                border: '1px solid var(--color-warning)',
+                fontWeight: 700,
+              }}
+              title="Ya cuentas con una solicitud activa en trámite para este grupo"
+            >
+              <FileCheck2 size={14} />
+              <span>Solicitud activa · Ver</span>
             </button>
           ) : (
             <button

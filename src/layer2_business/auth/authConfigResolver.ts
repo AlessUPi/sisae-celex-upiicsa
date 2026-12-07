@@ -30,11 +30,27 @@ import {
   validateSupabaseEndpointUrl,
   type EndpointValidationResult,
 } from './authPolicyCore';
+import {
+  ALL_AUTHORIZED_SUPABASE_ORIGINS,
+  ALL_AUTHORIZED_SUPABASE_WS_ORIGINS,
+  AUTHORIZED_PRODUCTION_FRONTEND_ORIGINS,
+  AUTHORIZED_REMOTE_SUPABASE_ORIGINS,
+  AUTHORIZED_REMOTE_SUPABASE_WS_ORIGINS,
+  deriveAuthorizedWsOriginFromHttpOrigin,
+  isProductionFrontendHostname,
+} from './remoteAuthorizedOrigins';
 import { sha256Hex128 } from './sha256';
 
 export {
+  ALL_AUTHORIZED_SUPABASE_ORIGINS,
+  ALL_AUTHORIZED_SUPABASE_WS_ORIGINS,
+  AUTHORIZED_PRODUCTION_FRONTEND_ORIGINS,
+  AUTHORIZED_REMOTE_SUPABASE_ORIGINS,
+  AUTHORIZED_REMOTE_SUPABASE_WS_ORIGINS,
   AUTHORIZED_SUPABASE_ORIGINS,
   AUTHORIZED_SUPABASE_WS_ORIGINS,
+  deriveAuthorizedWsOriginFromHttpOrigin,
+  isProductionFrontendHostname,
   validateSupabaseEndpointUrl,
   type EndpointValidationResult,
 };
@@ -165,8 +181,14 @@ export function resolveAuthConfiguration(input: AuthConfigInput): AuthConfigurat
     );
   }
 
-  // 3. Rama DEMO_ISOLATED (ignora cualquier URL o llave pública Supabase; 0 conexiones)
+  // 3. Rama DEMO_ISOLATED (prohibida en despliegues productivos oficiales; 0 conexiones en local)
   if (resolvedMode === 'DEMO_ISOLATED') {
+    if (isProductionFrontendHostname(input.hostname)) {
+      return makeConfigError(
+        'CONFIG_CONTRADICTORY_BUILD_FLAGS',
+        'Configuración bloqueada: la modalidad DEMO_ISOLATED y las credenciales locales están prohibidas en el entorno productivo.'
+      );
+    }
     const namespace = deriveAuthNamespace('DEMO_ISOLATED', 'demo', null);
     const config: AuthConfiguration = {
       mode: 'DEMO_ISOLATED',
@@ -194,7 +216,7 @@ export function resolveAuthConfiguration(input: AuthConfigInput): AuthConfigurat
 
   const endpointCheck = validateSupabaseEndpointUrl(
     input.rawSupabaseUrl,
-    input.authorizedOrigins ?? AUTHORIZED_SUPABASE_ORIGINS
+    input.authorizedOrigins ?? ALL_AUTHORIZED_SUPABASE_ORIGINS
   );
   if (!endpointCheck.ok) {
     return makeConfigError(endpointCheck.code, endpointCheck.userMessage);

@@ -6,30 +6,52 @@ import {
   FileCheck2,
   Landmark
 } from 'lucide-react';
-import type { CelexCourse, AuthSession } from '../../types';
+import type { AcademicLanguage, CelexCourse, AuthSession } from '../../types';
 import { academicCatalogReader } from '../../layer2_business/catalogReadContracts';
 import { validateCourseOpenForPreRegistration } from '../../layer2_business/enrollmentService';
-import { GENERIC_LANGUAGE_VISUAL_URI } from '../../utils/languageVisuals';
+import { GENERIC_LANGUAGE_VISUAL_URI, resolveLanguageVisual } from '../../utils/languageVisuals';
 
 interface ActivityDetailModalProps {
   activity: CelexCourse | null;
   session?: AuthSession;
   isEnrolled: boolean;
+  hasActiveRequest?: boolean;
+  onViewActiveRequest?: () => void;
   onClose: () => void;
   onStartPreRegister: (course: CelexCourse) => void;
   onOpenAuth?: () => void;
+  languagesCatalog?: readonly AcademicLanguage[];
+  isRemoteMode?: boolean;
 }
 
 export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
   activity,
   session: _session,
   isEnrolled,
+  hasActiveRequest = false,
+  onViewActiveRequest,
   onClose,
   onStartPreRegister,
-  onOpenAuth: _onOpenAuth
+  onOpenAuth: _onOpenAuth,
+  languagesCatalog,
+  isRemoteMode = false,
 }) => {
+  const matchedRemoteLang =
+    activity && languagesCatalog
+      ? languagesCatalog.find(
+          (l) => l.nombre.trim().toLowerCase() === activity.idioma.trim().toLowerCase()
+        )
+      : undefined;
   const resolvedVisual = activity
-    ? academicCatalogReader.resolveCourseVisual(activity.idioma)
+    ? matchedRemoteLang
+      ? resolveLanguageVisual({
+          nombre: matchedRemoteLang.nombre,
+          codigo: matchedRemoteLang.codigo,
+          flagAssetId: matchedRemoteLang.flagAssetId,
+        })
+      : isRemoteMode
+      ? resolveLanguageVisual({ nombre: activity.idioma })
+      : academicCatalogReader.resolveCourseVisual(activity.idioma)
     : null;
   const [imageSrc, setImageSrc] = useState<string>(
     resolvedVisual?.imageUri || GENERIC_LANGUAGE_VISUAL_URI
@@ -50,8 +72,27 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
     }
   };
 
-  const eligibility = validateCourseOpenForPreRegistration(activity);
-  const isFull = eligibility.code === 'COURSE_FULL' || activity.cupoOcupado >= activity.cupoMaximo;
+  const remoteReserved = isRemoteMode && typeof activity.reservasActivas === 'number'
+    ? Math.max(0, activity.reservasActivas)
+    : 0;
+  const remoteAvailable = Math.max(0, activity.cupoMaximo - activity.cupoOcupado - remoteReserved);
+  const eligibility = isRemoteMode
+    ? {
+        allowed:
+          activity.activa &&
+          (!matchedRemoteLang || matchedRemoteLang.activo) &&
+          remoteAvailable > 0,
+        code: !activity.activa
+          ? ('COURSE_INACTIVE' as const)
+          : matchedRemoteLang && !matchedRemoteLang.activo
+          ? ('LANGUAGE_INACTIVE' as const)
+          : remoteAvailable <= 0
+          ? ('COURSE_FULL' as const)
+          : ('OK' as const),
+        availableSlots: remoteAvailable,
+      }
+    : validateCourseOpenForPreRegistration(activity);
+  const isFull = eligibility.code === 'COURSE_FULL' || (isRemoteMode ? remoteAvailable <= 0 : activity.cupoOcupado >= activity.cupoMaximo);
   const isLanguageInactive = eligibility.code === 'LANGUAGE_INACTIVE';
   const isCourseInactive = eligibility.code === 'COURSE_INACTIVE';
   const availableSlots =
@@ -118,9 +159,14 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
               <span className="badge badge-gold" style={{ marginBottom: '0.5rem', marginRight: '0.5rem' }}>
                 {activity.idioma} • {activity.subnivel || activity.nivel}
               </span>
-              <span className="badge badge-guinda" style={{ backgroundColor: 'rgba(108,29,69,0.9)', color: '#ffffff' }}>
+              <span className="badge badge-guinda" style={{ backgroundColor: 'rgba(108,29,69,0.9)', color: '#ffffff', marginRight: '0.5rem' }}>
                 {activity.modalidad}
               </span>
+              {activity.semestrePeriodo && (
+                <span className="badge badge-gold" data-testid="modal-period-badge">
+                  Periodo {activity.semestrePeriodo}
+                </span>
+              )}
               <h2 style={{ color: '#ffffff', fontSize: '1.6rem', fontWeight: 800, textShadow: '0 2px 6px rgba(0,0,0,0.8)', marginTop: '0.35rem' }}>
                 {activity.nombre}
               </h2>
@@ -237,7 +283,7 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', fontSize: '0.85rem' }}>
               <div><strong>Banco (simulado):</strong> BBVA México</div>
               <div><strong>Convenio CIE (demo):</strong> 1849201</div>
-              <div><strong>Concepto:</strong> CELEX UPIICSA 2026-2</div>
+              <div><strong>Concepto:</strong> CELEX UPIICSA {activity.semestrePeriodo || 'Vigente'}</div>
               <div><strong>Referencia:</strong> Tu Boleta o RFC</div>
             </div>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.65rem', lineHeight: 1.45 }}>
@@ -284,6 +330,27 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
             {isEnrolled ? (
               <div className="badge badge-success" style={{ padding: '0.6rem 1rem', fontSize: '0.9rem' }}>
                 ✓ Ya estás inscrito en este curso
+              </div>
+            ) : hasActiveRequest ? (
+              <div
+                data-testid="detail-modal-active-request"
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem' }}
+              >
+                <span className="badge badge-gold" style={{ padding: '0.55rem 0.9rem', fontSize: '0.86rem' }}>
+                  Solicitud activa en trámite
+                </span>
+                {onViewActiveRequest && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onViewActiveRequest();
+                    }}
+                    className="btn btn-primary btn-sm"
+                  >
+                    Ir a Mis solicitudes
+                  </button>
+                )}
               </div>
             ) : isLanguageInactive ? (
               <div className="badge badge-danger" style={{ padding: '0.6rem 1rem', fontSize: '0.9rem' }}>
