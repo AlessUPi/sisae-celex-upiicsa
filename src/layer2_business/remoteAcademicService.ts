@@ -33,6 +33,7 @@ import {
 } from './coordinationRules';
 import {
   remoteAcademicRepository,
+  type PublicQueryOptions,
   type RemoteAcademicErrorCode,
   type RemoteAcademicRepository,
   type RemoteAcademicTeacher,
@@ -230,14 +231,18 @@ export class RemoteAcademicService {
   // -------------------------------------------------------------------------
   // 1. OFERTA PÚBLICA Y DEL ALUMNO
   // -------------------------------------------------------------------------
-  public async listPublicOffer(): Promise<RemoteAcademicServiceResult<RemotePublicOfferPayload>> {
-    const res = await this.repo.listPublicOffer();
+  public async listPublicOffer(
+    options?: PublicQueryOptions
+  ): Promise<RemoteAcademicServiceResult<RemotePublicOfferPayload>> {
+    const res = await this.repo.listPublicOffer(options);
     if (!res.ok) return res;
     return { ok: true, data: res.data };
   }
 
-  public async listPublicAnnouncements(): Promise<RemoteAcademicServiceResult<Announcement[]>> {
-    const res = await this.repo.listPublicAnnouncements();
+  public async listPublicAnnouncements(
+    options?: PublicQueryOptions
+  ): Promise<RemoteAcademicServiceResult<Announcement[]>> {
+    const res = await this.repo.listPublicAnnouncements(options);
     if (!res.ok) return res;
     return { ok: true, data: res.data };
   }

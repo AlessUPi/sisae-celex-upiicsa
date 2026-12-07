@@ -37,7 +37,20 @@ export type RemoteCatalogErrorCode =
   | 'DUPLICATE_ENTRY'
   | 'VALIDATION_ERROR'
   | 'NOT_FOUND'
+  | 'CANCELLED'
   | 'CONNECTION_ERROR';
+
+export interface PublicCatalogQueryOptions {
+  readonly signal?: AbortSignal;
+}
+
+function isIntentionalAbortError(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') {
+    return true;
+  }
+  return false;
+}
 
 export type RemoteCatalogRepoResult<T> =
   | { readonly ok: true; readonly data: T }
@@ -308,9 +321,20 @@ export class RemoteCatalogRepository {
     return { ok: true, data: client };
   }
 
-  private async publicPostgrestGet(pathWithQuery: string): Promise<RemoteCatalogRepoResult<Record<string, unknown>[]>> {
+  private async publicPostgrestGet(
+    pathWithQuery: string,
+    options?: PublicCatalogQueryOptions
+  ): Promise<RemoteCatalogRepoResult<Record<string, unknown>[]>> {
     const modeCheck = this.assertRemoteMode();
     if (!modeCheck.ok) return modeCheck;
+
+    if (options?.signal?.aborted) {
+      return {
+        ok: false,
+        code: 'CANCELLED',
+        error: 'Consulta pública de catálogo cancelada por una actualización más reciente.',
+      };
+    }
 
     const resolved = getResolvedAuthConfiguration();
     const rawInput = getActiveAuthConfigInput();
@@ -344,6 +368,7 @@ export class RemoteCatalogRepository {
           Authorization: `Bearer ${anonKey}`,
           Accept: 'application/json',
         },
+        ...(options?.signal ? { signal: options.signal } : {}),
       });
 
       if (!response.ok) {
@@ -367,7 +392,14 @@ export class RemoteCatalogRepository {
         };
       }
       return { ok: true, data: data as Record<string, unknown>[] };
-    } catch {
+    } catch (err) {
+      if (isIntentionalAbortError(err, options?.signal)) {
+        return {
+          ok: false,
+          code: 'CANCELLED',
+          error: 'Consulta pública de catálogo cancelada por una actualización más reciente.',
+        };
+      }
       return {
         ok: false,
         code: 'CONNECTION_ERROR',
@@ -377,16 +409,20 @@ export class RemoteCatalogRepository {
   }
 
   // -------------------------------------------------------------------------
-  // LECTURAS PÚBLICAS (ANON O AUTHENTICATED, SOLO ACTIVOS POR RLS)
+  // LECTURAS PÚBLICAS (SOLO ACTIVOS POR RLS — DESACOPLADAS DE ÉPOCA INC-PROD-001)
+  // `clientOverride` se conserva únicamente para pruebas unitarias controladas
+  // sin fallback hacia la red real si el cliente inyectado falla.
   // -------------------------------------------------------------------------
-  public async listPublicActiveCareers(): Promise<RemoteCatalogRepoResult<AcademicCareer[]>> {
+  public async listPublicActiveCareers(
+    options?: PublicCatalogQueryOptions
+  ): Promise<RemoteCatalogRepoResult<AcademicCareer[]>> {
     const modeCheck = this.assertRemoteMode();
     if (!modeCheck.ok) return modeCheck;
 
-    const authClient = this.getOperationalAuthenticatedClient();
-    if (authClient) {
+    const injectedClient = this.clientOverride;
+    if (injectedClient) {
       try {
-        const { data, error } = await authClient
+        const { data, error } = await injectedClient
           .from('carreras_celex')
           .select('id, clave, nombre, tipo_programa, unidad_academica, activo, fecha_creacion, fecha_actualizacion')
           .eq('activo', true)
@@ -398,7 +434,14 @@ export class RemoteCatalogRepository {
           ok: true,
           data: ((data ?? []) as Record<string, unknown>[]).map(mapCareerRow),
         };
-      } catch {
+      } catch (err) {
+        if (isIntentionalAbortError(err, options?.signal)) {
+          return {
+            ok: false,
+            code: 'CANCELLED',
+            error: 'Consulta pública de carreras cancelada.',
+          };
+        }
         return {
           ok: false,
           code: 'CONNECTION_ERROR',
@@ -408,20 +451,23 @@ export class RemoteCatalogRepository {
     }
 
     const res = await this.publicPostgrestGet(
-      '/rest/v1/carreras_celex?select=id,clave,nombre,tipo_programa,unidad_academica,activo,fecha_creacion,fecha_actualizacion&activo=eq.true&order=nombre.asc'
+      '/rest/v1/carreras_celex?select=id,clave,nombre,tipo_programa,unidad_academica,activo,fecha_creacion,fecha_actualizacion&activo=eq.true&order=nombre.asc',
+      options
     );
     if (!res.ok) return res;
     return { ok: true, data: res.data.map(mapCareerRow) };
   }
 
-  public async listPublicActiveLanguages(): Promise<RemoteCatalogRepoResult<AcademicLanguage[]>> {
+  public async listPublicActiveLanguages(
+    options?: PublicCatalogQueryOptions
+  ): Promise<RemoteCatalogRepoResult<AcademicLanguage[]>> {
     const modeCheck = this.assertRemoteMode();
     if (!modeCheck.ok) return modeCheck;
 
-    const authClient = this.getOperationalAuthenticatedClient();
-    if (authClient) {
+    const injectedClient = this.clientOverride;
+    if (injectedClient) {
       try {
-        const { data, error } = await authClient
+        const { data, error } = await injectedClient
           .from('idiomas_celex')
           .select('id, nombre, codigo, descripcion, flag_asset_id, activo, fecha_creacion, fecha_actualizacion')
           .eq('activo', true)
@@ -433,7 +479,14 @@ export class RemoteCatalogRepository {
           ok: true,
           data: ((data ?? []) as Record<string, unknown>[]).map(mapLanguageRow),
         };
-      } catch {
+      } catch (err) {
+        if (isIntentionalAbortError(err, options?.signal)) {
+          return {
+            ok: false,
+            code: 'CANCELLED',
+            error: 'Consulta pública de idiomas cancelada.',
+          };
+        }
         return {
           ok: false,
           code: 'CONNECTION_ERROR',
@@ -443,7 +496,8 @@ export class RemoteCatalogRepository {
     }
 
     const res = await this.publicPostgrestGet(
-      '/rest/v1/idiomas_celex?select=id,nombre,codigo,descripcion,flag_asset_id,activo,fecha_creacion,fecha_actualizacion&activo=eq.true&order=nombre.asc'
+      '/rest/v1/idiomas_celex?select=id,nombre,codigo,descripcion,flag_asset_id,activo,fecha_creacion,fecha_actualizacion&activo=eq.true&order=nombre.asc',
+      options
     );
     if (!res.ok) return res;
     return { ok: true, data: res.data.map(mapLanguageRow) };

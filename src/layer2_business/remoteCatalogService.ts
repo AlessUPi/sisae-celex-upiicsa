@@ -35,6 +35,7 @@ import type { LanguageCatalogRowSummary } from './coordinationService';
 import { normalizeCareerTextKey } from '../layer3_data/careerCatalogRepository';
 import {
   remoteCatalogRepository,
+  type PublicCatalogQueryOptions,
   type RemoteCatalogErrorCode,
   type RemoteCatalogRepository,
 } from '../layer3_data/remoteCatalogRepository';
@@ -242,14 +243,18 @@ export class RemoteCatalogService {
   // -------------------------------------------------------------------------
   // CONSUMIDORES PÚBLICOS / TRANSVERSALES (SOLO ACTIVOS DESDE SUPABASE)
   // -------------------------------------------------------------------------
-  public async listPublicActiveCareers(): Promise<RemoteCatalogServiceResult<AcademicCareer[]>> {
-    const res = await this.repo.listPublicActiveCareers();
+  public async listPublicActiveCareers(
+    options?: PublicCatalogQueryOptions
+  ): Promise<RemoteCatalogServiceResult<AcademicCareer[]>> {
+    const res = await this.repo.listPublicActiveCareers(options);
     if (!res.ok) return res;
     return { ok: true, data: res.data };
   }
 
-  public async listPublicActiveLanguages(): Promise<RemoteCatalogServiceResult<AcademicLanguage[]>> {
-    const res = await this.repo.listPublicActiveLanguages();
+  public async listPublicActiveLanguages(
+    options?: PublicCatalogQueryOptions
+  ): Promise<RemoteCatalogServiceResult<AcademicLanguage[]>> {
+    const res = await this.repo.listPublicActiveLanguages(options);
     if (!res.ok) return res;
     return { ok: true, data: res.data };
   }

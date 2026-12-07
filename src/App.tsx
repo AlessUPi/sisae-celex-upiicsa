@@ -257,12 +257,14 @@ function AppContent() {
   const [remoteOfferLoading, setRemoteOfferLoading] = useState<boolean>(() => remoteModeActive);
   const [remoteOfferError, setRemoteOfferError] = useState<string | null>(null);
   const [remoteOfferReloadTick, setRemoteOfferReloadTick] = useState<number>(0);
+  const remoteOfferRequestSeqRef = useRef<number>(0);
 
   // Fase P1.4A.1 — Cartelera pública de convocatorias desde Supabase (sin fallback local)
   const [remotePublicAnnouncements, setRemotePublicAnnouncements] = useState<Announcement[]>([]);
   const [remoteAnnouncementsLoading, setRemoteAnnouncementsLoading] = useState<boolean>(() => remoteModeActive);
   const [remoteAnnouncementsError, setRemoteAnnouncementsError] = useState<string | null>(null);
   const [remoteAnnouncementsReloadTick, setRemoteAnnouncementsReloadTick] = useState<number>(0);
+  const remoteAnnouncementsRequestSeqRef = useRef<number>(0);
 
   // Fase P1.4B — Estado de cursos inscritos / con solicitud activa del alumno remoto y avisos fuera del modal
   const [remoteStudentEnrolledIds, setRemoteStudentEnrolledIds] = useState<string[]>([]);
@@ -403,6 +405,14 @@ function AppContent() {
     setCoordInitialSubTab(undefined);
     setStudentDashboardInitialTab(undefined);
     setInactivityModalOpen(false);
+    // Limpieza inmediata de estado privado y avisos de la sesión saliente (INC-PROD-001)
+    setRemoteStudentEnrolledIds([]);
+    setRemoteStudentActiveReqCourseIds([]);
+    setRemoteRolePreregNotice(null);
+    setRemotePreregBanner(null);
+    setIsPreRegisterModalOpen(false);
+    setPreRegisterCourse(null);
+    setReceiptEnrollment(null);
 
     try {
       localStorage.removeItem(NAV_STORAGE_KEY);
@@ -612,18 +622,23 @@ function AppContent() {
     }
   }, [darkMode]);
 
-  // Fase P1.4A: Carga y suscripción reactiva de oferta académica pública desde Supabase
+  // Fase P1.4A / INC-PROD-001: Carga y suscripción reactiva de oferta académica pública desde Supabase.
+  // Desacoplada de session.isAuthenticated para evitar recargas redundantes y cancelaciones durante SIGNING_OUT;
+  // utiliza secuencia monotónica + AbortController local para descartar respuestas obsoletas sin ocultar errores reales.
   useEffect(() => {
     if (!remoteModeActive) return;
+    const requestSeq = ++remoteOfferRequestSeqRef.current;
     let cancelled = false;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
     setRemoteOfferLoading(true);
     setRemoteOfferError(null);
 
     void remoteAcademicService
-      .listPublicOffer()
+      .listPublicOffer({ signal: controller?.signal })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled || requestSeq !== remoteOfferRequestSeqRef.current) return;
         if (!res.ok) {
+          if (res.code === 'CANCELLED') return;
           setRemoteOfferError(res.error || 'No fue posible consultar la oferta académica en Supabase.');
           setRemotePublicActivities([]);
           setRemoteActiveLanguages([]);
@@ -634,7 +649,10 @@ function AppContent() {
         }
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled || requestSeq !== remoteOfferRequestSeqRef.current) return;
+        if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') {
+          return;
+        }
         setRemoteOfferError(
           err instanceof Error ? err.message : 'Error al consultar la oferta académica en Supabase.'
         );
@@ -642,28 +660,33 @@ function AppContent() {
         setRemoteActiveLanguages([]);
       })
       .finally(() => {
-        if (!cancelled) {
+        if (!cancelled && requestSeq === remoteOfferRequestSeqRef.current) {
           setRemoteOfferLoading(false);
         }
       });
 
     return () => {
       cancelled = true;
+      controller?.abort();
     };
-  }, [remoteModeActive, remoteOfferReloadTick, session.isAuthenticated]);
+  }, [remoteModeActive, remoteOfferReloadTick]);
 
-  // Fase P1.4A.1: Consulta remota de convocatorias oficiales (diferencia carga, vacío y error sin fallback)
+  // Fase P1.4A.1 / INC-PROD-001: Consulta remota de convocatorias oficiales (diferencia carga, vacío y error sin fallback).
+  // Desacoplada de session.isAuthenticated con protección monotónica contra respuestas obsoletas.
   useEffect(() => {
     if (!remoteModeActive) return;
+    const requestSeq = ++remoteAnnouncementsRequestSeqRef.current;
     let cancelled = false;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
     setRemoteAnnouncementsLoading(true);
     setRemoteAnnouncementsError(null);
 
     void remoteAcademicService
-      .listPublicAnnouncements()
+      .listPublicAnnouncements({ signal: controller?.signal })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled || requestSeq !== remoteAnnouncementsRequestSeqRef.current) return;
         if (!res.ok) {
+          if (res.code === 'CANCELLED') return;
           setRemoteAnnouncementsError(
             res.error || 'No fue posible consultar las convocatorias oficiales en Supabase.'
           );
@@ -674,22 +697,26 @@ function AppContent() {
         }
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled || requestSeq !== remoteAnnouncementsRequestSeqRef.current) return;
+        if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') {
+          return;
+        }
         setRemoteAnnouncementsError(
           err instanceof Error ? err.message : 'Error de conexión al consultar las convocatorias oficiales.'
         );
         setRemotePublicAnnouncements([]);
       })
       .finally(() => {
-        if (!cancelled) {
+        if (!cancelled && requestSeq === remoteAnnouncementsRequestSeqRef.current) {
           setRemoteAnnouncementsLoading(false);
         }
       });
 
     return () => {
       cancelled = true;
+      controller?.abort();
     };
-  }, [remoteModeActive, remoteAnnouncementsReloadTick, session.isAuthenticated]);
+  }, [remoteModeActive, remoteAnnouncementsReloadTick]);
 
   useEffect(() => {
     if (!remoteModeActive) return;

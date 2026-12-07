@@ -41,7 +41,20 @@ export type RemoteAcademicErrorCode =
   | 'SCHEDULE_CONFLICT'
   | 'VALIDATION_ERROR'
   | 'NOT_FOUND'
+  | 'CANCELLED'
   | 'CONNECTION_ERROR';
+
+export interface PublicQueryOptions {
+  readonly signal?: AbortSignal;
+}
+
+function isIntentionalAbortError(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') {
+    return true;
+  }
+  return false;
+}
 
 export type RemoteAcademicRepoResult<T> =
   | { readonly ok: true; readonly data: T }
@@ -393,10 +406,19 @@ export class RemoteAcademicRepository {
   }
 
   private async publicPostgrestGet(
-    pathWithQuery: string
+    pathWithQuery: string,
+    options?: PublicQueryOptions
   ): Promise<RemoteAcademicRepoResult<Record<string, unknown>[]>> {
     const modeCheck = this.assertRemoteMode();
     if (!modeCheck.ok) return modeCheck;
+
+    if (options?.signal?.aborted) {
+      return {
+        ok: false,
+        code: 'CANCELLED',
+        error: 'Consulta pública cancelada por una actualización más reciente.',
+      };
+    }
 
     const resolved = getResolvedAuthConfiguration();
     const rawInput = getActiveAuthConfigInput();
@@ -430,6 +452,7 @@ export class RemoteAcademicRepository {
           Authorization: `Bearer ${anonKey}`,
           Accept: 'application/json',
         },
+        ...(options?.signal ? { signal: options.signal } : {}),
       });
 
       if (!response.ok) {
@@ -452,7 +475,14 @@ export class RemoteAcademicRepository {
         };
       }
       return { ok: true, data: parsed as Record<string, unknown>[] };
-    } catch {
+    } catch (err) {
+      if (isIntentionalAbortError(err, options?.signal)) {
+        return {
+          ok: false,
+          code: 'CANCELLED',
+          error: 'Consulta pública cancelada por una actualización más reciente.',
+        };
+      }
       return {
         ok: false,
         code: 'CONNECTION_ERROR',
@@ -463,29 +493,35 @@ export class RemoteAcademicRepository {
 
   // -------------------------------------------------------------------------
   // 1. OFERTA ACADÉMICA PÚBLICA Y DEL ALUMNO (SOLO CURSOS E IDIOMAS ACTIVOS)
+  // Desacoplada del cliente de época autenticada (INC-PROD-001): utiliza
+  // exclusivamente publicPostgrestGet con llave pública y allowlist, sin JWT
+  // de usuario ni dependencia del AbortController de sesión. `clientOverride`
+  // se conserva únicamente para pruebas unitarias controladas sin fallback.
   // -------------------------------------------------------------------------
-  public async listPublicOffer(): Promise<RemoteAcademicRepoResult<RemotePublicOfferPayload>> {
+  public async listPublicOffer(
+    options?: PublicQueryOptions
+  ): Promise<RemoteAcademicRepoResult<RemotePublicOfferPayload>> {
     const modeCheck = this.assertRemoteMode();
     if (!modeCheck.ok) return modeCheck;
 
-    const authClient = this.getOperationalAuthClient();
-    if (authClient) {
+    const injectedClient = this.clientOverride;
+    if (injectedClient) {
       try {
         const resPromise =
-          typeof authClient.rpc === 'function'
-            ? Promise.resolve(authClient.rpc('get_public_course_reservation_counts')).catch(() => ({
+          typeof injectedClient.rpc === 'function'
+            ? Promise.resolve(injectedClient.rpc('get_public_course_reservation_counts')).catch(() => ({
                 data: null,
                 error: { code: 'RPC_UNAVAILABLE' },
               }))
             : Promise.resolve({ data: null, error: { code: 'RPC_UNAVAILABLE' } });
 
         const [coursesRes, langsRes, reservationsRes] = await Promise.all([
-          authClient
+          injectedClient
             .from('cursos_idiomas_celex')
             .select(COURSE_SELECT_COLUMNS)
             .eq('activa', true)
             .order('idioma', { ascending: true }),
-          authClient
+          injectedClient
             .from('idiomas_celex')
             .select(LANGUAGE_SELECT_COLUMNS)
             .eq('activo', true)
@@ -521,7 +557,14 @@ export class RemoteAcademicRepository {
           .filter((c) => c.activa && (activeLangIds.size === 0 ? false : activeLangIds.has(c.idiomaId)));
 
         return { ok: true, data: { courses, activeLanguages } };
-      } catch {
+      } catch (err) {
+        if (isIntentionalAbortError(err, options?.signal)) {
+          return {
+            ok: false,
+            code: 'CANCELLED',
+            error: 'Consulta pública cancelada por una actualización más reciente.',
+          };
+        }
         return {
           ok: false,
           code: 'CONNECTION_ERROR',
@@ -534,12 +577,14 @@ export class RemoteAcademicRepository {
     const encodedLangCols = encodeURIComponent(LANGUAGE_SELECT_COLUMNS.replace(/\s+/g, ''));
     const [coursesRes, langsRes, reservationsRes] = await Promise.all([
       this.publicPostgrestGet(
-        `/rest/v1/cursos_idiomas_celex?select=${encodedCourseCols}&activa=eq.true&order=idioma.asc`
+        `/rest/v1/cursos_idiomas_celex?select=${encodedCourseCols}&activa=eq.true&order=idioma.asc`,
+        options
       ),
       this.publicPostgrestGet(
-        `/rest/v1/idiomas_celex?select=${encodedLangCols}&activo=eq.true&order=nombre.asc`
+        `/rest/v1/idiomas_celex?select=${encodedLangCols}&activo=eq.true&order=nombre.asc`,
+        options
       ),
-      this.publicPostgrestGet('/rest/v1/rpc/get_public_course_reservation_counts'),
+      this.publicPostgrestGet('/rest/v1/rpc/get_public_course_reservation_counts', options),
     ]);
 
     if (!coursesRes.ok) return coursesRes;
@@ -953,8 +998,11 @@ export class RemoteAcademicRepository {
 
   // -------------------------------------------------------------------------
   // 4. CARTELERA PÚBLICA DE CONVOCATORIAS (SOLO LECTURA DE public.anuncios_celex)
+  // Desacoplada del cliente de época autenticada (INC-PROD-001).
   // -------------------------------------------------------------------------
-  public async listPublicAnnouncements(): Promise<RemoteAcademicRepoResult<Announcement[]>> {
+  public async listPublicAnnouncements(
+    options?: PublicQueryOptions
+  ): Promise<RemoteAcademicRepoResult<Announcement[]>> {
     if (!isSupabaseAuthMode()) {
       return {
         ok: false,
@@ -963,10 +1011,10 @@ export class RemoteAcademicRepository {
       };
     }
 
-    const activeClient = this.getOperationalAuthClient();
-    if (activeClient) {
+    const injectedClient = this.clientOverride;
+    if (injectedClient) {
       try {
-        const res = await activeClient
+        const res = await injectedClient
           .from('anuncios_celex')
           .select(ANNOUNCEMENT_SELECT_COLUMNS)
           .eq('activo', true)
@@ -975,7 +1023,14 @@ export class RemoteAcademicRepository {
         if (res.error) return { ok: false, ...classifyAcademicPostgrestError(res.error) };
         const items = ((res.data ?? []) as Record<string, unknown>[]).map(mapAnnouncementRow);
         return { ok: true, data: items };
-      } catch {
+      } catch (err) {
+        if (isIntentionalAbortError(err, options?.signal)) {
+          return {
+            ok: false,
+            code: 'CANCELLED',
+            error: 'Consulta pública de convocatorias cancelada por una actualización más reciente.',
+          };
+        }
         return {
           ok: false,
           code: 'CONNECTION_ERROR',
@@ -986,7 +1041,8 @@ export class RemoteAcademicRepository {
 
     const encodedCols = encodeURIComponent(ANNOUNCEMENT_SELECT_COLUMNS.replace(/\s+/g, ''));
     const res = await this.publicPostgrestGet(
-      `/rest/v1/anuncios_celex?select=${encodedCols}&activo=eq.true&order=fecha_publicacion.desc`
+      `/rest/v1/anuncios_celex?select=${encodedCols}&activo=eq.true&order=fecha_publicacion.desc`,
+      options
     );
     if (!res.ok) return res;
     return { ok: true, data: res.data.map(mapAnnouncementRow) };
