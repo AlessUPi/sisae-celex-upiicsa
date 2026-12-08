@@ -593,7 +593,6 @@ export type StudentPortalFunctionalTab =
   | 'horarios'
   | 'calificaciones'
   | 'historial'
-  | 'constancias'
   | 'notificaciones'
   | 'ayuda';
 

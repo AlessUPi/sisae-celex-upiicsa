@@ -1,6 +1,6 @@
 // ============================================================================
 // SISTEMA DE ADMINISTRACIÓN ESCOLAR (SISAE) – MÓDULO CELEX UPIICSA IPN
-// CAPA 1: DEFINICIÓN DE LOS 15 MÓDULOS DEL PORTAL ADMINISTRATIVO (FASES F.3/F.4)
+// CAPA 1: DEFINICIÓN DE LOS 14 MÓDULOS DEL PORTAL ADMINISTRATIVO (FASES F.3/F.4/P1.5A)
 // ============================================================================
 
 export type AdministrativePortalTab =
@@ -13,7 +13,6 @@ export type AdministrativePortalTab =
   | 'alumnos'
   | 'oferta'
   | 'expedientes'
-  | 'constancias'
   | 'soporte'
   | 'reportes'
   | 'historial'
@@ -114,18 +113,8 @@ export const ADMINISTRATIVE_MODULES: readonly AdministrativeModuleMeta[] = [
     description: 'Consulta consolidada por alumno de solicitudes, inscripciones y documentos.',
   },
   {
-    id: 'constancias',
-    order: 10,
-    label: 'Constancias',
-    shortLabel: 'Constancias',
-    implemented: false,
-    plannedPhase: 'P2 (Dependencia institucional)',
-    institutionalDependency: true,
-    description: 'La emisión de constancias oficiales requiere formatos, sellos, firmas y folios institucionales certificados aún pendientes de autorización.',
-  },
-  {
     id: 'soporte',
-    order: 11,
+    order: 10,
     label: 'Atención y soporte',
     shortLabel: 'Tickets',
     implemented: false,
@@ -134,7 +123,7 @@ export const ADMINISTRATIVE_MODULES: readonly AdministrativeModuleMeta[] = [
   },
   {
     id: 'reportes',
-    order: 12,
+    order: 11,
     label: 'Reportes administrativos',
     shortLabel: 'Reportes',
     implemented: false,
@@ -143,7 +132,7 @@ export const ADMINISTRATIVE_MODULES: readonly AdministrativeModuleMeta[] = [
   },
   {
     id: 'historial',
-    order: 13,
+    order: 12,
     label: 'Historial operativo',
     shortLabel: 'Historial',
     implemented: false,
@@ -152,7 +141,7 @@ export const ADMINISTRATIVE_MODULES: readonly AdministrativeModuleMeta[] = [
   },
   {
     id: 'notificaciones',
-    order: 14,
+    order: 13,
     label: 'Notificaciones',
     shortLabel: 'Notificaciones',
     implemented: false,
@@ -161,7 +150,7 @@ export const ADMINISTRATIVE_MODULES: readonly AdministrativeModuleMeta[] = [
   },
   {
     id: 'ayuda',
-    order: 15,
+    order: 14,
     label: 'Ayuda y soporte',
     shortLabel: 'Ayuda',
     implemented: false,

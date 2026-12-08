@@ -29,7 +29,7 @@ export const PortalsSection: React.FC<PortalsSectionProps> = ({
     {
       role: 'ALUMNO' as const,
       titulo: 'Portal del alumno',
-      subtitulo: 'Inscripciones, horarios, historial académico, calificaciones y constancias.',
+      subtitulo: 'Inscripciones, horarios, historial académico y calificaciones.',
       icono: GraduationCap,
       reqAuth: false
     },

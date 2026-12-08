@@ -64,8 +64,8 @@ const CALENDAR_EVENTS: CalendarEvent[] = [
   },
   {
     periodo: '19 jun 2026',
-    actividad: 'Fin de Cursos y Emisión de Constancias',
-    descripcion: 'Descarga de constancias digitales con código QR para trámite de titulación IPN.',
+    actividad: 'Fin de Cursos y Cierre de Actas',
+    descripcion: 'Cierre oficial del periodo lectivo y publicación de resultados en el historial académico.',
     tipo: 'CLASES'
   }
 ];

@@ -919,7 +919,7 @@ export const StudentAcademicHistoryView: React.FC<StudentAcademicHistoryViewProp
                 )}
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                   <Info size={14} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-                  <span>Consulta histórica de solo lectura. La emisión oficial de constancias se gestiona en su apartado dedicado.</span>
+                  <span>Consulta histórica de solo lectura de tus inscripciones y resultados académicos registrados en SISAE CELEX.</span>
                 </div>
               </section>
             </div>

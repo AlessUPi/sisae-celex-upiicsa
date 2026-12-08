@@ -10,8 +10,8 @@
 // - Activa en P1.4B: Inicio (KPIs reales), Mi perfil, Oferta académica,
 //   Prerregistro en línea, Mis solicitudes (con reenvío de correcciones y
 //   cancelación), Comprobantes, Mis cursos y Mis horarios.
-// - Mantiene honestamente pendientes para subfases posteriores: Calificaciones,
-//   Historial académico, Constancias, Notificaciones y Ayuda.
+// - Mantiene honestamente pendientes para subfases posteriores: Notificaciones
+//   y Ayuda (Constancias fue retirado definitivamente del alcance en P1.5A).
 // ============================================================================
 
 import React, { useEffect, useState } from 'react';
@@ -68,6 +68,7 @@ import {
   type StudentCourseAttendanceSummary,
 } from '../../layer2_business/remoteAcademicTrackingService';
 import { EmptyState, InlineNotice, SectionHeader, StatusBadge } from './teacher/teacherUi';
+import { RemoteInternalAnnouncementsBanner } from './RemoteInternalAnnouncementsBanner';
 
 interface RemoteStudentProfileRow {
   readonly id: string;
@@ -86,7 +87,7 @@ interface RemoteStudentProfileRow {
 }
 
 const REMOTE_STUDENT_PENDING_METADATA: Record<
-  'calificaciones' | 'historial' | 'constancias' | 'notificaciones' | 'ayuda',
+  'calificaciones' | 'historial' | 'notificaciones' | 'ayuda',
   { readonly title: string; readonly subtitle: string; readonly remoteTarget: string }
 > = {
   calificaciones: {
@@ -98,11 +99,6 @@ const REMOTE_STUDENT_PENDING_METADATA: Record<
     title: 'Historial académico',
     subtitle: 'Avance por idioma y créditos acumulados en CELEX',
     remoteTarget: 'public.inscripciones_acreditadas (histórico verificado — Fase P1.4C)',
-  },
-  constancias: {
-    title: 'Constancias y certificados',
-    subtitle: 'Emisión de constancias oficiales verificables',
-    remoteTarget: 'public.inscripciones_acreditadas (solo cursos acreditados en BD remota — Fase P1.5)',
   },
   notificaciones: {
     title: 'Notificaciones',
@@ -506,6 +502,8 @@ export const RemoteStudentPendingViews: React.FC<RemoteStudentPendingViewsProps>
             onDismiss={() => setActionNotice(null)}
           />
         )}
+
+        <RemoteInternalAnnouncementsBanner session={session} />
 
         <div
           role="status"
@@ -1405,7 +1403,7 @@ export const RemoteStudentPendingViews: React.FC<RemoteStudentPendingViewsProps>
         </div>
         <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
           Este apartado aún no consulta registros de la base de datos remota. Para evitar información
-          engañosa, no se muestran calificaciones, constancias ni trámites demostrativos locales en modo{' '}
+          engañosa, no se muestran notificaciones ni trámites demostrativos locales en modo{' '}
           <strong>SUPABASE_AUTH</strong>.
         </p>
         <div

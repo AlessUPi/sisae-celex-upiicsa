@@ -84,7 +84,7 @@ const DEMO_NOTIFICATIONS_SEED: StudentNotification[] = [
     recipientId: '2023600123',
     title: 'Publicación del calendario escolar CELEX 2026-2',
     description: 'Consulta las fechas oficiales de evaluaciones ordinarias y reinscripción.',
-    detail: 'La Coordinación del CELEX UPIICSA publicó el calendario oficial de actividades académicas para el semestre 2026-2, incluyendo periodos de examen medio, examen final y emisión de constancias.',
+    detail: 'La Coordinación del CELEX UPIICSA publicó el calendario oficial de actividades académicas para el semestre 2026-2, incluyendo periodos de examen medio, examen final y cierre de actas.',
     category: 'Comunicados institucionales',
     createdAt: '2026-11-28T10:00:00-06:00',
     priority: 'BAJA',
@@ -140,17 +140,17 @@ const DEMO_NOTIFICATIONS_SEED: StudentNotification[] = [
   {
     id: 'notif-2022600790-01',
     recipientId: '2022600790',
-    title: 'Constancia de nivel Inglés B2 disponible',
-    description: 'Tu constancia institucional cuenta con folio de validación registrado.',
-    detail: 'Puedes consultar y descargar el documento simulado de acreditación de nivel Inglés B2 desde la sección de Constancias para trámites de titulación en UPIICSA.',
+    title: 'Acreditación de nivel Inglés B2 registrada en historial',
+    description: 'Tu acreditación de nivel Inglés B2 ya figura en tu historial académico CELEX.',
+    detail: 'Puedes consultar el registro de acreditación de nivel Inglés B2 y tus créditos acumulados desde la sección de Historial académico.',
     category: 'Servicios académicos',
     createdAt: '2026-11-30T10:15:00-06:00',
     priority: 'ALTA',
     requiresAttention: true,
     isRead: false,
     relatedReference: 'IPN-UPIICSA-CELEX-2025-0419',
-    targetTab: 'constancias',
-    targetLabel: 'Ir a Constancias'
+    targetTab: 'historial',
+    targetLabel: 'Ir a Historial académico'
   },
   {
     id: 'notif-2022600790-02',

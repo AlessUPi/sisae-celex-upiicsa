@@ -29,7 +29,6 @@ const VALID_STUDENT_TABS = new Set<StudentPortalFunctionalTab>([
   'horarios',
   'calificaciones',
   'historial',
-  'constancias',
   'notificaciones',
   'ayuda',
 ]);
@@ -86,8 +85,8 @@ export function resolveStudentNotificationTarget(
     return 'calificaciones';
   }
 
-  if (combined.includes('constancia')) {
-    return 'constancias';
+  if (combined.includes('constancia') || combined.includes('historial') || combined.includes('acreditacion')) {
+    return 'historial';
   }
 
   if (combined.includes('soporte') || combined.includes('ticket') || combined.includes('ayuda')) {

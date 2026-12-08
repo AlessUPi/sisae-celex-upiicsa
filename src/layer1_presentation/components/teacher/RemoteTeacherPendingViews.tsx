@@ -48,6 +48,7 @@ import { VALID_WEEKDAYS } from '../../../layer2_business/coordinationRules';
 import { EmptyState, SectionHeader, StatusBadge, type TeacherPortalTab } from './teacherUi';
 import { RemoteTeacherAttendanceView } from './RemoteTeacherAttendanceView';
 import { RemoteTeacherEvaluationsView } from './RemoteTeacherEvaluationsView';
+import { RemoteInternalAnnouncementsBanner } from '../RemoteInternalAnnouncementsBanner';
 
 interface RemoteTeacherProfileRecord {
   readonly id: string;
@@ -337,6 +338,8 @@ export const RemoteTeacherPendingViews: React.FC<RemoteTeacherPendingViewsProps>
           }
           action={<StatusBadge label={`ID docente: ${teacherId}`} tone="info" />}
         />
+
+        <RemoteInternalAnnouncementsBanner session={session} />
 
         <div
           role="status"

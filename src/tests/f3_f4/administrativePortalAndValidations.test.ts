@@ -20,7 +20,6 @@ import { notificationRepository } from '../../layer3_data/notificationRepository
 import { dbRepository } from '../../layer3_data/dbRepository';
 import {
   ADMINISTRATIVE_MODULES,
-  getAdministrativeModuleMeta,
   isAdministrativeTab,
 } from '../../layer1_presentation/components/administrative/administrativeTabs';
 import {
@@ -705,8 +704,8 @@ describe('Fases F.3 + F.4 — Portal Administrativo, Solicitudes y Validaciones 
     expect(JSON.stringify(dbRepository.getRequestById('req-f34-01'))).toBe(reqBefore);
   });
 
-  it('[F34-44] Mantiene inventario de 15 módulos (1-7 activos con F.3 Inscripciones y F.4 Alumnos, 8-15 pendientes, Constancias con dependencia) y regresión académica', () => {
-    expect(ADMINISTRATIVE_MODULES).toHaveLength(15);
+  it('[F34-44] Mantiene inventario de 14 módulos (1-7 activos con F.3 Inscripciones y F.4 Alumnos, 8-14 pendientes, Constancias retirado en P1.5A) y regresión académica', () => {
+    expect(ADMINISTRATIVE_MODULES).toHaveLength(14);
     expect(ADMINISTRATIVE_MODULES.filter((m) => m.implemented).map((m) => m.id)).toEqual([
       'inicio',
       'perfil',
@@ -716,7 +715,7 @@ describe('Fases F.3 + F.4 — Portal Administrativo, Solicitudes y Validaciones 
       'inscripciones',
       'alumnos',
     ]);
-    expect(getAdministrativeModuleMeta('constancias').institutionalDependency).toBe(true);
+    expect(isAdministrativeTab('constancias')).toBe(false);
     expect(isAdministrativeTab('comprobantes')).toBe(true);
     expect(isAdministrativeTab('modulo_inexistente')).toBe(false);
 

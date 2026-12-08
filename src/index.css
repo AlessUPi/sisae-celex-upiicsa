@@ -2584,6 +2584,171 @@ body.dark-theme .academic-col-sticky-right {
   }
 }
 
+/* ============================================================================
+   FASE P1.5A.3 — GESTIÓN DE ANUNCIOS Y COMUNICADOS (OBS-ANU-001 / OBS-ANU-002)
+   Tablas fluidas sin columnas sticky superpuestas en >=1280px, tarjetas
+   adaptables limpias en 320px–1279px, historial y modales sin desbordamiento.
+   ============================================================================ */
+.ann-desktop-table-wrap,
+.ann-audit-desktop {
+  display: none;
+}
+
+.ann-cards-list,
+.ann-audit-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .ann-cards-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .ann-desktop-table-wrap,
+  .ann-audit-desktop {
+    display: block;
+  }
+  .ann-cards-list,
+  .ann-audit-cards {
+    display: none;
+  }
+}
+
+.ann-table,
+.ann-audit-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.ann-table thead th,
+.ann-audit-table thead th {
+  text-align: left;
+  padding: 0.7rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background-color: var(--bg-alt);
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+.ann-table tbody td,
+.ann-audit-table tbody td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: top;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ann-table tbody tr:last-child td,
+.ann-audit-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ann-table tbody tr:hover td,
+.ann-audit-table tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--bg-alt) 65%, var(--bg-card));
+}
+
+.ann-col-main { width: 31%; }
+.ann-col-status { width: 14%; }
+.ann-col-audience { width: 15%; }
+.ann-col-validity { width: 13%; }
+.ann-col-author { width: 13%; }
+.ann-col-actions { width: 14%; }
+
+.ann-title-text {
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--text-main);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ann-summary-text {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ann-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.ann-actions-stack .btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0.32rem 0.5rem;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.ann-audit-col-date { width: 16%; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.ann-audit-col-action { width: 22%; }
+.ann-audit-col-actor { width: 22%; }
+.ann-audit-col-detail { width: 40%; color: var(--text-secondary); }
+
+.ann-audit-code {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: var(--bg-alt);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ann-editor-top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .ann-editor-top-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.ann-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border-color);
+  margin-top: auto;
+}
+
+.ann-card-actions .btn {
+  flex: 1 1 115px;
+  justify-content: center;
+  min-height: 36px;
+  font-size: 0.78rem;
+}
+
 
 
 

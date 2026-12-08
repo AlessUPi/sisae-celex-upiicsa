@@ -1124,7 +1124,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
         )}
 
-        {/* PESTAÑA: ¿QUÉ NECESITO? (REQUISITOS DE AVANCE, BAJAS, CONSTANCIAS Y TITULACIÓN) */}
+        {/* PESTAÑA: ¿QUÉ NECESITO? (REQUISITOS DE AVANCE, BAJAS Y TITULACIÓN) */}
         {activeTab === 'REQUISITOS' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
             <div>
@@ -1133,7 +1133,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <span>¿Qué Necesito para mi Avance Escolar y Trámites?</span>
               </h2>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                Verifica de manera interactiva tus requisitos para avanzar al siguiente nivel, tramitar constancias, solicitar baja temporal o liberar titulación.
+                Verifica de manera interactiva tus requisitos para avanzar al siguiente nivel, consultar tu avance de módulo básico, solicitar baja temporal o liberar titulación.
               </p>
             </div>
 
@@ -1296,19 +1296,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </div>
               </div>
 
-              {/* 4. Requisitos para Constancias Oficiales */}
+              {/* 4. Avance de Módulo Básico (5 niveles) */}
               <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
                   <div style={{ backgroundColor: 'rgba(16,185,129,0.15)', padding: '8px', borderRadius: '8px' }}>
                     <FileCheck2 size={20} color="var(--color-success)" />
                   </div>
                   <h4 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>
-                    4. Constancia de Módulo Básico
+                    4. Avance de Módulo Básico (B1–B5)
                   </h4>
                 </div>
 
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                  <strong>Regla RN-09 / RF-36 / RF-37:</strong> Las constancias se emiten solo si el estudiante aprobó todos los niveles requeridos (5 módulos básicos de B1 a B5).
+                  <strong>Regla RN-09:</strong> El bloque básico del programa CELEX se acredita al aprobar los 5 módulos consecutivos de B1 a B5 registrados en tu historial académico.
                 </p>
 
                 <div style={{
@@ -1335,13 +1335,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                     {academicProgress.constanciaBasicoElegible 
-                      ? '🎉 ¡Completaste los 5 módulos básicos! Puedes solicitar tu Constancia Oficial en ventanilla.'
-                      : `Te faltan ${5 - academicProgress.constanciaBasicoProgreso} módulo(s) para obtener la constancia de Básico terminado.`}
+                      ? 'Completaste los 5 módulos del bloque básico acreditados en tu historial académico.'
+                      : `Te faltan ${5 - academicProgress.constanciaBasicoProgreso} módulo(s) acreditado(s) para concluir el bloque básico.`}
                   </div>
                 </div>
 
                 <div style={{ marginTop: 'auto', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  Las constancias requieren validación del expediente antes de su emisión con sello oficial.
+                  Consulta tus calificaciones acreditadas e historial académico en SISAE CELEX.
                 </div>
               </div>
 

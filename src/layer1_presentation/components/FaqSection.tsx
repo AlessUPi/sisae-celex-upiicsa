@@ -141,7 +141,7 @@ const FAQS: FaqItem[] = [
   {
     id: 'faq-titulacion',
     categoria: 'TITULACION',
-    pregunta: '¿Cómo se acredita el idioma como requisito de titulación y se emite la constancia oficial con QR?',
+    pregunta: '¿Cómo se consulta la acreditación del idioma y el historial académico CELEX?',
     respuesta: (
       <div>
         <p style={{ marginBottom: '0.5rem' }}>
@@ -150,7 +150,7 @@ const FAQS: FaqItem[] = [
         <ul style={{ paddingLeft: '1.25rem', marginBottom: '0.5rem', lineHeight: 1.6 }}>
           <li>Aprobar los 5 niveles básicos del idioma correspondiente (o nivel intermedio según la carrera y reglamento IPN).</li>
           <li>O bien, acreditar mediante certificación internacional TOEFL ITP con puntaje oficial aprobatorio (mínimo 460 puntos).</li>
-          <li>Al concluir el módulo, la Coordinación CELEX valida el expediente digital y emite la <strong>Constancia Oficial de Acreditación Digital con código QR de verificación criptográfica</strong>, vinculada a los registros del SAES para la Subdirección Académica.</li>
+          <li>Al concluir el módulo y publicarse las evaluaciones MT y FN, tu acreditación y créditos acumulados quedan registrados en tu <strong>Historial académico</strong> dentro del Portal del Alumno.</li>
         </ul>
       </div>
     )

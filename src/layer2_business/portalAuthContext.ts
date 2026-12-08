@@ -41,7 +41,7 @@ export const AUTH_PORTAL_CONFIG: Readonly<Record<AuthPortalContext, AuthPortalCo
     id: 'alumno',
     title: 'Portal del alumno',
     subtitle: 'Acceso para estudiantes IPN y aspirantes externos',
-    selectorDescription: 'Inscripciones, horarios, calificaciones, constancias y registro nuevo.',
+    selectorDescription: 'Inscripciones, horarios, calificaciones, historial académico y registro nuevo.',
     identifierLabel: 'Correo electrónico, Boleta IPN o RFC *',
     identifierPlaceholder: 'Ingresa tu correo electrónico, boleta o RFC',
     identifierInputType: 'text',

@@ -20,6 +20,7 @@ import {
   Users,
   UserCog,
   Award,
+  Megaphone,
   ShieldCheck
 } from 'lucide-react';
 import type { 
@@ -73,12 +74,35 @@ interface UnifiedPortalsViewProps {
   onOpenLayerInspector?: () => void;
   onLogout: () => void;
   defaultRole?: UserRole;
-  initialStudentTab?: 'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'constancias' | 'comprobantes' | 'notificaciones' | 'ayuda';
+  initialStudentTab?: 'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'comprobantes' | 'notificaciones' | 'ayuda';
   initialDocenteTab?: TeacherPortalTab;
   initialAdminTab?: AdministrativePortalTab | string;
   initialCoordTab?: CoordinationPortalTab | string;
   onSubTabChange?: (role: SimulatedRole, subTab: string) => void;
   isDemoMode?: boolean;
+}
+
+const VALID_STUDENT_MENU_TABS = [
+  'inicio',
+  'perfil',
+  'oferta',
+  'prerregistro',
+  'solicitudes',
+  'cursos',
+  'horarios',
+  'calificaciones',
+  'historial',
+  'comprobantes',
+  'notificaciones',
+  'ayuda',
+] as const;
+
+type StudentMenuTab = (typeof VALID_STUDENT_MENU_TABS)[number];
+
+function normalizeStudentTab(tab?: string): StudentMenuTab {
+  return (VALID_STUDENT_MENU_TABS as readonly string[]).includes(tab || '')
+    ? (tab as StudentMenuTab)
+    : 'inicio';
 }
 
 type SimulatedRole = 'ALUMNO' | 'DOCENTE' | 'ADMINISTRATIVO' | 'COORDINADOR';
@@ -109,9 +133,9 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
   const selectedRole: SimulatedRole = resolvedRole ?? 'ALUMNO';
 
   // 2. Sub-pestañas por cada rol
-  const [activeMenuAlumno, setActiveMenuAlumno] = useState<
-    'inicio' | 'perfil' | 'oferta' | 'prerregistro' | 'solicitudes' | 'cursos' | 'horarios' | 'calificaciones' | 'historial' | 'constancias' | 'comprobantes' | 'notificaciones' | 'ayuda'
-  >(initialStudentTab || 'inicio');
+  const [activeMenuAlumno, setActiveMenuAlumno] = useState<StudentMenuTab>(
+    normalizeStudentTab(initialStudentTab)
+  );
 
   const [focusedTrackingRequestId, setFocusedTrackingRequestId] = useState<string | null>(null);
 
@@ -134,7 +158,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
 
   React.useEffect(() => {
     if (initialStudentTab) {
-      setActiveMenuAlumno(initialStudentTab);
+      setActiveMenuAlumno(normalizeStudentTab(initialStudentTab));
     }
   }, [initialStudentTab]);
 
@@ -172,8 +196,6 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     }
   }, [initialCoordTab, session.user?.rol]);
 
-  const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
-
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(() =>
     isRemoteSession ? 0 : notificationService.getNotificationsForCurrentUser().summary.unread
   );
@@ -191,11 +213,6 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     const unsub = notificationService.subscribe(refreshUnread);
     return () => unsub();
   }, [isRemoteSession, session.user?.id, session.user?.identificador]);
-
-  const showFeedback = (msg: string) => {
-    setActionSuccessMsg(msg);
-    setTimeout(() => setActionSuccessMsg(null), 3500);
-  };
 
   // Guarda fail-closed: jamás renderizar portales ni identidades sintéticas sin sesión válida
   if (!session.isAuthenticated || !session.user || !resolvedRole) {
@@ -246,8 +263,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
         { id: 'cursos', label: 'Mis cursos', icon: BookOpen },
         { id: 'horarios', label: 'Mis horarios', icon: Calendar },
         { id: 'calificaciones', label: 'Calificaciones', icon: CheckCircle2 },
-        { id: 'historial', label: 'Historial académico', icon: Award },
-        { id: 'constancias', label: 'Constancias', icon: FileText }
+        { id: 'historial', label: 'Historial académico', icon: Award }
       ]
     },
     {
@@ -289,6 +305,7 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
     { id: 'alumnos', label: 'Alumnos inscritos', icon: Users },
     { id: 'asistencias', label: 'Supervisión de asistencias', icon: Calendar },
     { id: 'evaluaciones', label: 'Supervisión de evaluaciones', icon: CheckCircle2 },
+    { id: 'anuncios', label: 'Anuncios y comunicados', icon: Megaphone },
     { id: 'reportes', label: 'Reportes', icon: FileText },
     { id: 'notificaciones', label: 'Notificaciones', icon: Bell },
     { id: 'ayuda', label: 'Ayuda y soporte', icon: ShieldCheck }
@@ -304,29 +321,6 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
       }}
     >
       <div className="container">
-
-        {/* Notificación de Acción Administrativa */}
-        {actionSuccessMsg && (
-          <div style={{
-            position: 'fixed',
-            top: '20px',
-            right: '20px',
-            zIndex: 9999,
-            backgroundColor: '#18794E',
-            color: '#ffffff',
-            padding: '0.85rem 1.25rem',
-            borderRadius: '6px',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontSize: '0.9rem',
-            fontWeight: 600
-          }}>
-            <Check size={18} />
-            <span>{actionSuccessMsg}</span>
-          </div>
-        )}
 
         {/* ESTRUCTURA PRINCIPAL DEL PORTAL INSTITUCIONAL */}
         <div className="portal-shell">
@@ -759,7 +753,6 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
                            activeMenuAlumno === 'cursos' ? 'Mis cursos' :
                            activeMenuAlumno === 'calificaciones' ? 'Calificaciones' :
                            activeMenuAlumno === 'horarios' ? 'Horarios' :
-                           activeMenuAlumno === 'constancias' ? 'Constancias' :
                            activeMenuAlumno === 'comprobantes' ? 'Comprobantes' :
                            activeMenuAlumno === 'notificaciones' ? 'Notificaciones' :
                            activeMenuAlumno === 'historial' ? 'Historial académico' :
@@ -1228,29 +1221,6 @@ export const UnifiedPortalsView: React.FC<UnifiedPortalsViewProps> = ({
               )}
 
 
-
-              {/* Constancias (Alumno únicamente; Administrativo usa módulo 10 en AdministrativePortalView) */}
-              {selectedRole === 'ALUMNO' && !isRemoteSession && activeMenuAlumno === 'constancias' && (
-                <div style={{ backgroundColor: 'var(--bg-card)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--header-title-color)', marginBottom: '0.5rem' }}>
-                    Emisión de Constancias y Certificados de Nivel
-                  </h3>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
-                    Documentos con validez oficial para titulación en licenciaturas e ingenierías de la UPIICSA.
-                  </p>
-                  <div style={{ padding: '1.25rem', backgroundColor: 'var(--bg-alt)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>Constancia de Acreditación de Idioma Inglés B2</div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>Folio Oficial: IPN-UPIICSA-CELEX-2025-0419 · Verificación QR activa</div>
-                      </div>
-                      <button onClick={() => showFeedback('Descargando constancia digital oficial en PDF...')} className="btn btn-primary btn-sm">
-                        Descargar PDF
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
 
             </main>
           </div>

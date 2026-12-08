@@ -32,6 +32,7 @@ import { activityService } from './layer2_business/activityService';
 import { announcementService } from './layer2_business/announcementService';
 import { enrollmentService } from './layer2_business/enrollmentService';
 import { remoteAcademicService } from './layer2_business/remoteAcademicService';
+import { remoteAnnouncementService } from './layer2_business/remoteAnnouncementService';
 import { remoteCatalogService } from './layer2_business/remoteCatalogService';
 import {
   computeAvailableSlotsWithReservations,
@@ -265,6 +266,7 @@ function AppContent() {
   const [remoteAnnouncementsError, setRemoteAnnouncementsError] = useState<string | null>(null);
   const [remoteAnnouncementsReloadTick, setRemoteAnnouncementsReloadTick] = useState<number>(0);
   const remoteAnnouncementsRequestSeqRef = useRef<number>(0);
+  const remoteAnnouncementsLastRevalidatedAtRef = useRef<number>(0);
 
   // Fase P1.4B — Estado de cursos inscritos / con solicitud activa del alumno remoto y avisos fuera del modal
   const [remoteStudentEnrolledIds, setRemoteStudentEnrolledIds] = useState<string[]>([]);
@@ -681,7 +683,7 @@ function AppContent() {
     setRemoteAnnouncementsLoading(true);
     setRemoteAnnouncementsError(null);
 
-    void remoteAcademicService
+    void remoteAnnouncementService
       .listPublicAnnouncements({ signal: controller?.signal })
       .then((res) => {
         if (cancelled || requestSeq !== remoteAnnouncementsRequestSeqRef.current) return;
@@ -692,6 +694,7 @@ function AppContent() {
           );
           setRemotePublicAnnouncements([]);
         } else {
+          remoteAnnouncementsLastRevalidatedAtRef.current = Date.now();
           setRemotePublicAnnouncements(res.data);
           setRemoteAnnouncementsError(null);
         }
@@ -721,13 +724,41 @@ function AppContent() {
   useEffect(() => {
     if (!remoteModeActive) return;
     const triggerReload = () => setRemoteOfferReloadTick((t) => t + 1);
+    const triggerAnnouncementsReload = () => setRemoteAnnouncementsReloadTick((t) => t + 1);
     const unsubAcademic = remoteAcademicService.subscribeAcademicChanges(triggerReload);
     const unsubCatalog = remoteCatalogService.subscribeCatalogChanges(triggerReload);
     const unsubPrereg = remotePreregistrationService.subscribeChanges(triggerReload);
+    const unsubAnnouncements = remoteAnnouncementService.subscribeAnnouncementChanges(
+      triggerAnnouncementsReload
+    );
+
+    // Revalidación controlada al recuperar foco/visibilidad (mínimo 60 s entre consultas)
+    // para propagar cambios publicados desde otros dispositivos sin polling agresivo.
+    const maybeRevalidateAnnouncements = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - remoteAnnouncementsLastRevalidatedAtRef.current < 60_000) return;
+      remoteAnnouncementsLastRevalidatedAtRef.current = now;
+      setRemoteAnnouncementsReloadTick((t) => t + 1);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', maybeRevalidateAnnouncements);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', maybeRevalidateAnnouncements);
+    }
+
     return () => {
       unsubAcademic();
       unsubCatalog();
       unsubPrereg();
+      unsubAnnouncements();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', maybeRevalidateAnnouncements);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', maybeRevalidateAnnouncements);
+      }
     };
   }, [remoteModeActive]);
 
@@ -762,6 +793,7 @@ function AppContent() {
   const refreshData = () => {
     if (remoteModeActive) {
       setRemoteOfferReloadTick((t) => t + 1);
+      setRemoteAnnouncementsReloadTick((t) => t + 1);
       return;
     }
     setActivities(activityService.getAllActivities());

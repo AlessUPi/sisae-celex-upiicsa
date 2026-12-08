@@ -14,6 +14,7 @@ import { RemoteCareersCatalogView } from './RemoteCareersCatalogView';
 import { RemoteCoordinationAcademicViews } from './RemoteCoordinationAcademicViews';
 import { RemoteAcademicSupervisionViews } from './RemoteAcademicSupervisionViews';
 import { RemoteSupervisionAndAuditViews } from './RemoteSupervisionAndAuditViews';
+import { RemoteAnnouncementsManagementView } from './RemoteAnnouncementsManagementView';
 import { RemoteLanguagesCatalogView } from './RemoteLanguagesCatalogView';
 import { RemoteUserManagementView } from './RemoteUserManagementView';
 import { CoordinationAssignmentsView } from './CoordinationAssignmentsView';
@@ -112,6 +113,7 @@ export const CoordinationPortalView: React.FC<CoordinationPortalViewProps> = ({
     const isRemoteSupervisionStudentsTab = activeTab === 'alumnos';
     const isRemoteSupervisionAcademicTab =
       activeTab === 'asistencias' || activeTab === 'evaluaciones';
+    const isRemoteAnnouncementsTab = activeTab === 'anuncios';
     const isRemoteAdminAuditTab = activeTab === 'reportes' && session.user?.rol === 'ADMIN';
     return (
       <div
@@ -158,6 +160,12 @@ export const CoordinationPortalView: React.FC<CoordinationPortalViewProps> = ({
           <RemoteSupervisionAndAuditViews session={session} mode="alumnos" />
         ) : isRemoteSupervisionAcademicTab ? (
           <RemoteAcademicSupervisionViews session={session} mode={activeTab} />
+        ) : isRemoteAnnouncementsTab ? (
+          <RemoteAnnouncementsManagementView
+            session={session}
+            onSuccess={(msg) => noticeControllerRef.current.show('success', msg)}
+            onError={(msg) => noticeControllerRef.current.show('error', msg)}
+          />
         ) : isRemoteAdminAuditTab ? (
           <RemoteSupervisionAndAuditViews session={session} mode="reportes" />
         ) : (
@@ -354,6 +362,13 @@ export const CoordinationPortalView: React.FC<CoordinationPortalViewProps> = ({
 
       {activeTab === 'evaluaciones' && (
         <CoordinationEvaluationsSupervisionView version={version} />
+      )}
+
+      {activeTab === 'anuncios' && (
+        <EmptyState
+          title="Gestión remota de anuncios y comunicados"
+          description="El módulo de publicación y administración de anuncios institucionales opera con persistencia remota en modo SUPABASE_AUTH."
+        />
       )}
 
       {activeTab === 'reportes' && (

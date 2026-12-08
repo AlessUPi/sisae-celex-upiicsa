@@ -169,8 +169,7 @@ export const PendingModuleNotice: React.FC<{
           maxWidth: '540px',
         }}
       >
-        Este módulo no emite constancias oficiales ni genera folios certificados en el prototipo
-        DEMO_ISOLATED hasta contar con formatos, sellos y firmas institucionales autorizados.
+        Este apartado depende de lineamientos institucionales externos aún no habilitados en SISAE CELEX.
       </p>
     ) : (
       <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.8rem', maxWidth: '520px' }}>

@@ -169,10 +169,10 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 backgroundColor: 'var(--bg-alt)'
               }}>
                 <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', marginBottom: '0.35rem' }}>
-                  Paso 4: Consulta de Calificaciones y Constancia de Titulación
+                  Paso 4: Consulta de Calificaciones e Historial Académico
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  Accede a tu <strong>Portal de Alumno</strong> o al <strong>Portal SAES UPIICSA</strong> para verificar tus notas por parcial (1er, 2do y Ordinario Final). Al completar el ciclo acreditatorio, genera tu constancia de liberación para trámites de titulación.
+                  Accede a tu <strong>Portal del Alumno</strong> para verificar tus evaluaciones publicadas (MT y FN), porcentaje de asistencia y el avance acumulado en tu historial académico CELEX.
                 </p>
               </div>
             </div>

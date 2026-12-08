@@ -227,8 +227,21 @@ export const AnnouncementsSection: React.FC<AnnouncementsSectionProps> = ({
                     {badge.icon} {ann.prioridad}
                   </span>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {ann.fijado && <Pin size={14} color="var(--ipn-oro)" />}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    {ann.fijado && (
+                      <span
+                        data-testid={`announcement-pinned-${ann.id}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.2rem',
+                          color: 'var(--header-sub-oro)',
+                          fontWeight: 700,
+                        }}
+                      >
+                        <Pin size={13} /> Fijado
+                      </span>
+                    )}
                     <span>{ann.fechaPublicacion}</span>
                   </div>
                 </div>

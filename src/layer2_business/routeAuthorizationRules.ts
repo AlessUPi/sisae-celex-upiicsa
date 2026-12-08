@@ -143,6 +143,14 @@ export function evaluateRouteAccess(
         redirectSubTab: fallbackDest.subTab,
       };
     }
+    if (cleanSub === 'constancias' || cleanSub.startsWith('constancias/')) {
+      return {
+        allowed: false,
+        reason: 'UNKNOWN_TAB',
+        redirectTab: fallbackDest.tab,
+        redirectSubTab: fallbackDest.subTab,
+      };
+    }
     return { allowed: true };
   }
 
@@ -216,6 +224,14 @@ export function evaluateRouteAccess(
           redirectSubTab: fallbackDest.subTab,
         };
       }
+      if (cleanSub === 'admin/constancias' || cleanSub.startsWith('admin/constancias/')) {
+        return {
+          allowed: false,
+          reason: 'UNKNOWN_TAB',
+          redirectTab: fallbackDest.tab,
+          redirectSubTab: fallbackDest.subTab,
+        };
+      }
       return { allowed: true };
     }
     if (
@@ -250,6 +266,15 @@ export function evaluateRouteAccess(
       return {
         allowed: false,
         reason: 'FORBIDDEN_ROLE',
+        redirectTab: fallbackDest.tab,
+        redirectSubTab: fallbackDest.subTab,
+      };
+    }
+    // Ruta retirada definitivamente del alcance en Fase P1.5A (Constancias)
+    if (cleanSub === 'constancias' || cleanSub.startsWith('constancias/')) {
+      return {
+        allowed: false,
+        reason: 'UNKNOWN_TAB',
         redirectTab: fallbackDest.tab,
         redirectSubTab: fallbackDest.subTab,
       };
@@ -504,6 +529,19 @@ export function resolvePostHydrationNavigation(
       canonicalHash: '',
       shouldClearStoredNav: intent.source === 'storage',
       shouldPromptAuth: intent.source === 'hash' && PRIVATE_TABS.has(intent.tab),
+      accessDecision,
+    };
+  }
+
+  if (accessDecision.reason === 'UNKNOWN_TAB' && accessDecision.redirectTab === 'portales') {
+    const destination = buildDestinationState(
+      accessDecision.redirectTab,
+      accessDecision.redirectSubTab
+    );
+    return {
+      ...destination,
+      shouldClearStoredNav: false,
+      shouldPromptAuth: false,
       accessDecision,
     };
   }

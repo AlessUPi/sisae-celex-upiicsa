@@ -20,6 +20,7 @@ import {
   Clock,
   Database,
   Lock,
+  Megaphone,
   ShieldAlert,
   ShieldCheck,
   User,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import type { AuthSession } from '../../../types';
 import { SectionHeader, StatusBadge } from '../teacher/teacherUi';
+import { RemoteInternalAnnouncementsBanner } from '../RemoteInternalAnnouncementsBanner';
 import type { CoordinationPortalTab } from './coordinationTabs';
 
 interface RemoteModuleMeta {
@@ -147,6 +149,15 @@ const REMOTE_MODULE_METADATA: Record<
     legacyLocalDependency: 'coordinationService.ts, gradesService.ts, dbRepository.ts',
     preparationSummary:
       'Pendiente de conexión con el repositorio remoto de evaluaciones respetando la regla de visibilidad independiente MT y FN.',
+  },
+  anuncios: {
+    title: 'Anuncios y comunicados institucionales',
+    subtitle: 'Publicación, programación de vigencia, segmentación por audiencia y bitácora',
+    targetPhase: 'Fase P1.5A',
+    remoteTargets: 'public.anuncios_celex (RLS segmentada + RPCs atómicas)',
+    legacyLocalDependency: 'announcementService.ts, dbSeed.ts',
+    preparationSummary:
+      'Módulo integrado con persistencia remota en Supabase para COORDINADOR y ADMIN.',
   },
   reportes: {
     title: 'Reportes institucionales y auditoría',
@@ -311,6 +322,12 @@ export const RemoteAdminPendingViews: React.FC<RemoteAdminPendingViewsProps> = (
         icon: Database,
       },
       {
+        tab: 'anuncios',
+        label: 'Anuncios y comunicados',
+        status: 'Integrado en P1.5A (Supabase RLS + RPC)',
+        icon: Megaphone,
+      },
+      {
         tab: 'reportes',
         label: isAdmin ? 'Supervisión y bitácora general' : 'Reportes institucionales',
         status: isAdmin ? 'Integrado en P1.4B (Solo lectura ADMIN)' : 'Pendiente integración remota',
@@ -332,6 +349,8 @@ export const RemoteAdminPendingViews: React.FC<RemoteAdminPendingViewsProps> = (
           }
           action={<StatusBadge label={`SUPABASE_AUTH · ${user.rol}`} tone="success" />}
         />
+
+        <RemoteInternalAnnouncementsBanner session={session} />
 
         {/* Tarjeta de identidad y controles remotos verificados */}
         <div

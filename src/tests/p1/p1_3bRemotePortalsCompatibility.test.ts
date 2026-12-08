@@ -321,12 +321,12 @@ describe('INC-P1.3B-003 — Compatibilidad de portales DOCENTE, ADMINISTRATIVO y
     const pendingHtml = renderToStaticMarkup(
       React.createElement(AdministrativePortalView, {
         session: makeRemoteAdminStaffSession(),
-        activeTab: 'constancias',
+        activeTab: 'reportes',
         onNavigate: () => {},
         onRefreshData: () => {},
       })
     );
-    expect(pendingHtml).toContain('remote-administrative-pending-constancias');
+    expect(pendingHtml).toContain('remote-administrative-pending-reportes');
 
     // Rechazo fail-closed para rol DOCENTE intentando entrar a AdministrativePortalView
     const deniedHtml = renderToStaticMarkup(
@@ -376,7 +376,7 @@ describe('INC-P1.3B-003 — Compatibilidad de portales DOCENTE, ADMINISTRATIVO y
     expect(profileHtml).toContain('alumno.prueba@example.com');
     expect(profileHtml).not.toContain('No fue posible acceder al perfil');
 
-    const constanciasHtml = renderToStaticMarkup(
+    const pendingNotifHtml = renderToStaticMarkup(
       React.createElement(UnifiedPortalsView, {
         session: makeRemoteStudentSession(),
         activities: [],
@@ -389,11 +389,12 @@ describe('INC-P1.3B-003 — Compatibilidad de portales DOCENTE, ADMINISTRATIVO y
         onOpenPreRegister: () => {},
         onOpenSaes: () => {},
         onLogout: () => {},
-        initialStudentTab: 'constancias',
+        initialStudentTab: 'notificaciones',
       })
     );
-    expect(constanciasHtml).toContain('remote-student-pending-constancias');
-    expect(constanciasHtml).not.toContain('IPN-UPIICSA-CELEX-2025-0419');
+    expect(pendingNotifHtml).toContain('remote-student-pending-notificaciones');
+    expect(pendingNotifHtml).not.toContain('IPN-UPIICSA-CELEX-2025-0419');
+    expect(pendingNotifHtml).not.toContain('Constancias');
 
     const legacyDashHtml = renderToStaticMarkup(
       React.createElement(StudentDashboard, {

@@ -67,8 +67,8 @@ const OFFICIAL_CALENDAR_EVENTS: CalendarEvent[] = [
   },
   {
     periodo: '15 – 19 jun 2026',
-    actividad: 'Emisión y Entrega de Constancias de Acreditación',
-    descripcion: 'Generación digital con código QR de constancias para trámite de titulación en UPIICSA.',
+    actividad: 'Cierre de Periodo y Publicación de Resultados Finales',
+    descripcion: 'Consolidación de actas y actualización del historial académico CELEX en UPIICSA.',
     estado: 'Programado',
     responsable: 'Dirección de Educación Continua'
   }
@@ -213,7 +213,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                 fontSize: '0.925rem',
                 margin: 0
               }}>
-                Fechas institucionales de prerregistro, evaluaciones ordinarias, publicación de grupos y entrega de constancias.
+                Fechas institucionales de prerregistro, evaluaciones ordinarias, publicación de grupos y cierre de actas.
               </p>
             </div>
 

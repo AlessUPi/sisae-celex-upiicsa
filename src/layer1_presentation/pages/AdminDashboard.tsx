@@ -304,7 +304,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Mesa de Control y Validación Escolar SISAE – CELEX
             </h1>
             <p style={{ color: '#94a3b8', fontSize: '0.9rem', maxWidth: '650px', marginTop: '0.25rem' }}>
-              Bandeja centralizada de solicitudes de pre-registro, validación de comprobantes bancarios BBVA, control de cupos y emisión de constancias con firma digital.
+              Bandeja centralizada de solicitudes de pre-registro, validación de comprobantes bancarios BBVA, control de cupos y gestión de inscripciones.
             </p>
           </div>
 

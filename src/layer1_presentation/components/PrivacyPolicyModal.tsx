@@ -94,7 +94,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
             <li>Registro formal e inscripción en los Cursos Extracurriculares de Lenguas Extranjeras.</li>
             <li>Validación y cotejo de cuotas de recuperación ante la caja de finanzas del IPN.</li>
             <li>Asignación de grupo, control de asistencia y registro de evaluaciones ordinarias.</li>
-            <li>Emisión de cédulas oficiales y constancias de acreditación con valor curricular para trámites de titulación.</li>
+            <li>Registro y consulta del historial académico y acreditación de niveles cursados en CELEX UPIICSA.</li>
           </ul>
 
           <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--header-sub-guinda)', margin: '1.25rem 0 0.5rem' }}>

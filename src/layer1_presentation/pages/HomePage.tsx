@@ -803,7 +803,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   Manual de Usuario y Guías
                 </h3>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1.25rem' }}>
-                  Instrucciones detalladas para aspirantes, alumnos y profesores sobre el uso de la plataforma, trámite de constancias y pase de lista.
+                  Instrucciones detalladas para aspirantes, alumnos y profesores sobre el uso de la plataforma, prerregistro, seguimiento académico y pase de lista.
                 </p>
               </div>
               <button

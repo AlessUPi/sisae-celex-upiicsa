@@ -536,14 +536,14 @@ describe('Fase P1.4B — Prerregistros remotos, Storage privado, Ventanilla e In
     );
     expect(studGradesHtml).toContain('remote-student-calificaciones');
 
-    const studConstanciasPendingHtml = renderToStaticMarkup(
+    const studNotifPendingHtml = renderToStaticMarkup(
       React.createElement(RemoteStudentPendingViews, {
         session: makeSession('ALUMNO'),
-        activeTab: 'constancias',
+        activeTab: 'notificaciones',
         onNavigate: () => {},
       })
     );
-    expect(studConstanciasPendingHtml).toContain('remote-student-pending-constancias');
+    expect(studNotifPendingHtml).toContain('remote-student-pending-notificaciones');
 
     // Ventanilla: ADMINISTRATIVO habilitado vs ADMIN denegado
     const staffVentanillaHtml = renderToStaticMarkup(

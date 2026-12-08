@@ -30,6 +30,7 @@ import {
   type RemoteVentanillaSnapshot,
 } from '../../../layer2_business/remotePreregistrationService';
 import { SectionHeader, StatusBadge } from '../teacher/teacherUi';
+import { RemoteInternalAnnouncementsBanner } from '../RemoteInternalAnnouncementsBanner';
 import { getAdministrativeModuleMeta, type AdministrativePortalTab } from './administrativeTabs';
 import { RemoteAdministrativeWorkflowViews } from './RemoteAdministrativeWorkflowViews';
 
@@ -117,6 +118,8 @@ export const RemoteAdministrativePendingViews: React.FC<RemoteAdministrativePend
           subtitle="Portal de ventanilla y control escolar CELEX · Sesión remota verificada mediante Supabase Auth."
           action={<StatusBadge label="ADMINISTRATIVO · REMOTO" tone="info" />}
         />
+
+        <RemoteInternalAnnouncementsBanner session={session} />
 
         <div
           role="status"

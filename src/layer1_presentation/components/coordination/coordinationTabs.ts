@@ -17,6 +17,7 @@ export type CoordinationPortalTab =
   | 'alumnos'
   | 'asistencias'
   | 'evaluaciones'
+  | 'anuncios'
   | 'reportes'
   | 'notificaciones'
   | 'ayuda';
@@ -35,6 +36,7 @@ export const COORDINATION_TABS: readonly CoordinationPortalTab[] = [
   'alumnos',
   'asistencias',
   'evaluaciones',
+  'anuncios',
   'reportes',
   'notificaciones',
   'ayuda',
